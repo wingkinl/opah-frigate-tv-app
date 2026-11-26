@@ -33,8 +33,22 @@ jobs:
           java-version: '17'
           distribution: temurin
 
+      # Fix 2026-11-27: setup-android@v3's `packages` input defaults to
+      # `tools`, an obsolete package Google removed from the SDK repository
+      # — the step runs `sdkmanager tools`, gets "Failed to find package
+      # 'tools'" and exits 1 before anything compiles. `packages: ''`
+      # turns that install off; the next step installs exactly what the
+      # build targets instead.
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+
+      - name: Install SDK packages
+        run: |
+          SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -n 1)
+          yes | "$SDKMANAGER" --licenses > /dev/null
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
       # Optional release signing. Without these four secrets the build
       # uses the debug key: fresh install works, but it cannot upgrade
