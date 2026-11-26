@@ -18,6 +18,12 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Fix 2026-11-27: `secrets` may NOT be referenced in an `if:` condition —
+    # GitHub rejects the whole file with "Unrecognized named-value:
+    # 'secrets'". Copy the secret into a job-level env var first, then gate
+    # the step on `env.*` instead.
+    env:
+      OPAH_RELEASE_KEYSTORE_BASE64: ${{ secrets.OPAH_RELEASE_KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@v4
 
@@ -37,9 +43,8 @@ jobs:
       #   OPAH_RELEASE_KEYSTORE_BASE64, OPAH_RELEASE_STORE_PASSWORD,
       #   OPAH_RELEASE_KEY_ALIAS, OPAH_RELEASE_KEY_PASSWORD
       - name: Restore release keystore (only when secrets are set)
-        if: ${{ secrets.OPAH_RELEASE_KEYSTORE_BASE64 != '' }}
+        if: ${{ env.OPAH_RELEASE_KEYSTORE_BASE64 != '' }}
         env:
-          OPAH_RELEASE_KEYSTORE_BASE64: ${{ secrets.OPAH_RELEASE_KEYSTORE_BASE64 }}
           OPAH_RELEASE_STORE_PASSWORD: ${{ secrets.OPAH_RELEASE_STORE_PASSWORD }}
           OPAH_RELEASE_KEY_ALIAS: ${{ secrets.OPAH_RELEASE_KEY_ALIAS }}
           OPAH_RELEASE_KEY_PASSWORD: ${{ secrets.OPAH_RELEASE_KEY_PASSWORD }}
