@@ -4,12 +4,20 @@ import app.opah.tv.data.model.ConnectionProfile
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 object ConnectionProfileFactory {
-    fun targetsUnauthenticatedFrigatePort(rawApiBaseUrl: String): Boolean {
-        val input = rawApiBaseUrl.trim()
-        if (input.isBlank()) return false
-        val candidate = if ("://" in input) input else "http://$input"
-        return candidate.toHttpUrlOrNull()?.port == 5000
-    }
+    /**
+     * Fork change (2026-11-26): the port no longer decides authentication.
+     *
+     * Upstream treated only Frigate's direct port 5000 as unauthenticated and
+     * required a username everywhere else, which broke no-login reverse
+     * proxies (e.g. http://192.168.x.x:25000 -> Frigate :5000). Authentication
+     * is now decided by the profile itself: a blank username means "no login",
+     * stored as "anonymous" (see [ConnectionProfile.usesUnauthenticatedFrigatePort]).
+     * Any port, any scheme the user types, works with or without credentials.
+     *
+     * Retained for call-site compatibility; always returns false now that no
+     * port is special. Callers must not gate credential fields on the port.
+     */
+    fun targetsUnauthenticatedFrigatePort(@Suppress("UNUSED_PARAMETER") rawApiBaseUrl: String): Boolean = false
 
     fun create(
         rawApiBaseUrl: String,
@@ -21,11 +29,10 @@ object ConnectionProfileFactory {
 
         val withScheme = rawApiBaseUrl.trim().let { input ->
             require(input.isNotBlank()) { "Frigate URL is required." }
-            when {
-                "://" in input -> input
-                targetsUnauthenticatedFrigatePort(input) -> "http://$input"
-                else -> "https://$input"
-            }
+            // Fork change: a bare address defaults to http on every port.
+            // Upstream defaulted bare non-5000 addresses to https, which broke
+            // plain-HTTP LAN reverse proxies. Type https:// explicitly for TLS.
+            if ("://" in input) input else "http://$input"
         }
         val parsed = withScheme.toHttpUrlOrNull()
             ?: error("Enter a valid Frigate HTTP or HTTPS URL")
@@ -35,10 +42,10 @@ object ConnectionProfileFactory {
         require(parsed.username.isEmpty() && parsed.password.isEmpty()) {
             "Do not embed credentials in the Frigate URL."
         }
-        val unauthenticated = parsed.port == 5000
-        require(username.isNotBlank() || unauthenticated) {
-            "Username is required unless you connect directly to Frigate port 5000."
-        }
+        // Fork change: username is optional on every port. Blank means the
+        // server/proxy has no login; the profile is then unauthenticated.
+        val trimmedUsername = username.trim()
+        val unauthenticated = trimmedUsername.isEmpty()
 
         val normalizedPath = parsed.encodedPath
             .trimEnd('/')
@@ -60,7 +67,7 @@ object ConnectionProfileFactory {
 
         ConnectionProfile(
             apiBaseUrl = normalized,
-            username = if (unauthenticated) "anonymous" else username.trim(),
+            username = if (unauthenticated) "anonymous" else trimmedUsername,
             rtspHostOverride = hostOverride,
             rtspPort = rtspPort,
         )

@@ -15,7 +15,6 @@ import android.widget.TextView
 import androidx.core.widget.doAfterTextChanged
 import androidx.core.view.isVisible
 import androidx.core.graphics.ColorUtils
-import app.opah.tv.data.ConnectionProfileFactory
 import app.opah.tv.data.model.ConnectionProfile
 import app.opah.tv.ui.ConnectionFormSubmission
 import kotlinx.coroutines.Job
@@ -44,8 +43,9 @@ internal class NativeFrigateSetup(context: Context, initial: ConnectionProfile?,
     private val feedback = TextView(context).apply { textSize = 14f; setTextColor(NativeTheme.palette.text); tag = "setup:frigate:feedback" }
     private val submission = ConnectionFormSubmission(onStatus = { working, message ->
         busy = working
-        val internal = fields.firstOrNull()?.let { ConnectionProfileFactory.targetsUnauthenticatedFrigatePort(it.text.toString()) } == true
-        fields.forEachIndexed { index, field -> field.isEnabled = !working && !(internal && index in 1..2) }
+        // Fork change (2026-11-26): credential fields are never disabled by
+        // port any more — blank username/password means "no login", on any port.
+        fields.forEach { field -> field.isEnabled = !working }
         controls.forEach { it.isEnabled = !working }
         feedback.text = message.trimEnd('.')
     }, onConnected = { connected = true; fields[2].text?.clear(); fields.forEach { it.isEnabled = false }; controls.forEach { it.isEnabled = false }
@@ -73,9 +73,10 @@ internal class NativeFrigateSetup(context: Context, initial: ConnectionProfile?,
         val notice = label("Internal access has no account protection\nUse a sign-in address when possible").apply { visibility = View.GONE }
         column.addView(notice)
         fields[0].doAfterTextChanged {
-            val internal = ConnectionProfileFactory.targetsUnauthenticatedFrigatePort(it.toString())
-            fields[1].isEnabled = !internal && !busy; fields[2].isEnabled = !internal && !busy
-            notice.visibility = if (internal) View.VISIBLE else View.GONE
+            // Fork change (2026-11-26): the "no account" notice follows the
+            // username field (blank or "anonymous"), not the port.
+            val noAccount = fields[1].text.toString().trim().let { it.isEmpty() || it == "anonymous" }
+            notice.visibility = if (noAccount) View.VISIBLE else View.GONE
         }
         fields[0].setText(fields[0].text.toString())
         fun button(name: String, action: () -> Unit) = Button(context).apply {

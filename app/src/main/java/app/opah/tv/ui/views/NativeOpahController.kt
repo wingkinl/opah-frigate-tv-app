@@ -42,7 +42,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import app.opah.tv.PictureInPictureRequest
 import app.opah.tv.R
-import app.opah.tv.data.ConnectionProfileFactory
 import app.opah.tv.data.model.AppearanceMode
 import app.opah.tv.data.model.Camera
 import app.opah.tv.data.model.CustomThemeColors
@@ -5290,9 +5289,9 @@ internal class NativeOpahController(
             submission?.close()
             clearPassword?.invoke()
         }
-        val initialAccountUsername = initialUsername.takeUnless {
-            ConnectionProfileFactory.targetsUnauthenticatedFrigatePort(initialUrl)
-        }.orEmpty()
+        // Fork change (2026-11-26): "anonymous" is the stored marker for a
+        // no-login profile on any port; show it as a blank username field.
+        val initialAccountUsername = initialUsername.takeUnless { it == "anonymous" }.orEmpty()
         val fields = listOf(
             dialogTextField(
                 "https://frigate.example:8971",
@@ -5340,23 +5339,18 @@ internal class NativeOpahController(
             visibility = View.GONE
         }
         fun updateCredentialFields() {
-            val unauthenticated = ConnectionProfileFactory.targetsUnauthenticatedFrigatePort(
-                fields[0].text.toString(),
-            )
-            fields[0].imeOptions = if (unauthenticated) {
-                android.view.inputmethod.EditorInfo.IME_ACTION_DONE
-            } else {
-                android.view.inputmethod.EditorInfo.IME_ACTION_NEXT
-            }
-            fields[1].isEnabled = !unauthenticated
-            fields[1].isFocusable = !unauthenticated
-            fields[1].alpha = if (unauthenticated) 0.5f else 1f
-            fields[2].isEnabled = !unauthenticated
-            fields[2].isFocusable = !unauthenticated
-            fields[2].alpha = if (unauthenticated) 0.5f else 1f
-            unauthenticatedPortNotice.visibility = if (unauthenticated) View.VISIBLE else View.GONE
+            // Fork change (2026-11-26): credential fields stay enabled on
+            // every port. The warning follows a blank/"anonymous" username —
+            // i.e. a no-login connection — instead of port 5000.
+            val noAccount = fields[1].text.toString().trim().let { it.isEmpty() || it == "anonymous" }
+            unauthenticatedPortNotice.visibility = if (noAccount) View.VISIBLE else View.GONE
         }
         fields[0].addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(text: Editable?) = updateCredentialFields()
+        })
+        fields[1].addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(text: Editable?) = updateCredentialFields()
@@ -5420,8 +5414,8 @@ internal class NativeOpahController(
                 ),
             )
             addView(unauthenticatedPortNotice)
-            addView(labeledDialogField("Username • not used on port 5000", fields[1]))
-            addView(labeledDialogField("Password • not used on port 5000", fields[2]))
+            addView(labeledDialogField("Username • optional — leave blank if no login", fields[1]))
+            addView(labeledDialogField("Password • optional — leave blank if no login", fields[2]))
             addView(liveVideoChoice)
             addView(liveVideoFields)
         }

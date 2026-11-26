@@ -94,7 +94,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.opah.tv.BuildConfig
 import app.opah.tv.R
-import app.opah.tv.data.ConnectionProfileFactory
+import app.opah.tv.data.model.ConnectionProfile
 import app.opah.tv.data.model.AppearanceMode
 import app.opah.tv.data.model.Camera
 import app.opah.tv.data.model.CameraGroup
@@ -303,7 +303,6 @@ internal fun ConnectionSetupScreen(
     var rtspHost by rememberSaveable { mutableStateOf(saved?.rtspHostOverride.orEmpty()) }
     var rtspPort by rememberSaveable { mutableStateOf((saved?.rtspPort ?: 8554).toString()) }
     var showExitConfirmation by rememberSaveable { mutableStateOf(false) }
-    val unauthenticatedPort = ConnectionProfileFactory.targetsUnauthenticatedFrigatePort(serverUrl)
     val lifecycleOwner = LocalLifecycleOwner.current
     val keepEditingFocusRequester = remember { FocusRequester() }
     val inputFocusCoordinator = remember { TvInputFocusCoordinator() }
@@ -404,25 +403,24 @@ internal fun ConnectionSetupScreen(
                     requestInitialFocus = true,
                     inputKey = SETUP_ADDRESS_INPUT,
                     focusCoordinator = inputFocusCoordinator,
-                    nextInputKey = SETUP_USERNAME_INPUT.takeUnless { unauthenticatedPort },
-                    nextFocusRequester = testConnectionFocusRequester.takeIf { unauthenticatedPort },
+                    nextInputKey = SETUP_USERNAME_INPUT,
                 )
             }
-            if (unauthenticatedPort) {
+            if (username.isBlank()) {
                 item {
                     ScreenMessage(
-                        message = "Port 5000 connects without an account and gives this TV full Frigate access • use it only on a trusted private network",
+                        message = "No account • this connection has full Frigate access • use it only on a trusted private network",
                         isError = false,
                     )
                 }
             }
             item {
                 ProductionTvInput(
-                    label = "Username • not used on port 5000",
+                    label = "Username • optional — leave blank if your Frigate server or proxy has no login",
                     value = username,
                     onValueChange = { username = it },
                     placeholder = "Frigate user",
-                    enabled = !state.loading && !unauthenticatedPort,
+                    enabled = !state.loading,
                     inputKey = SETUP_USERNAME_INPUT,
                     focusCoordinator = inputFocusCoordinator,
                     previousInputKey = SETUP_ADDRESS_INPUT,
@@ -431,11 +429,11 @@ internal fun ConnectionSetupScreen(
             }
             item {
                 ProductionTvInput(
-                    label = "Password • not used on port 5000",
+                    label = "Password • optional — leave blank if your Frigate server or proxy has no login",
                     value = password,
                     onValueChange = { password = it },
                     placeholder = "Saved securely after Connect",
-                    enabled = !state.loading && !unauthenticatedPort,
+                    enabled = !state.loading,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardType = KeyboardType.Password,
                     imeAction = if (advanced) ImeAction.Next else ImeAction.Done,

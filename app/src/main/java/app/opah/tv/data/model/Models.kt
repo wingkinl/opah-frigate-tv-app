@@ -6,8 +6,16 @@ data class ConnectionProfile(
     val rtspHostOverride: String? = null,
     val rtspPort: Int = 8554,
 ) {
+    /**
+     * Fork change (2026-11-26): no longer port-based. Upstream returned true
+     * only for Frigate's direct port 5000. A profile is unauthenticated when
+     * it was saved without credentials (username "anonymous"), on any port —
+     * e.g. a no-login reverse proxy on :25000. Callers key login, session
+     * restore and live playback off this flag, so they all follow the
+     * profile instead of the port. Name kept to avoid touching call sites.
+     */
     val usesUnauthenticatedFrigatePort: Boolean
-        get() = runCatching { java.net.URI(apiBaseUrl).port == 5000 }.getOrDefault(false)
+        get() = username == "anonymous"
 }
 
 data class FrigateUserProfile(

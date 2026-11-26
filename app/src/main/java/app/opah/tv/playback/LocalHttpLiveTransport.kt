@@ -66,8 +66,8 @@ internal fun isPrivateLiveAddress(address: InetAddress): Boolean {
     return first == 10 || (first == 172 && second in 16..31) || (first == 192 && second == 168)
 }
 
-/** Syntactic candidacy only. Hostnames still need bounded, checked resolution before any GET. */
-internal fun isLocalLiveCandidate(url: HttpUrl): Boolean = url.scheme == "http" && url.port == 5000 &&
+/** Syntactic candidacy only. Hostnames still need bounded, checked resolution before any GET. Fork change (2026-11-26): any port qualifies, not just 5000 — the private-address pin below is what keeps this local-only, so a no-login HTTP reverse proxy on a LAN address (e.g. :25000) can use the local live path too. */
+internal fun isLocalLiveCandidate(url: HttpUrl): Boolean = url.scheme == "http" &&
     (liveAddressLiteral(url.host)?.let(::isPrivateLiveAddress) ?: true)
 
 /**
@@ -93,7 +93,7 @@ internal class LocalHttpLiveTransport private constructor(
     fun allowsLiveUri(url: HttpUrl): Boolean = isCurrent() && url == live
 
     private fun checkRequest(request: Request) {
-        val hostHeader = if (':' in base.host) "[${base.host}]:5000" else "${base.host}:5000"
+        val hostHeader = if (':' in base.host) "[${base.host}]:${base.port}" else "${base.host}:${base.port}"
         if (!isCurrent() || !network.validate() || request.method != "GET" || request.body != null ||
             (request.url != live && request.url !in apiUrls) ||
             request.headers.names().any { it.lowercase() !in allowedHeaders } ||
@@ -126,14 +126,14 @@ internal class LocalHttpLiveTransport private constructor(
                 override fun connect(endpoint: SocketAddress) = connect(endpoint, 2_000)
                 override fun connect(endpoint: SocketAddress, timeout: Int) {
                     val destination = endpoint as? InetSocketAddress ?: throw LocalLiveUnavailableException()
-                    if (!isCurrent() || destination.isUnresolved || destination.port != 5000 ||
+                    if (!isCurrent() || destination.isUnresolved || destination.port != base.port ||
                         destination.address !in approved || !isPrivateLiveAddress(destination.address)
                     ) throw LocalLiveUnavailableException()
                     try {
                         network.bind(this)
                         if (!isCurrent()) throw LocalLiveUnavailableException()
                         super.connect(destination, timeout)
-                        if (!isCurrent() || inetAddress !in approved || port != 5000) throw LocalLiveUnavailableException()
+                        if (!isCurrent() || inetAddress !in approved || port != base.port) throw LocalLiveUnavailableException()
                     } catch (_: Exception) {
                         runCatching { close() }
                         throw LocalLiveUnavailableException()

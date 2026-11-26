@@ -101,10 +101,10 @@ securely remember the connection and sign in automatically. Open **Connections**
 > **Frigate** to change the server, sign out, or forget its saved information.
 
 If your TV and Frigate server share a trusted private network, Opah can also
-connect directly to Frigate port `5000` without an account. Enter an address
-such as `http://frigate.local:5000` and leave the username and password blank.
-This connection has full Frigate access, so never expose port `5000` to the
-internet. Most people should use Frigate's authenticated address instead.
+connect without an account, on any port — direct Frigate port `5000`, or a
+no-login reverse proxy such as `http://frigate.local:25000`. Leave the username
+and password blank. This connection has full Frigate access, so never expose it
+to the internet. Most people should use Frigate's authenticated address instead.
 
 ## Find your way around
 
