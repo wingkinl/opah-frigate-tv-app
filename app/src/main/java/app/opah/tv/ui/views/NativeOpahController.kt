@@ -116,6 +116,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import java.lang.ref.WeakReference
 import java.text.DateFormat
+import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
@@ -4006,6 +4007,7 @@ internal class NativeOpahController(
         if (activeSurfaceKey == surfaceKey && activePlayback != null) {
             activePlayback?.updateLiveRecoveryActions(liveRecoveryActions(state, request))
             activePlayback?.updateControls(controls, actionMessage, feedbackPending)
+            activePlayback?.updateLiveEventRail(liveEventRailItems(state, request))
             return
         }
         clearActiveSurface()
@@ -4057,6 +4059,9 @@ internal class NativeOpahController(
                 viewModel.closePlayback()
                 if (request.compatibilityTest) viewModel.loadCameraPlaybackCompatibilityChoices()
             },
+            onLoadEventThumbnail = { thumbnailRequest, imageView ->
+                loadThumbnailRequest(thumbnailRequest, imageView)
+            },
             onAutomaticReviewWatchThresholdReached = {
                 val item = request.activityItemId?.let { id ->
                     playbackItems(viewModel.state.value).firstOrNull { it.id == id }
@@ -4073,9 +4078,34 @@ internal class NativeOpahController(
             },
         )
         activePlayback = surface
+        surface.updateLiveEventRail(liveEventRailItems(state, request))
         contentHost.removeAllViews()
         contentHost.addView(surface, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
+
+    /** Recent events for the live camera, for the playback event rail. */
+    private fun liveEventRailItems(
+        state: Phase0UiState,
+        request: app.opah.tv.playback.PlaybackRequest,
+    ): List<NativeLiveEventItem> {
+        val cameraName = request.cameraName ?: return emptyList()
+        if (request.kind != app.opah.tv.playback.PlaybackKind.LIVE || request.compatibilityTest) return emptyList()
+        return playbackItems(state)
+            .filter { it.camera == cameraName }
+            .sortedByDescending { it.startTime }
+            .take(3)
+            .map { item ->
+                NativeLiveEventItem(
+                    id = item.id,
+                    timeLabel = formatEventTime(item.startTime),
+                    label = item.objects.firstOrNull()?.humanize() ?: "Motion",
+                    thumbnail = NativeThumbnailRequest(NativeThumbnailKind.REVIEW, item.id),
+                ) { viewModel.playReview(item) }
+            }
+    }
+
+    private fun formatEventTime(epochSeconds: Double): String =
+        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date((epochSeconds * 1_000).toLong()))
 
     private fun showPtz(state: Phase0UiState) {
         val cameraName = state.ptz.cameraName ?: return
@@ -5647,7 +5677,10 @@ internal class NativeOpahController(
     }
 
     private fun loadThumbnail(row: NativeRowModel, imageView: ImageView) {
-        val request = row.thumbnail ?: return
+        row.thumbnail?.let { loadThumbnailRequest(it, imageView) }
+    }
+
+    private fun loadThumbnailRequest(request: NativeThumbnailRequest, imageView: ImageView) {
         val cacheKey = request.cacheKey
         imageView.tag = cacheKey
         cachedThumbnail(request)?.let { bitmap ->

@@ -174,7 +174,9 @@ internal class NativeHomeSurface(
         addView(heroLiveBadge)
         addView(heroTitle)
         onFocusChangeListener = View.OnFocusChangeListener { view, focused ->
-            view.applyNativeFocusMotion(focused)
+            // Full-width hero: no focus scale — scaling it would push the title
+            // and LIVE badge off the screen edges. The orange ring still marks focus.
+            view.applyNativeFocusMotion(focused, scale = 1f)
             if (focused) heroTile?.let(::selectTile)
         }
         setOnClickListener { heroTile?.let { tile -> selectTile(tile); onPrimary(tile) } }
@@ -651,7 +653,13 @@ internal class NativeHomeSurface(
         val binding = TilePreviewBinding(tile, target, label, imageLoadedAtMillis(cameraName), cached != null, wasUnavailable)
         tilePreviews[target] = binding
         updatePreviewLabel(binding)
-        if (target.isAttachedToWindow) startTilePreview(binding)
+        // Start the preview unconditionally: the first hero bind happens while
+        // this surface is still being built (not attached to a window yet),
+        // and the hero is only re-bound when its camera changes — so gating on
+        // attachment here meant the hero preview never started and the tile
+        // stayed blank. startTilePreview defers through doOnLayout until the
+        // view is laid out, so this is safe before attachment.
+        startTilePreview(binding)
     }
 
     private fun startTilePreview(binding: TilePreviewBinding) {

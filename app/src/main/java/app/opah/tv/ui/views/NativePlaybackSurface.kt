@@ -18,6 +18,7 @@ import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.TextClock
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.core.view.isEmpty
@@ -87,6 +88,15 @@ internal data class NativeLiveRecoveryActions(
     val chooseConnection: (() -> Unit)? = null,
 )
 
+/** One recent event for the live camera, shown in the right-hand event rail. */
+internal data class NativeLiveEventItem(
+    val id: String,
+    val timeLabel: String,
+    val label: String,
+    val thumbnail: NativeThumbnailRequest? = null,
+    val onClick: () -> Unit,
+)
+
 internal enum class NativePlaybackControlPlacement { CONTEXT, MORE }
 
 internal fun nativePlaybackControlPlacement(@Suppress("UNUSED_PARAMETER") key: String): NativePlaybackControlPlacement =
@@ -99,6 +109,10 @@ internal fun nativePlaybackResizeMode(stretched: Boolean): Int = if (stretched) 
 }
 
 internal const val AUTOMATIC_REVIEW_WATCH_MILLIS = 8_000L
+
+/** Live chrome fades out after 4s of no remote input; the fade itself is 200ms. */
+private const val CHROME_AUTO_HIDE_MILLIS = 4_000L
+private const val CHROME_FADE_MILLIS = 200L
 
 private val playbackMediaKeys = setOf(
     KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
@@ -196,6 +210,7 @@ internal class NativePlaybackSurface(
     private val openLiveSession: suspend (SingleLivePlaybackRequestId, PlayerViewMedia3VideoOutputTarget, Boolean) -> SingleLivePlaybackSession =
         { id, output, videoOnly -> (activity.application as OpahApplication).container.singleLivePlaybackCoordinator.open(id, output, videoOnly) },
     private val recordedPlayerFactory: (Context, okhttp3.OkHttpClient, Boolean) -> ExoPlayer = RecordedPlayerFactory::create,
+    private val onLoadEventThumbnail: (NativeThumbnailRequest, ImageView) -> Unit = { _, _ -> },
 ) : FrameLayout(activity) {
     private val application = activity.application as OpahApplication
     private val documentationPlayback = BuildConfig.DOCUMENTATION_MODE &&
@@ -232,6 +247,24 @@ internal class NativePlaybackSurface(
         maxLines = 2
         text = request.detail ?: if (request.kind == PlaybackKind.LIVE) "Live" else "Recording"
         setShadowLayer(5f, 0f, 2f, Color.BLACK)
+    }
+    /** Stage 2 live top chips: red LIVE badge beside the camera name. */
+    private val liveBadge = TextView(activity).apply {
+        text = "● ${activity.getString(R.string.native_live_badge)}"
+        textSize = 13f
+        setTypeface(typeface, android.graphics.Typeface.BOLD)
+        setTextColor(Color.WHITE)
+        background = activity.getDrawable(R.drawable.native_live_badge_alert)
+        setPadding(activity.dp(8), activity.dp(4), activity.dp(8), activity.dp(4))
+    }
+    /** Stage 2 live top chips: the clock, same 24-hour format as the home header. */
+    private val clockView = TextClock(activity).apply {
+        format12Hour = "h:mm a"
+        format24Hour = "HH:mm"
+        textSize = 28f
+        setTypeface(typeface, android.graphics.Typeface.BOLD)
+        setTextColor(Color.WHITE)
+        gravity = Gravity.END
     }
     private val progress = TextView(activity).apply {
         setTextColor(0xFFD7E1EE.toInt())
@@ -380,9 +413,11 @@ internal class NativePlaybackSurface(
     private var recoveryBackOnly = false
     private var recoverySizeOnly = false
     private val dynamicButtons = linkedMapOf<String, TextView>()
+    /** Live bar buttons rendered with an icon above a short text label. */
+    private val labeledControlButtons = mutableSetOf<TextView>()
     private val coordinatorOwned = request.kind == PlaybackKind.LIVE &&
         (request.liveCompatibilityRequestId != null || request.httpsLiveRequestId != null)
-    private val playPause = controlButton("Pause", R.drawable.ic_pause, "Pause playback", emphasized = true) {
+    private val playPause = controlButton("Pause", R.drawable.ic_pause, "Pause playback", emphasized = true, labeled = request.kind == PlaybackKind.LIVE) {
         togglePlayback()
     }
     private val seekBack = controlButton("10 sec", R.drawable.ic_replay, "Back 10 seconds") { seekBy(-10_000L) }.apply {
@@ -395,14 +430,16 @@ internal class NativePlaybackSurface(
         if (muted) "Muted" else "Audio",
         if (muted) R.drawable.ic_volume_off else R.drawable.ic_volume_on,
         if (muted) "Turn on audio" else "Mute audio",
+        labeled = request.kind == PlaybackKind.LIVE,
     ) { toggleAudio() }
-    private val retry = controlButton("Retry", R.drawable.ic_retry, "Try playback again") { retryPlayback() }.apply {
+    private val retry = controlButton("Retry", R.drawable.ic_retry, "Try playback again", labeled = request.kind == PlaybackKind.LIVE) { retryPlayback() }.apply {
         visibility = View.GONE
     }
     private val pictureInPicture = controlButton(
         "PiP",
         R.drawable.ic_picture_in_picture,
         "Picture-in-picture",
+        labeled = request.kind == PlaybackKind.LIVE,
     ) { enterPictureInPicture() }.apply {
         isEnabled = false
         alpha = 0.45f
@@ -412,6 +449,7 @@ internal class NativePlaybackSurface(
         "Info",
         R.drawable.ic_playback_info,
         "Playback information",
+        labeled = request.kind == PlaybackKind.LIVE,
     ) { toggleDiagnostics() }.apply {
         visibility = if (diagnosticsEnabled) View.VISIBLE else View.GONE
     }
@@ -419,17 +457,17 @@ internal class NativePlaybackSurface(
         tag = "more"
         visibility = View.GONE
     }
-    private val recoveryChooseStream = controlButton("Stream", R.drawable.ic_videocam, "Choose another stream") {
+    private val recoveryChooseStream = controlButton("Stream", R.drawable.ic_videocam, "Choose another stream", labeled = request.kind == PlaybackKind.LIVE) {
         liveRecoveryActions.chooseStream?.invoke()
     }.apply { tag = "playback:recovery-stream" }
-    private val recoveryRetry = controlButton("Try again", R.drawable.ic_retry, "Try again") {
+    private val recoveryRetry = controlButton("Try again", R.drawable.ic_retry, "Try again", labeled = request.kind == PlaybackKind.LIVE) {
         liveRecoveryActions.retry?.invoke()
     }.apply { tag = "playback:recovery-retry" }
-    private val recoveryHttps = controlButton("Connection", R.drawable.ic_videocam, "Try another connection") { liveRecoveryActions.tryHttps?.invoke() }
+    private val recoveryHttps = controlButton("Connection", R.drawable.ic_videocam, "Try another connection", labeled = request.kind == PlaybackKind.LIVE) { liveRecoveryActions.tryHttps?.invoke() }
         .apply { tag = "playback:recovery-https" }
-    private val recoveryConnection = controlButton("Connection", R.drawable.ic_videocam, "Choose another connection") { liveRecoveryActions.chooseConnection?.invoke() }
+    private val recoveryConnection = controlButton("Connection", R.drawable.ic_videocam, "Choose another connection", labeled = request.kind == PlaybackKind.LIVE) { liveRecoveryActions.chooseConnection?.invoke() }
         .apply { tag = "playback:recovery-connection" }
-    private val recoveryBack = controlButton("Back", R.drawable.ic_arrow_back, "Back", action = onClose)
+    private val recoveryBack = controlButton("Back", R.drawable.ic_arrow_back, "Back", labeled = request.kind == PlaybackKind.LIVE, action = onClose)
         .apply { tag = "playback:recovery-back" }
     private val recoveryControls = LinearLayout(activity).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -441,6 +479,16 @@ internal class NativePlaybackSurface(
         addView(recoveryConnection)
         addView(recoveryBack)
     }
+    /** Stage 2 live event rail: recent events for this camera, right edge. */
+    private val eventRail = LinearLayout(activity).apply {
+        tag = "playback:event-rail"
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        background = activity.nativeGlassOverlayBackground()
+        setPadding(activity.dp(10), activity.dp(10), activity.dp(10), activity.dp(10))
+        visibility = View.GONE
+    }
+    private var liveEventItems: List<NativeLiveEventItem> = emptyList()
     private val topPanel: LinearLayout
     private val bottomPanel: LinearLayout
 
@@ -451,23 +499,81 @@ internal class NativePlaybackSurface(
         documentationImage?.let { image ->
             addView(image, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         }
-        topPanel = NativePlaybackOverlayColumn(activity, minimumDp = 220, maximumDp = 680).apply {
-            tag = "playback:heading"
-            orientation = LinearLayout.VERTICAL
-            setPadding(activity.dp(18), activity.dp(12), activity.dp(18), activity.dp(12))
-            background = activity.nativeGlassOverlayBackground()
-            addView(title)
-            addView(status)
+        // Stage 2 live header: glass chips over edge-to-edge video — a camera
+        // chip (red LIVE badge + name + status) on the left, the clock on the
+        // right. Recordings keep the single heading panel.
+        val isLive = request.kind == PlaybackKind.LIVE
+        if (isLive) {
+            title.textSize = 28f
+            status.textSize = 16f
+        }
+        topPanel = if (isLive) {
+            LinearLayout(activity).apply {
+                tag = "playback:heading"
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(
+                    NativePlaybackOverlayColumn(activity, minimumDp = 220, maximumDp = 680).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(activity.dp(18), activity.dp(12), activity.dp(18), activity.dp(12))
+                        background = activity.nativeGlassOverlayBackground()
+                        addView(
+                            LinearLayout(activity).apply {
+                                orientation = LinearLayout.HORIZONTAL
+                                gravity = Gravity.CENTER_VERTICAL
+                                addView(liveBadge)
+                                addView(
+                                    title,
+                                    LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                                        marginStart = activity.dp(10)
+                                    },
+                                )
+                            },
+                        )
+                        addView(status)
+                    },
+                    LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT),
+                )
+                // Spacer pushes the clock chip to the right edge.
+                addView(View(activity), LinearLayout.LayoutParams(0, 0, 1f))
+                addView(
+                    LinearLayout(activity).apply {
+                        background = activity.nativeGlassOverlayBackground()
+                        setPadding(activity.dp(18), activity.dp(12), activity.dp(18), activity.dp(12))
+                        addView(clockView)
+                    },
+                    LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT),
+                )
+            }
+        } else {
+            NativePlaybackOverlayColumn(activity, minimumDp = 220, maximumDp = 680).apply {
+                tag = "playback:heading"
+                orientation = LinearLayout.VERTICAL
+                setPadding(activity.dp(18), activity.dp(12), activity.dp(18), activity.dp(12))
+                background = activity.nativeGlassOverlayBackground()
+                addView(title)
+                addView(status)
+            }
         }
         addView(
             topPanel,
-            LayoutParams(if (request.kind == PlaybackKind.LIVE) LayoutParams.WRAP_CONTENT else activity.dp(680), LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply {
+            LayoutParams(
+                if (isLive) LayoutParams.MATCH_PARENT else activity.dp(680),
+                LayoutParams.WRAP_CONTENT,
+                Gravity.TOP,
+            ).apply {
                 topMargin = activity.dp(24)
                 marginStart = activity.dp(36)
                 marginEnd = activity.dp(36)
             },
         )
-        mainControlRow.addView(controlButton("Back", R.drawable.ic_arrow_back, "Back", action = onClose).apply { tag = "playback:back" })
+        mainControlRow.addView(controlButton(
+            if (isLive) "Exit" else "Back",
+            R.drawable.ic_arrow_back,
+            if (isLive) "Exit" else "Back",
+            labeled = isLive,
+            action = onClose,
+        ).apply { tag = "playback:back" })
         mainControlRow.addView(contextControls)
         mainControlRow.addView(primaryControls)
         primaryControls.addView(seekBack)
@@ -506,7 +612,16 @@ internal class NativePlaybackSurface(
         addView(
             diagnostics,
             LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply {
-                topMargin = activity.dp(24)
+                // Live: sit below the clock chip instead of covering it.
+                topMargin = if (request.kind == PlaybackKind.LIVE) activity.dp(108) else activity.dp(24)
+                marginEnd = activity.dp(36)
+            },
+        )
+        addView(
+            eventRail,
+            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.CENTER_VERTICAL).apply {
+                topMargin = activity.dp(112)
+                bottomMargin = activity.dp(112)
                 marginEnd = activity.dp(36)
             },
         )
@@ -581,6 +696,7 @@ internal class NativePlaybackSurface(
         val nextKeys = updated.map(NativePlaybackControl::key).toSet()
         dynamicButtons.keys.filter { it !in nextKeys }.toList().forEach { key ->
             dynamicButtons.remove(key)?.let { button ->
+                labeledControlButtons.remove(button)
                 if (selectTarget === button) {
                     button.isPressed = false
                     selectTarget = null
@@ -590,8 +706,11 @@ internal class NativePlaybackSurface(
         }
         fun reconcile(group: LinearLayout, placement: NativePlaybackControlPlacement) {
             updated.filter { nativePlaybackControlPlacement(it.key) == placement }.forEachIndexed { index, control ->
+                val icon = nativePlaybackControlIcon(control.key)
+                val labeled = request.kind == PlaybackKind.LIVE && icon != null
+                val visibleLabel = if (labeled) nativePlaybackControlShortLabel(control.key) ?: control.label else control.label
                 val button = dynamicButtons.getOrPut(control.key) {
-                    controlButton(control.label, nativePlaybackControlIcon(control.key), control.label, action = control.onClick)
+                    controlButton(visibleLabel, icon, control.label, labeled = labeled, action = control.onClick)
                         .apply { tag = control.key }
                 }
                 if (group.indexOfChild(button) != index) {
@@ -599,7 +718,7 @@ internal class NativePlaybackSurface(
                     group.addView(button, index)
                 }
                 if (button.contentDescription?.toString() != control.label) {
-                    updateControlContent(button, control.label, nativePlaybackControlIcon(control.key), control.label)
+                    updateControlContent(button, visibleLabel, icon, control.label)
                 }
                 button.isEnabled = control.enabled
                 button.isSelected = control.selected
@@ -620,6 +739,7 @@ internal class NativePlaybackSurface(
         actionMessage.text = message.orEmpty()
         actionMessage.visibility = if (message.isNullOrBlank()) View.GONE else View.VISIBLE
         if (dynamicControlHadFocus && chromeVisible && !interactionOverlayOpen &&
+            findFocus()?.let { eventRail.isAncestorOf(it) } != true &&
             findFocus()?.takeIf { bottomPanel.isAncestorOf(it) && it.isEnabled && it.isFocusable && it.isShown } == null
         ) {
             bottomPanel.post {
@@ -636,6 +756,67 @@ internal class NativePlaybackSurface(
         } else if (messageChanged || pendingChanged) {
             scheduleChromeHide()
         }
+    }
+
+    /**
+     * Recent events for the live camera, shown in the right-hand rail.
+     * Rebuilt only when the event ids change; thumbnails arrive through the
+     * controller's thumbnail pipeline.
+     */
+    fun updateLiveEventRail(items: List<NativeLiveEventItem>) {
+        val nextIds = items.map { it.id }
+        if (nextIds == liveEventItems.map { it.id }) return
+        liveEventItems = items
+        eventRail.removeAllViews()
+        items.forEach { item ->
+            eventRail.addView(
+                LinearLayout(activity).apply {
+                    tag = "live-event:${item.id}"
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    isFocusable = true
+                    isClickable = true
+                    background = activity.nativeGlassPanelBackground()
+                    foreground = activity.nativeFocusRingForeground()
+                    setPadding(activity.dp(6), activity.dp(6), activity.dp(6), activity.dp(6))
+                    contentDescription = "${item.label}, ${item.timeLabel}"
+                    layoutParams = LinearLayout.LayoutParams(
+                        LayoutParams.WRAP_CONTENT,
+                        LayoutParams.WRAP_CONTENT,
+                    ).apply {
+                        topMargin = activity.dp(5)
+                        bottomMargin = activity.dp(5)
+                    }
+                    val thumb = ImageView(activity).apply {
+                        layoutParams = LinearLayout.LayoutParams(activity.dp(144), activity.dp(81))
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        background = activity.nativeGlassPanelBackground()
+                        clipToOutline = true
+                    }
+                    addView(thumb)
+                    addView(
+                        TextView(activity).apply {
+                            text = item.timeLabel
+                            textSize = 14f
+                            setTextColor(Color.WHITE)
+                            gravity = Gravity.CENTER
+                            setPadding(0, activity.dp(4), 0, 0)
+                        },
+                    )
+                    onFocusChangeListener = OnFocusChangeListener { view, focused ->
+                        view.applyNativeFocusMotion(focused, scale = 1.05f)
+                        // Browsing the rail is a deliberate interaction: hold
+                        // the chrome open while an event has focus.
+                        if (focused) chromeHideJob?.cancel() else scheduleChromeHide()
+                    }
+                    setOnClickListener { item.onClick() }
+                    item.thumbnail?.let { request -> onLoadEventThumbnail(request, thumb) }
+                },
+            )
+        }
+        val visible = request.kind == PlaybackKind.LIVE && items.isNotEmpty() &&
+            chromeVisible && !request.compatibilityTest && !pictureInPictureActive
+        eventRail.visibility = if (visible) View.VISIBLE else View.GONE
     }
 
     fun close() {
@@ -667,6 +848,7 @@ internal class NativePlaybackSurface(
             chromeHideJob?.cancel()
             topPanel.visibility = View.GONE
             bottomPanel.visibility = View.GONE
+            eventRail.visibility = View.GONE
             diagnostics.visibility = View.GONE
         } else {
             showChrome(requestFocus = false)
@@ -741,6 +923,22 @@ internal class NativePlaybackSurface(
             if (up) scheduleChromeHide()
             return true
         }
+        // Channel up/down switches cameras in live view, even with the chrome
+        // hidden — the controller already provides Previous/Next controls.
+        if (request.kind == PlaybackKind.LIVE &&
+            (key == KeyEvent.KEYCODE_CHANNEL_UP || key == KeyEvent.KEYCODE_CHANNEL_DOWN)
+        ) {
+            if (down && event.repeatCount == 0) {
+                val targetKey = if (key == KeyEvent.KEYCODE_CHANNEL_UP) "next" else "previous"
+                val target = findViewWithTag<View>(targetKey)?.takeIf { it.isEnabled && it.isFocusable }
+                if (target != null) {
+                    showChrome(requestFocus = false)
+                    target.performClick()
+                }
+            }
+            if (up) scheduleChromeHide()
+            return true
+        }
         val select = key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER ||
             key == KeyEvent.KEYCODE_NUMPAD_ENTER
         val directional = key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT ||
@@ -791,10 +989,11 @@ internal class NativePlaybackSurface(
         iconRes: Int?,
         accessibilityLabel: String,
         emphasized: Boolean = false,
+        labeled: Boolean = false,
         action: () -> Unit,
     ): TextView = TextView(activity).apply {
-        text = if (iconRes == null) label else ""
-        textSize = 13f
+        text = if (iconRes == null || labeled) label else ""
+        textSize = if (labeled) 14f else 13f
         setTextColor(Color.WHITE)
         gravity = Gravity.CENTER
         maxLines = 1
@@ -803,17 +1002,30 @@ internal class NativePlaybackSurface(
         isFocusable = true
         isClickable = true
         contentDescription = accessibilityLabel
-        background = activity.nativeFlatOverlayFocusableBackground()
-        if (emphasized) setTypeface(typeface, android.graphics.Typeface.BOLD)
-        iconRes?.let { resource ->
-            setCompoundDrawablesRelativeWithIntrinsicBounds(resource, 0, 0, 0)
-            compoundDrawablePadding = 0
-            compoundDrawablesRelative.forEach { drawable -> drawable?.setTint(Color.WHITE) }
+        if (labeled) {
+            // Stage 2 live bar: dark glass pill with the orange stage-1 focus
+            // ring on top; the short label sits under the icon.
+            background = activity.nativeGlassOverlayBackground()
+            foreground = activity.nativeFocusRingForeground()
+            labeledControlButtons.add(this)
+        } else {
+            background = activity.nativeFlatOverlayFocusableBackground()
         }
-        setPadding(activity.dp(8), activity.dp(5), activity.dp(8), activity.dp(5))
+        if (emphasized) setTypeface(typeface, android.graphics.Typeface.BOLD)
+        if (labeled) {
+            setCompoundDrawablesRelativeWithIntrinsicBounds(0, iconRes ?: 0, 0, 0)
+            compoundDrawablePadding = activity.dp(2)
+        } else {
+            iconRes?.let { resource ->
+                setCompoundDrawablesRelativeWithIntrinsicBounds(resource, 0, 0, 0)
+                compoundDrawablePadding = 0
+            }
+        }
+        compoundDrawablesRelative.forEach { drawable -> drawable?.setTint(Color.WHITE) }
+        setPadding(activity.dp(if (labeled) 10 else 8), activity.dp(if (labeled) 8 else 5), activity.dp(if (labeled) 10 else 8), activity.dp(if (labeled) 8 else 5))
         layoutParams = LinearLayout.LayoutParams(
-            if (iconRes == null) LayoutParams.WRAP_CONTENT else activity.dp(42),
-            activity.dp(40),
+            if (labeled) activity.dp(84) else if (iconRes == null) LayoutParams.WRAP_CONTENT else activity.dp(42),
+            activity.dp(if (labeled) 64 else 40),
         ).apply {
             marginStart = activity.dp(2)
             marginEnd = activity.dp(2)
@@ -827,6 +1039,18 @@ internal class NativePlaybackSurface(
             }
         }
         setOnClickListener { action() }
+    }
+
+    /** Short visible labels for the live bar; the full label stays the content description. */
+    private fun nativePlaybackControlShortLabel(key: String): String? = when (key) {
+        "previous" -> "Previous"
+        "next" -> "Next"
+        "rewind" -> "Rewind"
+        "snapshot" -> "Snapshot"
+        "recording" -> "Record"
+        "stretch" -> "Stretch"
+        "next-activity" -> "Next"
+        else -> null
     }
 
     private fun nativePlaybackControlIcon(key: String): Int? = when (key) {
@@ -882,26 +1106,69 @@ internal class NativePlaybackSurface(
     private fun showChrome(requestFocus: Boolean) {
         if (pictureInPictureActive) return
         chromeVisible = true
-        topPanel.visibility = View.VISIBLE
-        bottomPanel.visibility = if (request.compatibilityTest) View.GONE else View.VISIBLE
-        diagnostics.visibility = if (diagnosticsVisible) View.VISIBLE else View.GONE
+        val railVisible = request.kind == PlaybackKind.LIVE && liveEventItems.isNotEmpty() &&
+            !request.compatibilityTest
+        if (NativeTheme.reducedMotion) {
+            topPanel.visibility = View.VISIBLE
+            bottomPanel.visibility = if (request.compatibilityTest) View.GONE else View.VISIBLE
+            eventRail.visibility = if (railVisible) View.VISIBLE else View.GONE
+            diagnostics.visibility = if (diagnosticsVisible) View.VISIBLE else View.GONE
+        } else {
+            fadeChromeViewIn(topPanel)
+            fadeChromeViewIn(bottomPanel, visible = !request.compatibilityTest)
+            fadeChromeViewIn(eventRail, visible = railVisible)
+            fadeChromeViewIn(diagnostics, visible = diagnosticsVisible)
+        }
         val focused = findFocus()
         if (
             !request.compatibilityTest &&
             !interactionOverlayOpen &&
-            (requestFocus || focused == null || focused === this || !bottomPanel.isAncestorOf(focused))
+            (requestFocus || focused == null || focused === this ||
+                (!bottomPanel.isAncestorOf(focused) && !eventRail.isAncestorOf(focused)))
         ) {
             if (setupRecoveryVisible) focusRecovery() else playPause.requestFocus()
         }
         scheduleChromeHide()
     }
 
+    /** Fade a chrome panel in; a panel that should stay hidden is left gone. */
+    private fun fadeChromeViewIn(view: View, visible: Boolean = true) {
+        view.animate().cancel()
+        if (!visible) {
+            view.visibility = View.GONE
+            view.alpha = 1f
+            return
+        }
+        if (view.visibility != View.VISIBLE) {
+            view.alpha = 0f
+            view.visibility = View.VISIBLE
+        }
+        view.animate().alpha(1f).setDuration(CHROME_FADE_MILLIS).start()
+    }
+
     private fun hideChrome(force: Boolean = false) {
         if (!force && !canHideChrome()) return
         chromeVisible = false
-        topPanel.visibility = View.GONE
-        bottomPanel.visibility = View.GONE
-        diagnostics.visibility = View.GONE
+        chromeHideJob?.cancel()
+        chromeHideJob = null
+        if (NativeTheme.reducedMotion) {
+            topPanel.visibility = View.GONE
+            bottomPanel.visibility = View.GONE
+            eventRail.visibility = View.GONE
+            diagnostics.visibility = View.GONE
+        } else {
+            // Fade the whole chrome (top chips, bottom bar, event rail) out,
+            // leaving clean full-screen video.
+            listOf(topPanel, bottomPanel, eventRail, diagnostics).forEach { view ->
+                if (view.visibility == View.VISIBLE) {
+                    view.animate().cancel()
+                    view.animate().alpha(0f).setDuration(CHROME_FADE_MILLIS).withEndAction {
+                        view.visibility = View.GONE
+                        view.alpha = 1f
+                    }.start()
+                }
+            }
+        }
         requestFocus()
     }
 
@@ -910,7 +1177,7 @@ internal class NativePlaybackSurface(
         chromeHideJob = null
         if (!canHideChrome()) return
         chromeHideJob = activity.lifecycleScope.launch {
-            delay(4_500)
+            delay(CHROME_AUTO_HIDE_MILLIS)
             hideChrome()
         }
     }
@@ -918,6 +1185,7 @@ internal class NativePlaybackSurface(
     private fun canHideChrome(): Boolean = !closed && !request.compatibilityTest &&
         !pictureInPictureActive && !interactionOverlayOpen && !moreExpanded && !diagnosticsVisible && !setupRecoveryVisible &&
         heldKeys.isEmpty() && revealKey == null && selectTarget == null && !feedbackPending &&
+        !eventRail.hasFocus() &&
         hasWindowFocus() && player?.isPlaying == true
 
     private fun startDirectPlayback() {
@@ -1425,9 +1693,16 @@ internal class NativePlaybackSurface(
         iconRes: Int?,
         accessibilityLabel: String,
     ) {
-        view.text = if (iconRes == null) label else ""
+        val labeled = view in labeledControlButtons
+        view.text = if (iconRes == null || labeled) label else ""
         view.contentDescription = accessibilityLabel
-        view.setCompoundDrawablesRelativeWithIntrinsicBounds(iconRes ?: 0, 0, 0, 0)
+        if (labeled) {
+            view.setCompoundDrawablesRelativeWithIntrinsicBounds(0, iconRes ?: 0, 0, 0)
+            view.compoundDrawablePadding = activity.dp(2)
+        } else {
+            view.setCompoundDrawablesRelativeWithIntrinsicBounds(iconRes ?: 0, 0, 0, 0)
+            view.compoundDrawablePadding = 0
+        }
         view.compoundDrawablesRelative.forEach { drawable -> drawable?.setTint(Color.WHITE) }
         if (view.hasFocus()) controlHint.text = accessibilityLabel
     }
