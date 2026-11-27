@@ -500,7 +500,7 @@ internal class NativePlaybackSurface(
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
         setPadding(activity.dp(10), activity.dp(6), activity.dp(10), activity.dp(6))
-        layoutParams = ScrollView.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+        layoutParams = FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
     }
     /** Vertically scrollable holder for the event list; height is bounded by
      *  the layout margins so it never overlaps the bottom toolbar. */
