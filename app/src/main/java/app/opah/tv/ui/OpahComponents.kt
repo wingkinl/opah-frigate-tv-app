@@ -273,7 +273,9 @@ internal fun FocusableSurface(
                 scaleX = focusScale.value
                 scaleY = focusScale.value
                 shadowElevation = focusLift.value * OpahDesignTokens.FocusShadowElevation.toPx()
-                shape = RoundedCornerShape(cornerRadius)
+                // Qualified: the local `val shape` above shadows the layer
+                // scope's property, so a bare assignment would target the val.
+                this.shape = shape
                 clip = false
             }
             .clip(shape)
