@@ -4047,6 +4047,7 @@ internal class NativeOpahController(
             preferRtpTcp = state.settings.preferRtpTcp,
             startMuted = state.settings.startLiveMuted,
             diagnosticsEnabled = state.settings.diagnosticsEnabled,
+            liveDiagnostics = livePlaybackDiagnostics(state, request),
             initialControls = controls,
             initialActionMessage = actionMessage,
             initialFeedbackPending = feedbackPending,
@@ -4093,7 +4094,7 @@ internal class NativeOpahController(
         return playbackItems(state)
             .filter { it.camera == cameraName }
             .sortedByDescending { it.startTime }
-            .take(3)
+            .take(20)
             .map { item ->
                 NativeLiveEventItem(
                     id = item.id,
@@ -4102,6 +4103,39 @@ internal class NativeOpahController(
                     thumbnail = NativeThumbnailRequest(NativeThumbnailKind.REVIEW, item.id),
                 ) { viewModel.playReview(item) }
             }
+    }
+
+    /** Route and stream facts for the live diagnostics overlay (Info button).
+     *  Computed once when the surface opens; the RTSP route cannot change
+     *  while live is open, so it stays fresh for the session. */
+    private fun livePlaybackDiagnostics(
+        state: Phase0UiState,
+        request: app.opah.tv.playback.PlaybackRequest,
+    ): NativeLivePlaybackDiagnostics? {
+        if (request.kind != app.opah.tv.playback.PlaybackKind.LIVE) return null
+        val profile = state.activeProfile ?: state.savedProfile ?: return null
+        val streamName = request.liveStreamName ?: request.cameraName ?: return null
+        val host = profile.rtspHostOverride
+            ?: profile.apiBaseUrl.toUri().host
+            ?: return null
+        val camera = state.snapshot?.cameras?.firstOrNull { it.name == request.cameraName }
+        val details = camera?.streams?.map { option ->
+            val metadata = option.metadata
+            val codec = metadata?.videoCodec?.displayName ?: "Unknown codec"
+            val size = if (metadata?.width != null && metadata.height != null) {
+                " ${metadata.width} × ${metadata.height}"
+            } else {
+                ""
+            }
+            val unavailable = if (metadata?.available == false) " (unavailable)" else ""
+            "${option.streamName}: $codec$size$unavailable"
+        }.orEmpty()
+        return NativeLivePlaybackDiagnostics(
+            rtspRoute = "rtsp://$host:${profile.rtspPort}/$streamName",
+            configuredRoute = "${profile.rtspHostOverride ?: "Use server host"}:${profile.rtspPort}",
+            mseUrl = app.opah.tv.playback.httpLiveUri(profile.apiBaseUrl, streamName),
+            streamDetails = details,
+        )
     }
 
     private fun formatEventTime(epochSeconds: Double): String =

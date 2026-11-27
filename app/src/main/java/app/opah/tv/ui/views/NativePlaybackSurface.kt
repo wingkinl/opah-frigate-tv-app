@@ -8,6 +8,7 @@ import android.graphics.Rect
 import android.os.SystemClock
 import android.os.Bundle
 import android.text.TextUtils
+import android.view.FocusFinder
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -18,6 +19,7 @@ import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextClock
 import android.widget.TextView
 import androidx.activity.ComponentActivity
@@ -46,6 +48,7 @@ import app.opah.tv.playback.PlaybackKind
 import app.opah.tv.playback.PlaybackRequest
 import app.opah.tv.playback.RecordedPlayerFactory
 import app.opah.tv.playback.compatibility.AudioMode
+import app.opah.tv.playback.compatibility.ClassifiedPlaybackFailure
 import app.opah.tv.playback.compatibility.DecoderMode
 import app.opah.tv.playback.compatibility.PlaybackCandidate
 import app.opah.tv.playback.compatibility.PlaybackCompatibilityState
@@ -95,6 +98,14 @@ internal data class NativeLiveEventItem(
     val label: String,
     val thumbnail: NativeThumbnailRequest? = null,
     val onClick: () -> Unit,
+)
+
+/** Route and stream facts the controller knows; the surface adds the live failure itself. */
+internal data class NativeLivePlaybackDiagnostics(
+    val rtspRoute: String,
+    val configuredRoute: String,
+    val mseUrl: String?,
+    val streamDetails: List<String>,
 )
 
 internal enum class NativePlaybackControlPlacement { CONTEXT, MORE }
@@ -192,6 +203,7 @@ internal class NativePlaybackSurface(
     private val preferRtpTcp: Boolean,
     startMuted: Boolean,
     private val diagnosticsEnabled: Boolean = false,
+    private val liveDiagnostics: NativeLivePlaybackDiagnostics? = null,
     initialControls: List<NativePlaybackControl> = emptyList(),
     initialActionMessage: String? = null,
     pictureInPictureAvailable: Boolean = false,
@@ -368,10 +380,11 @@ internal class NativePlaybackSurface(
     }
     private val diagnostics = TextView(activity).apply {
         setTextColor(0xFFE6F0FB.toInt())
-        textSize = 12f
+        // TV-readable: 16sp body text, wide enough for route and error lines.
+        textSize = 16f
         background = activity.nativeGlassOverlayBackground()
-        setPadding(activity.dp(10), activity.dp(7), activity.dp(10), activity.dp(7))
-        maxWidth = activity.dp(520)
+        setPadding(activity.dp(14), activity.dp(10), activity.dp(14), activity.dp(10))
+        maxWidth = activity.dp(760)
         visibility = View.GONE
     }
     private var player: ExoPlayer? = null
@@ -479,16 +492,66 @@ internal class NativePlaybackSurface(
         addView(recoveryConnection)
         addView(recoveryBack)
     }
-    /** Stage 2 live event rail: recent events for this camera, right edge. */
+    /** Stage 2 live event rail: recent events for this camera, right edge.
+     *  The list lives inside a scroll wrapper; the slim collapsed indicator
+     *  is the always-visible affordance (see below). */
     private val eventRail = LinearLayout(activity).apply {
         tag = "playback:event-rail"
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
+        setPadding(activity.dp(10), activity.dp(6), activity.dp(10), activity.dp(6))
+        layoutParams = ScrollView.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+    }
+    /** Vertically scrollable holder for the event list; height is bounded by
+     *  the layout margins so it never overlaps the bottom toolbar. */
+    private val eventRailScroll = ScrollView(activity).apply {
+        tag = "playback:event-rail-scroll"
         background = activity.nativeGlassOverlayBackground()
-        setPadding(activity.dp(10), activity.dp(10), activity.dp(10), activity.dp(10))
+        addView(eventRail)
         visibility = View.GONE
     }
+    private val eventRailBadge = TextView(activity).apply {
+        textSize = 18f
+        setTypeface(typeface, android.graphics.Typeface.BOLD)
+        setTextColor(Color.WHITE)
+        gravity = Gravity.CENTER
+    }
+    /** Slim collapsed event indicator: a narrow right-edge strip with the
+     *  event count. Stays visible while playing; focusing it (or pressing
+     *  Right with nowhere else to go) expands the full rail. */
+    private val eventRailCollapsed = LinearLayout(activity).apply {
+        tag = "playback:event-rail-collapsed"
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        background = activity.nativeGlassOverlayBackground()
+        foreground = activity.nativeFocusRingForeground()
+        setPadding(activity.dp(8), activity.dp(12), activity.dp(8), activity.dp(12))
+        isFocusable = true
+        isClickable = true
+        contentDescription = "Show recent events"
+        visibility = View.GONE
+        addView(
+            TextView(activity).apply {
+                text = "Events"
+                textSize = 13f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+            },
+        )
+        addView(eventRailBadge)
+        onFocusChangeListener = OnFocusChangeListener { view, focused ->
+            view.applyNativeFocusMotion(focused)
+            if (focused) setEventRailExpanded(true)
+        }
+        setOnClickListener { setEventRailExpanded(true) }
+    }
+    private var eventRailExpanded = false
     private var liveEventItems: List<NativeLiveEventItem> = emptyList()
+    /** Last failure captured from the playback session, for the Info overlay. */
+    private var lastCompatibilityFailure: String? = null
+    private var lastAttemptLabel: String? = null
+    private var lastPlayerError: String? = null
+    private var lastHttpsFailure: String? = null
     private val topPanel: LinearLayout
     private val bottomPanel: LinearLayout
 
@@ -618,10 +681,18 @@ internal class NativePlaybackSurface(
             },
         )
         addView(
-            eventRail,
+            eventRailCollapsed,
             LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.CENTER_VERTICAL).apply {
+                marginEnd = activity.dp(16)
+            },
+        )
+        addView(
+            eventRailScroll,
+            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT, Gravity.END).apply {
+                // Bounded above the bottom toolbar and below the top chips,
+                // so the expanded rail can never cover either.
                 topMargin = activity.dp(112)
-                bottomMargin = activity.dp(112)
+                bottomMargin = activity.dp(170)
                 marginEnd = activity.dp(36)
             },
         )
@@ -814,9 +885,57 @@ internal class NativePlaybackSurface(
                 },
             )
         }
-        val visible = request.kind == PlaybackKind.LIVE && items.isNotEmpty() &&
-            chromeVisible && !request.compatibilityTest && !pictureInPictureActive
-        eventRail.visibility = if (visible) View.VISIBLE else View.GONE
+        if (items.isEmpty()) eventRailExpanded = false
+        refreshEventRailVisibility()
+    }
+
+    /** Whether the expanded rail may show: live events, chrome open, no Info overlay. */
+    private fun eventRailShouldShowExpanded(): Boolean =
+        request.kind == PlaybackKind.LIVE && liveEventItems.isNotEmpty() &&
+            eventRailExpanded && chromeVisible && !request.compatibilityTest &&
+            !pictureInPictureActive && !diagnosticsVisible
+
+    /** The slim indicator shows whenever live events exist and the rail is
+     *  collapsed — including while the chrome is hidden, so it stays visible
+     *  while playing. The Info overlay takes the right side instead. */
+    private fun eventRailShouldShowCollapsed(): Boolean =
+        request.kind == PlaybackKind.LIVE && liveEventItems.isNotEmpty() &&
+            !eventRailExpanded && !request.compatibilityTest &&
+            !pictureInPictureActive && !diagnosticsVisible
+
+    private fun refreshEventRailVisibility() {
+        eventRailScroll.visibility = if (eventRailShouldShowExpanded()) View.VISIBLE else View.GONE
+        eventRail.visibility = if (eventRailShouldShowExpanded()) View.VISIBLE else View.GONE
+        eventRailCollapsed.visibility = if (eventRailShouldShowCollapsed()) View.VISIBLE else View.GONE
+        eventRailBadge.text = liveEventItems.size.toString()
+        eventRailCollapsed.contentDescription =
+            "Show ${liveEventItems.size} recent events"
+    }
+
+    /** Expand the full rail (scrollable, up to 20 events) or collapse back to
+     *  the slim indicator. Expanding shows the chrome and focuses the first
+     *  event; collapsing returns focus to the indicator. */
+    private fun setEventRailExpanded(expanded: Boolean) {
+        if (request.kind != PlaybackKind.LIVE || liveEventItems.isEmpty() || request.compatibilityTest) return
+        if (eventRailExpanded == expanded) return
+        eventRailExpanded = expanded
+        if (expanded) {
+            diagnosticsVisible = false
+            diagnostics.visibility = View.GONE
+            diagnosticButton.isSelected = false
+            showChrome(requestFocus = false)
+            refreshEventRailVisibility()
+            eventRail.post {
+                if (closed || !eventRailExpanded) return@post
+                (eventRail.getChildAt(0) as? View)?.takeIf { it.isFocusable }?.requestFocus()
+            }
+        } else {
+            refreshEventRailVisibility()
+            eventRailCollapsed.post {
+                if (closed || eventRailExpanded) return@post
+                eventRailCollapsed.requestFocus()
+            }
+        }
     }
 
     fun close() {
@@ -848,7 +967,9 @@ internal class NativePlaybackSurface(
             chromeHideJob?.cancel()
             topPanel.visibility = View.GONE
             bottomPanel.visibility = View.GONE
+            eventRailScroll.visibility = View.GONE
             eventRail.visibility = View.GONE
+            eventRailCollapsed.visibility = View.GONE
             diagnostics.visibility = View.GONE
         } else {
             showChrome(requestFocus = false)
@@ -867,6 +988,11 @@ internal class NativePlaybackSurface(
 
     /** Remote and system Back dismiss all visible playback controls before leaving. */
     fun dismissPlaybackOsd(): Boolean {
+        // An expanded event rail collapses back to the slim indicator first.
+        if (eventRailExpanded) {
+            setEventRailExpanded(false)
+            return true
+        }
         if (request.httpsLiveRequestId != null || automaticConnectionActive) return false
         // A pending live connection has no picture to keep watching behind the controls.
         if (liveConnectionPreparing && player == null) return false
@@ -965,6 +1091,25 @@ internal class NativePlaybackSurface(
                 scheduleChromeHide()
             }
             return true
+        }
+        // Left inside the expanded rail collapses it back to the indicator.
+        if (down && key == KeyEvent.KEYCODE_DPAD_LEFT && eventRailExpanded && eventRail.hasFocus()) {
+            setEventRailExpanded(false)
+            return true
+        }
+        // Right with nowhere else to go expands the rail. (Focusing the
+        // slim indicator expands it too, so this is the fallback for when
+        // focus search finds no target to the right.)
+        if (down && key == KeyEvent.KEYCODE_DPAD_RIGHT && !eventRailExpanded && chromeVisible &&
+            request.kind == PlaybackKind.LIVE && liveEventItems.isNotEmpty() && !request.compatibilityTest
+        ) {
+            val focused = findFocus()
+            if (focused != null &&
+                FocusFinder.getInstance().findNextFocus(this, focused, View.FOCUS_RIGHT) == null
+            ) {
+                setEventRailExpanded(true)
+                return true
+            }
         }
         val handled = super.dispatchKeyEvent(event)
         if (up) scheduleChromeHide()
@@ -1099,6 +1244,7 @@ internal class NativePlaybackSurface(
         }
         diagnostics.visibility = if (diagnosticsVisible && chromeVisible) View.VISIBLE else View.GONE
         diagnosticButton.isSelected = diagnosticsVisible
+        refreshEventRailVisibility()
         updateDiagnostics()
         if (diagnosticsVisible) chromeHideJob?.cancel() else scheduleChromeHide()
     }
@@ -1106,17 +1252,20 @@ internal class NativePlaybackSurface(
     private fun showChrome(requestFocus: Boolean) {
         if (pictureInPictureActive) return
         chromeVisible = true
-        val railVisible = request.kind == PlaybackKind.LIVE && liveEventItems.isNotEmpty() &&
-            !request.compatibilityTest
+        val railVisible = eventRailShouldShowExpanded()
         if (NativeTheme.reducedMotion) {
             topPanel.visibility = View.VISIBLE
             bottomPanel.visibility = if (request.compatibilityTest) View.GONE else View.VISIBLE
+            eventRailScroll.visibility = if (railVisible) View.VISIBLE else View.GONE
             eventRail.visibility = if (railVisible) View.VISIBLE else View.GONE
+            eventRailCollapsed.visibility = if (eventRailShouldShowCollapsed()) View.VISIBLE else View.GONE
             diagnostics.visibility = if (diagnosticsVisible) View.VISIBLE else View.GONE
         } else {
             fadeChromeViewIn(topPanel)
             fadeChromeViewIn(bottomPanel, visible = !request.compatibilityTest)
-            fadeChromeViewIn(eventRail, visible = railVisible)
+            fadeChromeViewIn(eventRailScroll, visible = railVisible)
+            eventRail.visibility = if (railVisible) View.VISIBLE else View.GONE
+            eventRailCollapsed.visibility = if (eventRailShouldShowCollapsed()) View.VISIBLE else View.GONE
             fadeChromeViewIn(diagnostics, visible = diagnosticsVisible)
         }
         val focused = findFocus()
@@ -1124,7 +1273,8 @@ internal class NativePlaybackSurface(
             !request.compatibilityTest &&
             !interactionOverlayOpen &&
             (requestFocus || focused == null || focused === this ||
-                (!bottomPanel.isAncestorOf(focused) && !eventRail.isAncestorOf(focused)))
+                (!bottomPanel.isAncestorOf(focused) && !eventRail.isAncestorOf(focused) &&
+                    focused !== eventRailCollapsed))
         ) {
             if (setupRecoveryVisible) focusRecovery() else playPause.requestFocus()
         }
@@ -1154,12 +1304,15 @@ internal class NativePlaybackSurface(
         if (NativeTheme.reducedMotion) {
             topPanel.visibility = View.GONE
             bottomPanel.visibility = View.GONE
+            eventRailScroll.visibility = View.GONE
             eventRail.visibility = View.GONE
             diagnostics.visibility = View.GONE
+            eventRailCollapsed.visibility = if (eventRailShouldShowCollapsed()) View.VISIBLE else View.GONE
         } else {
-            // Fade the whole chrome (top chips, bottom bar, event rail) out,
-            // leaving clean full-screen video.
-            listOf(topPanel, bottomPanel, eventRail, diagnostics).forEach { view ->
+            // Fade the whole chrome (top chips, bottom bar, expanded event
+            // rail) out, leaving clean full-screen video. The slim event
+            // indicator stays visible.
+            listOf(topPanel, bottomPanel, eventRailScroll, diagnostics).forEach { view ->
                 if (view.visibility == View.VISIBLE) {
                     view.animate().cancel()
                     view.animate().alpha(0f).setDuration(CHROME_FADE_MILLIS).withEndAction {
@@ -1168,7 +1321,9 @@ internal class NativePlaybackSurface(
                     }.start()
                 }
             }
+            eventRail.visibility = View.GONE
         }
+        eventRailCollapsed.visibility = if (eventRailShouldShowCollapsed()) View.VISIBLE else View.GONE
         requestFocus()
     }
 
@@ -1234,6 +1389,8 @@ internal class NativePlaybackSurface(
     }
 
     private fun showHttpsFailure(reason: app.opah.tv.playback.HttpsLiveFailure) {
+        lastHttpsFailure = reason.name
+        updateDiagnostics()
         if (reason == app.opah.tv.playback.HttpsLiveFailure.ACCESS_CHANGED) {
             title.setText(R.string.native_https_title)
             playerView.visibility = View.INVISIBLE
@@ -1360,6 +1517,10 @@ internal class NativePlaybackSurface(
                 compatibilityTestExitScheduled = false
                 showSetupRecovery(false)
                 retry.visibility = View.GONE
+                lastCompatibilityFailure = null
+                lastAttemptLabel = null
+                lastPlayerError = null
+                lastHttpsFailure = null
                 status.text = if (request.compatibilityTest) {
                     "Checking camera compatibility automatically"
                 } else {
@@ -1397,6 +1558,26 @@ internal class NativePlaybackSurface(
                             else -> false
                         }
                         automaticRecoveryUsed = automaticRecoveryUsed || automaticConnectionActive
+                        // Capture the failure trail for the Info overlay.
+                        when (state) {
+                            is PlaybackCompatibilityState.Attempting ->
+                                lastAttemptLabel = nativeCompatibilityChoiceLabel(state.attempt.candidate)
+                            is PlaybackCompatibilityState.Releasing ->
+                                lastAttemptLabel = nativeCompatibilityChoiceLabel(state.attempt.candidate)
+                            is PlaybackCompatibilityState.Persisting ->
+                                lastAttemptLabel = nativeCompatibilityChoiceLabel(state.attempt.candidate)
+                            is PlaybackCompatibilityState.Verified ->
+                                lastAttemptLabel = nativeCompatibilityChoiceLabel(state.attempt.candidate)
+                            is PlaybackCompatibilityState.UnpersistedLive ->
+                                lastAttemptLabel = nativeCompatibilityChoiceLabel(state.attempt.candidate)
+                            is PlaybackCompatibilityState.Recovering -> {
+                                lastAttemptLabel = nativeCompatibilityChoiceLabel(state.candidate)
+                                lastCompatibilityFailure = playbackFailureSummary(state.failure)
+                            }
+                            is PlaybackCompatibilityState.Finished ->
+                                lastCompatibilityFailure = playbackFailureSummary(state.result)
+                            else -> Unit
+                        }
                         pictureInPicture.visibility = if (allowPictureInPicture && request.kind == PlaybackKind.LIVE &&
                             !automaticConnectionActive) View.VISIBLE else View.GONE
                         if (automaticConnectionActive) { pictureInPictureReady = false; pictureInPicture.isEnabled = false }
@@ -1434,6 +1615,7 @@ internal class NativePlaybackSurface(
                         if (request.compatibilityTest) {
                             nativeCompatibilityTestStatus(request.title, state)?.let(onCompatibilityTestStatus)
                         }
+                        updateDiagnostics()
                         if (
                             request.compatibilityTest &&
                             nativeCompatibilityTestComplete(state) &&
@@ -1493,6 +1675,8 @@ internal class NativePlaybackSurface(
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                // Capture the raw error for the Info overlay (diagnosis only).
+                lastPlayerError = error.message?.take(400) ?: error.toString().take(400)
                 // The coordinator owns live failure/recovery text after its bounded ladder.
                 val failure = DefaultMedia3PlaybackFailureClassifier.classify(error)
                 if (!coordinatorOwned) status.setText(when {
@@ -1734,10 +1918,27 @@ internal class NativePlaybackSurface(
         val audioFormat = active?.audioFormat
         diagnostics.text = buildList {
             add("$playbackState • ${if (request.kind == PlaybackKind.LIVE) "Live" else "Recording"}")
-            if (request.kind == PlaybackKind.LIVE) add(if (preferRtpTcp) "Reliable TCP transport preferred" else "Automatic transport")
+            if (request.kind == PlaybackKind.LIVE) {
+                add(if (preferRtpTcp) "Reliable TCP transport preferred" else "Automatic transport")
+                liveDiagnostics?.let { diag ->
+                    add("RTSP route: ${diag.rtspRoute}")
+                    add("Configured route: ${diag.configuredRoute}")
+                    add("MSE: ${diag.mseUrl ?: "not available for this connection"}")
+                    if (diag.streamDetails.isEmpty()) {
+                        add("Stream details: not reported by Frigate")
+                    } else {
+                        diag.streamDetails.forEach { add("Stream: $it") }
+                    }
+                }
+                lastAttemptLabel?.let { add("Last tried: $it") }
+                lastCompatibilityFailure?.let { add("Last error: $it") }
+                lastHttpsFailure?.let { add("Connection error: $it") }
+                lastPlayerError?.let { add("Player error: $it") }
+            }
             video?.let { format ->
                 val size = if (format.width > 0 && format.height > 0) "${format.width} × ${format.height}" else "Size pending"
-                add("Video: ${format.sampleMimeType ?: "unknown"} • $size")
+                val codecs = format.codecs?.let { " ($it)" }.orEmpty()
+                add("Video: ${format.sampleMimeType ?: "unknown"}$codecs • $size")
             }
             audioFormat?.let { format -> add("Audio: ${format.sampleMimeType ?: "unknown"}${if (muted) " • muted" else ""}") }
         }.joinToString("\n")
@@ -1853,5 +2054,34 @@ private fun nativeCompatibilityChoiceLabel(candidate: PlaybackCandidate): String
         },
     )
 }.joinToString(" • ")
+
+/** One-line summary of the last compatibility failure, for the Info overlay. */
+private fun playbackFailureSummary(result: PlaybackResult): String? {
+    val classified = when (result) {
+        is PlaybackResult.Failed -> (result.cause as? PlaybackTerminalCause.CandidateLadderExhausted)?.lastFailure
+        is PlaybackResult.DegradedSnapshot -> (result.cause as? PlaybackTerminalCause.CandidateLadderExhausted)?.lastFailure
+        is PlaybackResult.SnapshotUnavailable -> (result.cause as? PlaybackTerminalCause.CandidateLadderExhausted)?.lastFailure
+        is PlaybackResult.Blocked -> result.failure
+        else -> null
+    }
+    if (classified != null) return playbackFailureSummary(classified)
+    return when (result) {
+        is PlaybackResult.Failed -> "Failed: ${playbackTerminalCauseLabel(result.cause)}"
+        is PlaybackResult.DegradedSnapshot -> "Degraded: ${playbackTerminalCauseLabel(result.cause)}"
+        is PlaybackResult.SnapshotUnavailable -> "Snapshot unavailable: ${playbackTerminalCauseLabel(result.cause)}"
+        else -> null
+    }
+}
+
+private fun playbackFailureSummary(failure: ClassifiedPlaybackFailure): String =
+    "${failure.category} • ${failure.phase} • ${failure.diagnosticCode}"
+
+private fun playbackTerminalCauseLabel(cause: PlaybackTerminalCause): String = when (cause) {
+    PlaybackTerminalCause.NoSafeCandidates -> "No safe candidates"
+    PlaybackTerminalCause.AttemptBudgetExhausted -> "Attempt budget exhausted"
+    PlaybackTerminalCause.TimeBudgetExhausted -> "Time budget exhausted"
+    PlaybackTerminalCause.AttemptReleaseFailed -> "Release failed"
+    is PlaybackTerminalCause.CandidateLadderExhausted -> "Candidate ladder exhausted"
+}
 
 private const val COMPATIBILITY_TEST_RESULT_DISPLAY_MILLIS = 1_200L
