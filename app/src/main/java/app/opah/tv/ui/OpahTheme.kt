@@ -18,11 +18,11 @@ private val OpahDarkColors = darkColorScheme(
     onPrimary = Color(0xFF24120D),
     secondary = Color(0xFFFFB14A),
     onSecondary = Color(0xFF261500),
-    background = Color(0xFF07111F),
+    background = Color(0xFF0A0E14),
     onBackground = Color(0xFFF8FAFF),
-    surface = Color(0xFF0D1B30),
+    surface = Color(0xFF11161F),
     onSurface = Color(0xFFF5F8FC),
-    surfaceVariant = Color(0xFF172A46),
+    surfaceVariant = Color(0xFF1A2233),
     onSurfaceVariant = Color(0xFFBAC7D9),
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005),
@@ -76,7 +76,7 @@ private fun semanticColors(selection: Color, highContrast: Boolean) = OpahSemant
     destructive = if (highContrast) Color(0xFFFF5C64) else Color(0xFFE5484D),
     success = if (highContrast) Color(0xFF6EE7B7) else Color(0xFF55C59A),
     selection = selection,
-    focus = Color.White,
+    focus = Color(0xFFFF7048),
 )
 
 private fun customColorScheme(colors: CustomThemeColors) = ThemeColorPolicy.sanitize(colors).let { safe ->

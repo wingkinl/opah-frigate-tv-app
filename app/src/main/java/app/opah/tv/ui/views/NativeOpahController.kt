@@ -81,6 +81,7 @@ import app.opah.tv.ui.ReviewAction
 import app.opah.tv.ui.ReviewActionError
 import app.opah.tv.ui.actionErrorFor
 import app.opah.tv.ui.visibleReviewItems
+import app.opah.tv.ui.homeNewAlerts
 import app.opah.tv.ui.hasPendingWrite
 import app.opah.tv.ui.SETTINGS_PAGE_ORDER
 import app.opah.tv.ui.SettingsPage
@@ -693,7 +694,7 @@ internal class NativeOpahController(
                     NativeHomeTile(
                         key = "camera:${camera.name}",
                         title = camera.displayName,
-                        subtitle = state.health.messagesByCamera[camera.name] ?: "Camera preview",
+                        subtitle = state.health.messagesByCamera[camera.name] ?: "",
                         kind = NativeHomeTileKind.CAMERA,
                         sourceId = camera.name,
                         previewCameraName = camera.name,
@@ -713,6 +714,7 @@ internal class NativeOpahController(
                     iconRes = R.drawable.ic_review,
                     accentColor = NativeTheme.palette.activityBadge,
                     value = if (unreviewed > 0) "$unreviewed new" else "Caught up",
+                    badge = if (unreviewed > 0) "$unreviewed" else null,
                     onClick = { navigate(NativeDestination.ACTIVITY) },
                 ),
             )
@@ -793,6 +795,9 @@ internal class NativeOpahController(
             subtitle = "${snapshot.cameras.size} cameras • ${state.review.counts.unreviewedAlerts} new alerts",
             tiles = tiles.sortedBy { if (it.kind == NativeHomeTileKind.CAMERA) 0 else 1 },
             quickActions = quickActions,
+            // Stage 1 hero: most recent unreviewed alert camera, else the first camera.
+            heroCameraName = homeNewAlerts(snapshot.recentReviewItems).firstOrNull()?.camera
+                ?: cameras.firstOrNull()?.name,
         )
         if (activeSurfaceKey == "home:dashboard" && activeHome != null) {
             activeHome?.update(homeState)

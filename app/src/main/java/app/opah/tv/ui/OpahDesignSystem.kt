@@ -1,5 +1,8 @@
 package app.opah.tv.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
@@ -11,13 +14,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 
@@ -30,12 +37,25 @@ internal object OpahDesignTokens {
     val SpaceMd = 16.dp
     val SpaceLg = 24.dp
     val SpaceXl = 32.dp
-    val MediaCornerRadius = 14.dp
-    val DialogCornerRadius = 18.dp
+    val MediaCornerRadius = 20.dp
+    val DialogCornerRadius = 24.dp
     const val ScrimOpacity = 0.68f
     const val MediaOverlayOpacity = 0.62f
     const val PageAnimationMillis = 320
     const val PreviewCrossfadeMillis = 250
+    // Stage 1 redesign: cinematic near-black, video-first. Focus is a 1.06x lift
+    // with a bright orange ring and a soft shadow, readable from 3 metres.
+    // Motion is a 200ms ease-out scale/fade; reduced motion snaps instead.
+    const val FocusScale = 1.06f
+    val FocusRingWidth = 3.dp
+    const val FocusMotionMillis = 200
+    val FocusShadowElevation = 12.dp
+    // 10-foot type scale: titles 28-32sp, body never below 18sp.
+    val TitleHeroSize = 32.sp
+    val TitleSize = 30.sp
+    val TitleSmallSize = 28.sp
+    val BodySize = 20.sp
+    val BodySmallSize = 18.sp
 }
 
 @Immutable
@@ -67,7 +87,7 @@ internal val LocalOpahSemanticColors = staticCompositionLocalOf {
         destructive = Color(0xFFE5484D),
         success = Color(0xFF55C59A),
         selection = Color(0xFFFF7048),
-        focus = Color.White,
+        focus = Color(0xFFFF7048),
     )
 }
 

@@ -12,9 +12,9 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.TextClock
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.core.view.doOnLayout
@@ -23,9 +23,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import app.opah.tv.R
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -57,6 +61,8 @@ internal data class NativeHomeQuickAction(
     val value: String = "Open",
     val enabled: Boolean = true,
     val selected: Boolean = false,
+    /** Small count shown on the top-bar icon (for example unreviewed alerts). */
+    val badge: String? = null,
     val onClick: () -> Unit,
 )
 
@@ -64,6 +70,8 @@ internal data class NativeHomeUiState(
     val subtitle: String,
     val tiles: List<NativeHomeTile>,
     val quickActions: List<NativeHomeQuickAction>,
+    /** Camera shown in the large hero tile: the most recent unreviewed alert, else the first camera. */
+    val heroCameraName: String? = null,
 )
 
 /** Identities only: restoration always resolves against the current privacy-projected list. */
@@ -85,26 +93,95 @@ internal class NativeHomeSurface(
     private val onOptions: (NativeHomeTile) -> Unit,
     private val imageLoadedAtMillis: (String) -> Long? = { null },
 ) : LinearLayout(activity) {
-    private val subtitleView = text(14f, secondary = true)
+    private val subtitleView = text(16f, secondary = true)
     private val filterButtons = linkedMapOf<String, TextView>()
-    private val quickActionIcons = mutableMapOf<String, Int>()
-    private val quickItems = LinearLayout(activity).apply {
+    /** Top-bar icon buttons for the quick actions (Activity, Highlights, Mode, …). */
+    private val quickIconRow = LinearLayout(activity).apply {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         clipChildren = false
         clipToPadding = false
-        // Keep the growing focus outline inside the scroller, including its first and last chips.
-        setPadding(activity.dp(8), activity.dp(3), activity.dp(8), activity.dp(3))
     }
-    private val quickScroller = HorizontalScrollView(activity).apply {
-        isHorizontalScrollBarEnabled = false
-        isHorizontalFadingEdgeEnabled = false
-        isSmoothScrollingEnabled = false
-        overScrollMode = View.OVER_SCROLL_NEVER
-        isFocusable = false
-        clipToPadding = false
-        addView(quickItems)
+    private val quickIconButtons = mutableMapOf<String, View>()
+    private val quickIconBadges = mutableMapOf<String, TextView>()
+    private val clockView = TextClock(activity).apply {
+        format12Hour = "h:mm a"
+        format24Hour = "HH:mm"
+        textSize = 28f
+        setTypeface(typeface, Typeface.BOLD)
+        setTextColor(NativeTheme.palette.text)
+        gravity = Gravity.END
     }
+    private val dateView = text(14f, secondary = true).apply { gravity = Gravity.END }
+    // Stage 1 hero: one large tile for the most recent alert camera, with a
+    // LIVE badge and a big title over a scrim. Height is a share of the
+    // viewport so hero + rail + header always fit without scrolling.
+    private val heroHeightDp: Int = run {
+        val metrics = activity.resources.displayMetrics
+        val viewportDp = (metrics.heightPixels / metrics.density).toInt()
+        (viewportDp - HEADER_HEIGHT_DP - RAIL_HEIGHT_DP - 24).coerceIn(180, 420)
+    }
+    private val heroImage = ImageView(activity).apply {
+        layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        )
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        background = activity.nativeGlassPanelBackground()
+        clipToOutline = true
+    }
+    private val heroScrim = View(activity).apply {
+        layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        )
+        background = activity.nativeHeroScrimBackground()
+    }
+    private val heroLiveBadge = TextView(activity).apply {
+        text = "● ${activity.getString(R.string.native_live_badge)}"
+        textSize = 13f
+        setTypeface(typeface, Typeface.BOLD)
+        setTextColor(Color.WHITE)
+        background = activity.getDrawable(R.drawable.native_live_badge_alert)
+        setPadding(activity.dp(10), activity.dp(4), activity.dp(10), activity.dp(4))
+        layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.START,
+        ).apply { setMargins(activity.dp(16), activity.dp(16), 0, 0) }
+    }
+    private val heroTitle = TextView(activity).apply {
+        textSize = 30f
+        setTypeface(typeface, Typeface.BOLD)
+        setTextColor(Color.WHITE)
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.START,
+        ).apply { setMargins(activity.dp(20), 0, activity.dp(20), activity.dp(16)) }
+    }
+    private val heroContainer = FrameLayout(activity).apply {
+        tag = "home:hero"
+        clipToOutline = true
+        background = activity.nativeGlassPanelBackground()
+        foreground = activity.nativeFocusRingForeground()
+        isFocusable = true
+        isClickable = true
+        addView(heroImage)
+        addView(heroScrim)
+        addView(heroLiveBadge)
+        addView(heroTitle)
+        onFocusChangeListener = View.OnFocusChangeListener { view, focused ->
+            view.applyNativeFocusMotion(focused)
+            if (focused) heroTile?.let(::selectTile)
+        }
+        setOnClickListener { heroTile?.let { tile -> selectTile(tile); onPrimary(tile) } }
+        setOnLongClickListener { heroTile?.let { tile -> selectTile(tile); onOptions(tile) }; true }
+    }
+    private var heroTile: NativeHomeTile? = null
+    private var heroCameraName: String? = null
     private var restoringVisibleTileFocus: View? = null
     private val gridManager = object : GridLayoutManager(activity, GRID_COLUMNS) {
         override fun onRequestChildFocus(
@@ -142,6 +219,32 @@ internal class NativeHomeSurface(
         onDetached = { image -> tilePreviews[image]?.job?.cancel() },
         revealOnFocus = { focused -> focused !== restoringVisibleTileFocus },
     )
+    /** Horizontal rail of the remaining cameras, below the hero. */
+    private val railAdapter = HomeTileAdapter(
+        onFocused = ::selectTile,
+        onActivated = { tile -> selectTile(tile); onPrimary(tile) },
+        onOptions = { tile -> selectTile(tile); onOptions(tile) },
+        onImage = ::loadTileImage,
+        onRecycled = ::releaseTileImage,
+        onAttached = { image -> tilePreviews[image]?.let(::startTilePreview) },
+        onDetached = { image -> tilePreviews[image]?.job?.cancel() },
+        revealOnFocus = { focused -> focused !== restoringVisibleTileFocus },
+        fixedItemWidthDp = RAIL_TILE_WIDTH_DP,
+    )
+    private val railView = RecyclerView(activity).apply {
+        layoutManager = LinearLayoutManager(activity, LinearLayoutManager.HORIZONTAL, false)
+        itemAnimator = null
+        overScrollMode = View.OVER_SCROLL_NEVER
+        clipToPadding = false
+        clipChildren = false
+        setPadding(activity.dp(5), activity.dp(5), activity.dp(5), activity.dp(8))
+        adapter = railAdapter
+        addItemDecoration(object : RecyclerView.ItemDecoration() {
+            override fun getItemOffsets(outRect: Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
+                outRect.set(activity.dp(5), activity.dp(5), activity.dp(5), activity.dp(5))
+            }
+        })
+    }
     private var state = initialState
     private var filterKey = "all"
     private var selectedTile: NativeHomeTile? = null
@@ -162,9 +265,8 @@ internal class NativeHomeSurface(
                 gravity = Gravity.CENTER_VERTICAL
                 addView(LinearLayout(activity).apply {
                     orientation = VERTICAL
-                    addView(text(26f, bold = true).apply { text = "Cameras" })
+                    addView(text(30f, bold = true).apply { text = "Cameras" })
                     addView(subtitleView)
-                    addView(text(12f, secondary = true).apply { text = "Hold OK for options" })
                 }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
                 addView(LinearLayout(activity).apply {
                     gravity = Gravity.CENTER_VERTICAL
@@ -176,12 +278,25 @@ internal class NativeHomeSurface(
                         addView(chip)
                     }
                 })
+                addView(quickIconRow, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                    marginStart = activity.dp(12)
+                })
+                addView(LinearLayout(activity).apply {
+                    orientation = VERTICAL
+                    gravity = Gravity.END
+                    addView(clockView)
+                    addView(dateView)
+                }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                    marginStart = activity.dp(16)
+                })
             },
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT),
         )
-        addView(quickScroller, LayoutParams(LayoutParams.MATCH_PARENT, activity.dp(44)).apply {
-            topMargin = activity.dp(6)
-            bottomMargin = activity.dp(3)
+        addView(heroContainer, LayoutParams(LayoutParams.MATCH_PARENT, activity.dp(heroHeightDp)).apply {
+            topMargin = activity.dp(16)
+        })
+        addView(railView, LayoutParams(LayoutParams.MATCH_PARENT, activity.dp(RAIL_HEIGHT_DP)).apply {
+            topMargin = activity.dp(8)
         })
         tilesView.adapter = tileAdapter
         addView(FrameLayout(activity).apply {
@@ -193,7 +308,12 @@ internal class NativeHomeSurface(
             addView(tilesView, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
             addView(emptyView, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         }, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        updateDate()
         update(initialState)
+    }
+
+    private fun updateDate() {
+        dateView.text = SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(Date())
     }
 
     fun captureBookmark(): NativeHomeBookmark {
@@ -219,12 +339,12 @@ internal class NativeHomeSurface(
     fun update(next: NativeHomeUiState) {
         state = next
         subtitleView.text = next.subtitle
+        updateDate()
         updateQuickActions(next.quickActions)
         submitTiles()
     }
 
     fun refreshPreview(tileKey: String) {
-        if (tileAdapter.currentList.none { it.key == tileKey }) return
         tilePreviews.values.firstOrNull { it.tile.key == tileKey }?.let(::startTilePreview)
     }
 
@@ -238,12 +358,20 @@ internal class NativeHomeSurface(
         if (event.action == KeyEvent.ACTION_DOWN) {
             val focused = findFocus()
             if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN &&
-                (filterButtons.values.any { it === focused } || quickItems.containsDescendant(focused))) {
-                focusTile(selectedTile?.key)
+                (filterButtons.values.any { it === focused } || quickIconRow.containsDescendant(focused))) {
+                focusHeroOrFirstTile()
                 return true
             }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    private fun focusHeroOrFirstTile() {
+        if (heroContainer.visibility == View.VISIBLE) {
+            heroContainer.requestFocus()
+            return
+        }
+        focusTile(railAdapter.currentList.firstOrNull()?.key ?: selectedTile?.key)
     }
 
     private fun selectFilter(key: String) {
@@ -257,42 +385,67 @@ internal class NativeHomeSurface(
     private fun submitTiles() {
         val focusedKey = findFocus()?.tag as? String
         val hadGridFocus = tilesView.hasFocus()
+        val hadRailFocus = railView.hasFocus()
         val oldIndex = tileAdapter.currentList.indexOfFirst { it.key == selectedTile?.key }.coerceAtLeast(0)
-        val visible = state.tiles.filter { tile ->
+        val matchesFilter: (NativeHomeTile) -> Boolean = { tile ->
             when (filterKey) {
                 "favorites" -> tile.favorite
                 "views" -> tile.kind != NativeHomeTileKind.CAMERA
                 else -> true
             }
-        }.sortedBy { if (it.kind == NativeHomeTileKind.CAMERA) 0 else 1 }
+        }
+        val cameras = state.tiles.filter { it.kind == NativeHomeTileKind.CAMERA && matchesFilter(it) }
+        val views = state.tiles.filter { it.kind != NativeHomeTileKind.CAMERA && matchesFilter(it) }
+        // Stage 1 layout: hero + camera rail when cameras are shown; the
+        // Views filter (or no cameras at all) is a plain grid of view tiles.
+        // In all/favorites mode the grid is hidden — hero + rail fill the
+        // viewport, and saved views are one tap on the Views chip away.
+        val showCameraRows = filterKey != "views" && cameras.isNotEmpty()
+        val hero = if (showCameraRows) {
+            cameras.firstOrNull { it.previewCameraName == state.heroCameraName }
+                ?: cameras.firstOrNull { it.key == selectedTile?.key }
+                ?: cameras.firstOrNull()
+        } else null
+        val railTiles = if (showCameraRows) cameras.filterNot { it.key == hero?.key } else emptyList()
         filterButtons.forEach { (key, view) -> view.isSelected = key == filterKey }
-        tileAdapter.submitList(visible) {
+        updateHero(hero)
+        heroContainer.visibility = if (hero != null) View.VISIBLE else View.GONE
+        railView.visibility = if (railTiles.isNotEmpty()) View.VISIBLE else View.GONE
+        tilesView.visibility = if (showCameraRows) View.GONE else View.VISIBLE
+        val nothingShown = hero == null && railTiles.isEmpty() && views.isEmpty()
+        railAdapter.submitList(railTiles)
+        tileAdapter.submitList(views) {
             if (closed) return@submitList
             val bookmark = pendingBookmark
             val selectedKey = bookmark?.selectedTileKey ?: selectedTile?.key
-            val next = visible.firstOrNull { it.key == selectedKey }
-                ?: visible.getOrNull(oldIndex.coerceAtMost(visible.lastIndex))
+            val next = (if (hero?.key == selectedKey) hero else null)
+                ?: railTiles.firstOrNull { it.key == selectedKey }
+                ?: views.firstOrNull { it.key == selectedKey }
+                ?: hero
+                ?: railTiles.firstOrNull()
+                ?: views.getOrNull(oldIndex.coerceAtMost(views.lastIndex))
             selectedTile = next
             if (next != null) selectTile(next)
-            emptyView.visibility = if (visible.isEmpty()) View.VISIBLE else View.GONE
+            emptyView.visibility = if (nothingShown) View.VISIBLE else View.GONE
             emptyView.text = when (filterKey) {
                 "favorites" -> "Favorite a camera or view to find it here"
                 "views" -> "Create a view to watch cameras together"
                 else -> "No cameras are available"
             }
             if (bookmark != null) {
-                val anchorPosition = visible.indexOfFirst { it.key == bookmark.anchorKey }
+                val anchorPosition = views.indexOfFirst { it.key == bookmark.anchorKey }
                 if (anchorPosition >= 0) gridManager.scrollToPositionWithOffset(anchorPosition, bookmark.anchorOffset)
                 val restoreFocus = pendingRestoreFocus
                 pendingBookmark = null
                 pendingRestoreFocus = false
-                if (restoreFocus) tilesView.doOnLayout {
+                if (restoreFocus) doOnLayout {
                     post { restoreFocusedKey(bookmark.focusedKey) }
                 }
-            } else if (hadGridFocus && visible.none { it.key == focusedKey }) {
+            } else if ((hadGridFocus || hadRailFocus) && focusedKey != null &&
+                hero?.key != focusedKey && railTiles.none { it.key == focusedKey } && views.none { it.key == focusedKey }) {
                 post { focusTile(next?.key) }
             } else if (firstSubmission) {
-                tilesView.doOnLayout {
+                doOnLayout {
                     post {
                         val focused = rootView.findFocus()
                         val focusBelongsHere = focused == null || focused === this || containsDescendant(focused)
@@ -301,6 +454,37 @@ internal class NativeHomeSurface(
                 }
             }
             firstSubmission = false
+        }
+    }
+
+    /**
+     * Binds the hero tile. A new hero camera fades its image in (crossfade on
+     * camera switch); the bitmap itself arrives through the normal preview
+     * pipeline, which fades it in via [fadeHeroImageIn] once loaded.
+     */
+    private fun updateHero(tile: NativeHomeTile?) {
+        val previousCamera = heroCameraName
+        heroTile = tile
+        heroCameraName = tile?.previewCameraName
+        if (tile == null) {
+            releaseTileImage(heroImage)
+            heroImage.setImageDrawable(null)
+            return
+        }
+        heroTitle.text = tile.title
+        heroContainer.contentDescription = "${tile.title}, live"
+        if (tile.previewCameraName != previousCamera) {
+            heroImage.animate().cancel()
+            heroImage.alpha = 0f
+            loadTileImage(tile, heroImage, null)
+        }
+    }
+
+    private fun fadeHeroImageIn() {
+        if (NativeTheme.reducedMotion) {
+            heroImage.alpha = 1f
+        } else if (heroImage.alpha < 1f) {
+            heroImage.animate().alpha(1f).setDuration(250L).start()
         }
     }
 
@@ -323,14 +507,37 @@ internal class NativeHomeSurface(
                 fixedControl.requestFocus()
             }
         } else {
-            focusTile(key?.takeIf { candidate -> tileAdapter.currentList.any { it.key == candidate } } ?: selectedTile?.key)
+            focusTile(key?.takeIf { candidate ->
+                tileAdapter.currentList.any { it.key == candidate } ||
+                    railAdapter.currentList.any { it.key == candidate } ||
+                    candidate == heroTile?.key
+            } ?: selectedTile?.key)
         }
     }
 
     private fun focusTile(key: String?) {
+        if (key == heroTile?.key && heroContainer.visibility == View.VISIBLE) {
+            heroContainer.requestFocus()
+            return
+        }
+        val railPosition = railAdapter.currentList.indexOfFirst { it.key == key }
+        if (railPosition >= 0 && railView.visibility == View.VISIBLE) {
+            val existing = railView.findViewHolderForAdapterPosition(railPosition)?.itemView
+            if (existing != null) {
+                existing.requestFocus()
+            } else {
+                railView.scrollToPosition(railPosition)
+                railView.doOnLayout {
+                    if (!closed) railView.findViewHolderForAdapterPosition(railPosition)?.itemView?.requestFocus()
+                }
+            }
+            return
+        }
         val list = tileAdapter.currentList
         if (list.isEmpty()) {
-            filterButtons[filterKey]?.requestFocus()
+            if (heroContainer.visibility == View.VISIBLE) heroContainer.requestFocus()
+            else if (railAdapter.currentList.isNotEmpty()) focusTile(railAdapter.currentList.firstOrNull()?.key)
+            else filterButtons[filterKey]?.requestFocus()
             return
         }
         val position = list.indexOfFirst { it.key == key }.takeIf { it >= 0 } ?: 0
@@ -349,62 +556,98 @@ internal class NativeHomeSurface(
         selectedTile = tile
     }
 
+    /**
+     * Stage 1: the text-action row (Activity / Highlights / Mode / New view /
+     * Monitor) is a row of 48dp icon buttons in the top bar. The unread
+     * activity count rides as a red badge on the Activity icon.
+     */
     private fun updateQuickActions(actions: List<NativeHomeQuickAction>) {
-        val focusedKey = quickItems.findFocus()?.tag as? String
-        val keys = (0 until quickItems.childCount).map { quickItems.getChildAt(it).tag as? String }
+        val focusedKey = quickIconRow.findFocus()?.tag as? String
+        val keys = (0 until quickIconRow.childCount).map { quickIconRow.getChildAt(it).tag as? String }
         if (keys != actions.map { "home:quick:${it.key}" }) {
-            quickItems.removeAllViews()
-            quickActionIcons.clear()
-            actions.forEach { action -> quickItems.addView(button(action.title, "home:quick:${action.key}", revealQuickAction = true) {} ) }
-        }
-        actions.forEachIndexed { index, action ->
-            (quickItems.getChildAt(index) as TextView).apply {
-                val label = when {
-                    action.key == "activity" && action.value != "Caught up" -> "${action.title} · ${action.value}"
-                    action.key == "mode" -> "${action.title} · ${action.value}"
-                    else -> action.title
-                }
-                if (text.toString() != label) {
-                    text = label
-                    if (hasFocus()) doOnLayout { if (hasFocus()) revealButton(this, quickAction = true) }
-                }
-                contentDescription = listOf(action.title, action.value, action.detail).filter(String::isNotBlank).joinToString(", ")
-                isEnabled = action.enabled
-                isFocusable = action.enabled
-                isClickable = action.enabled
-                isSelected = action.selected
-                alpha = if (action.enabled) 1f else 0.48f
-                if (quickActionIcons[action.key] != action.iconRes) {
-                    val icon = activity.getDrawable(action.iconRes)?.mutate()?.apply {
-                        setTint(NativeTheme.palette.text)
-                        setBounds(0, 0, activity.dp(18), activity.dp(18))
+            quickIconRow.removeAllViews()
+            quickIconButtons.clear()
+            quickIconBadges.clear()
+            actions.forEach { action ->
+                val holder = FrameLayout(activity).apply {
+                    tag = "home:quick:${action.key}"
+                    isFocusable = true
+                    isClickable = true
+                    background = activity.nativeFlatFocusableBackground()
+                    setPadding(activity.dp(4), activity.dp(4), activity.dp(4), activity.dp(4))
+                    layoutParams = LayoutParams(activity.dp(48), activity.dp(48)).apply { marginEnd = activity.dp(8) }
+                    onFocusChangeListener = View.OnFocusChangeListener { view, focused ->
+                        view.applyNativeFocusMotion(focused)
                     }
-                    setCompoundDrawablesRelative(icon, null, null, null)
-                    compoundDrawablePadding = activity.dp(6)
-                    quickActionIcons[action.key] = action.iconRes
                 }
-                setOnClickListener(if (action.enabled) View.OnClickListener {
-                    if (isEnabled) action.onClick()
-                } else null)
-                // Setting an OnClickListener can mark a View clickable; apply availability last.
-                isClickable = action.enabled
+                val icon = ImageView(activity).apply {
+                    layoutParams = FrameLayout.LayoutParams(activity.dp(24), activity.dp(24), Gravity.CENTER)
+                    setImageDrawable(activity.getDrawable(action.iconRes)?.mutate()?.apply { setTint(NativeTheme.palette.text) })
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }
+                holder.addView(icon)
+                val badge = TextView(activity).apply {
+                    textSize = 11f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(Color.WHITE)
+                    background = activity.getDrawable(R.drawable.native_live_badge_alert)
+                    setPadding(activity.dp(5), activity.dp(1), activity.dp(5), activity.dp(1))
+                    visibility = View.GONE
+                    layoutParams = FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        Gravity.TOP or Gravity.END,
+                    )
+                }
+                holder.addView(badge)
+                quickIconButtons[action.key] = holder
+                quickIconBadges[action.key] = badge
+                quickIconRow.addView(holder)
             }
         }
-        quickScroller.visibility = if (actions.isEmpty()) View.GONE else View.VISIBLE
+        actions.forEach { action ->
+            val holder = quickIconButtons[action.key] ?: return@forEach
+            holder.contentDescription = listOf(action.title, action.value, action.detail).filter(String::isNotBlank).joinToString(", ")
+            holder.isEnabled = action.enabled
+            holder.isFocusable = action.enabled
+            holder.isSelected = action.selected
+            holder.alpha = if (action.enabled) 1f else 0.48f
+            quickIconBadges[action.key]?.apply {
+                text = action.badge
+                visibility = if (action.badge != null) View.VISIBLE else View.GONE
+            }
+            holder.setOnClickListener(if (action.enabled) View.OnClickListener {
+                if (isEnabled) action.onClick()
+            } else null)
+            // Setting an OnClickListener can mark a View clickable; apply availability last.
+            holder.isClickable = action.enabled
+        }
+        quickIconRow.visibility = if (actions.isEmpty()) View.GONE else View.VISIBLE
         if (focusedKey != null) {
-            val remembered = quickItems.findViewWithTag<View>(focusedKey)?.takeIf { it.isFocusable }
-            val fallback = (0 until quickItems.childCount).map(quickItems::getChildAt).firstOrNull { it.isFocusable }
+            val remembered = quickIconRow.findViewWithTag<View>(focusedKey)?.takeIf { it.isFocusable }
+            val fallback = (0 until quickIconRow.childCount).map(quickIconRow::getChildAt).firstOrNull { it.isFocusable }
             (remembered ?: fallback ?: filterButtons[filterKey])?.takeUnless { it.hasFocus() }?.requestFocus()
         }
     }
 
-    private fun loadTileImage(tile: NativeHomeTile, target: ImageView, label: TextView) {
+    /**
+     * @param label the subtitle view to write the preview status into, or null
+     * to skip status text entirely. Camera tiles pass null in stage 1 — the
+     * "Preview · checked just now" line is dropped; the LIVE badge says it
+     * all. Non-camera tiles pass their subtitle.
+     */
+    private fun loadTileImage(tile: NativeHomeTile, target: ImageView, label: TextView?) {
         val wasUnavailable = tilePreviews[target]?.takeIf { it.tile.key == tile.key }?.unavailable == true
         releaseTileImage(target)
         target.tag = tile.key
-        val cameraName = tile.previewCameraName ?: return
+        val cameraName = tile.previewCameraName ?: run {
+            // No preview camera: a hero tile must not stay faded out.
+            if (target === heroImage) heroImage.alpha = 1f
+            return
+        }
         val cached = cachedBitmap(cameraName)
         cached?.let(target::setImageBitmap)
+        if (target === heroImage && cached != null) fadeHeroImageIn()
         val binding = TilePreviewBinding(tile, target, label, imageLoadedAtMillis(cameraName), cached != null, wasUnavailable)
         tilePreviews[target] = binding
         updatePreviewLabel(binding)
@@ -446,6 +689,7 @@ internal class NativeHomeSurface(
                             binding.image.setImageBitmap(bitmap)
                             binding.hasImage = true
                             binding.loadedAtMillis = imageLoadedAtMillis(cameraName) ?: System.currentTimeMillis()
+                            if (binding.image === heroImage) fadeHeroImageIn()
                         }
                         updatePreviewLabel(binding)
                     }
@@ -456,11 +700,12 @@ internal class NativeHomeSurface(
     }
 
     private fun updatePreviewLabel(binding: TilePreviewBinding) {
+        val label = binding.label ?: return
         if (binding.tile.kind != NativeHomeTileKind.CAMERA) return
-        val label = cameraPreviewStatus(binding.loadedAtMillis, binding.hasImage, binding.unavailable)
-        if (binding.label.text.toString() != label) binding.label.text = label
+        val status = cameraPreviewStatus(binding.loadedAtMillis, binding.hasImage, binding.unavailable)
+        if (label.text.toString() != status) label.text = status
         (binding.image.parent as? View)?.contentDescription =
-            "${binding.tile.title}, $label${if (binding.tile.favorite) ", favorite" else ""}"
+            "${binding.tile.title}, $status${if (binding.tile.favorite) ", favorite" else ""}"
     }
 
     private fun releaseTileImage(target: ImageView) {
@@ -472,7 +717,7 @@ internal class NativeHomeSurface(
     private data class TilePreviewBinding(
         val tile: NativeHomeTile,
         val image: ImageView,
-        val label: TextView,
+        val label: TextView?,
         var loadedAtMillis: Long?,
         var hasImage: Boolean,
         var unavailable: Boolean = false,
@@ -527,17 +772,26 @@ internal class NativeHomeSurface(
         private val onFocused: (NativeHomeTile) -> Unit,
         private val onActivated: (NativeHomeTile) -> Unit,
         private val onOptions: (NativeHomeTile) -> Unit,
-        private val onImage: (NativeHomeTile, ImageView, TextView) -> Unit,
+        private val onImage: (NativeHomeTile, ImageView, TextView?) -> Unit,
         private val onRecycled: (ImageView) -> Unit,
         private val onAttached: (ImageView) -> Unit,
         private val onDetached: (ImageView) -> Unit,
         private val revealOnFocus: (View) -> Boolean,
+        /** Fixed item width for horizontal rails; null lets the grid manager size items. */
+        private val fixedItemWidthDp: Int? = null,
     ) : ListAdapter<NativeHomeTile, TileHolder>(DIFF) {
         init { setHasStableIds(true) }
         override fun getItemId(position: Int): Long = stableNativeItemId(getItem(position).key)
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): TileHolder = TileHolder(
-            LayoutInflater.from(parent.context).inflate(R.layout.native_home_tile, parent, false),
-        )
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): TileHolder {
+            val view = LayoutInflater.from(parent.context).inflate(R.layout.native_home_tile, parent, false)
+            fixedItemWidthDp?.let { widthDp ->
+                view.layoutParams = RecyclerView.LayoutParams(
+                    parent.context.dp(widthDp),
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
+            }
+            return TileHolder(view)
+        }
         override fun onBindViewHolder(holder: TileHolder, position: Int) {
             holder.bind(getItem(position), onFocused, onActivated, onOptions, onImage, revealOnFocus)
         }
@@ -554,6 +808,7 @@ internal class NativeHomeSurface(
             holder.itemView.animate().cancel()
             holder.itemView.scaleX = 1f
             holder.itemView.scaleY = 1f
+            holder.itemView.translationZ = 0f
             super.onViewRecycled(holder)
         }
         companion object {
@@ -568,13 +823,14 @@ internal class NativeHomeSurface(
         val image: ImageView = view.findViewById(R.id.native_home_tile_image)
         private val title: TextView = view.findViewById(R.id.native_home_tile_title)
         private val subtitle: TextView = view.findViewById(R.id.native_home_tile_subtitle)
+        private val liveBadge: TextView = view.findViewById(R.id.native_home_tile_live_badge)
 
         fun bind(
             tile: NativeHomeTile,
             onFocused: (NativeHomeTile) -> Unit,
             onActivated: (NativeHomeTile) -> Unit,
             onOptions: (NativeHomeTile) -> Unit,
-            onImage: (NativeHomeTile, ImageView, TextView) -> Unit,
+            onImage: (NativeHomeTile, ImageView, TextView?) -> Unit,
             revealOnFocus: (View) -> Boolean,
         ) {
             itemView.background = itemView.context.nativeFlatFocusableBackground()
@@ -583,14 +839,25 @@ internal class NativeHomeSurface(
             title.setTextColor(NativeTheme.palette.text)
             subtitle.setTextColor(NativeTheme.palette.secondaryText)
             itemView.tag = tile.key
-            itemView.contentDescription = "${tile.title}, ${tile.subtitle}${if (tile.favorite) ", favorite" else ""}"
+            itemView.contentDescription = listOf(
+                tile.title,
+                tile.subtitle,
+                if (tile.favorite) "favorite" else null,
+            ).filter { !it.isNullOrBlank() }.joinToString(", ")
             title.text = if (tile.favorite) "★ ${tile.title}" else tile.title
             subtitle.text = tile.subtitle
-            onImage(tile, image, subtitle)
+            // Stage 1: camera tiles show a LIVE badge and no status line; the
+            // subtitle is hidden when empty (camera health messages still show).
+            subtitle.visibility = if (tile.subtitle.isBlank()) View.GONE else View.VISIBLE
+            liveBadge.visibility = if (tile.kind == NativeHomeTileKind.CAMERA) View.VISIBLE else View.GONE
+            if (tile.kind == NativeHomeTileKind.CAMERA) {
+                liveBadge.text = "● ${itemView.context.getString(R.string.native_live_badge)}"
+            }
+            onImage(tile, image, if (tile.kind == NativeHomeTileKind.CAMERA) null else subtitle)
             itemView.setOnClickListener { onActivated(tile) }
             itemView.setOnLongClickListener { onOptions(tile); true }
             itemView.onFocusChangeListener = View.OnFocusChangeListener { focusedView, focused ->
-                focusedView.applyNativeFocusMotion(focused, scale = 1.025f)
+                focusedView.applyNativeFocusMotion(focused)
                 if (focused) {
                     onFocused(tile)
                     // Decide synchronously while bookmark focus restoration owns the
@@ -606,9 +873,15 @@ internal class NativeHomeSurface(
     }
 
     private companion object {
-        const val BUTTON_FOCUS_SCALE = 1.05f
+        const val BUTTON_FOCUS_SCALE = 1.06f
         const val GRID_COLUMNS = 3
         const val TILE_IMAGE_HEIGHT = 320
         const val PREVIEW_REFRESH_MILLIS = 10_000L
+        /** Header (title + filter chips + quick icons + clock) height, for the hero fit. */
+        const val HEADER_HEIGHT_DP = 96
+        /** Horizontal camera rail height (320dp tiles are 184dp tall in XML). */
+        const val RAIL_HEIGHT_DP = 208
+        /** Fixed width of each camera tile in the horizontal rail. */
+        const val RAIL_TILE_WIDTH_DP = 320
     }
 }

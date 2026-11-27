@@ -91,9 +91,9 @@ internal object NativeTheme {
     }
 
     private fun darkPalette() = NativePalette(
-        background = 0xFF0C1018.toInt(),
-        panel = 0xFF202733.toInt(),
-        panelSelected = 0xFF35404F.toInt(),
+        background = 0xFF0A0E14.toInt(),
+        panel = 0xFF12161F.toInt(),
+        panelSelected = 0xFF222B3B.toInt(),
         focus = 0xFFFF7048.toInt(),
         text = 0xFFF7F8FC.toInt(),
         secondaryText = 0xFFBFC8D6.toInt(),
@@ -183,7 +183,9 @@ internal fun Context.nativeFlatFocusableBackground(): StateListDrawable = StateL
     addState(
         intArrayOf(android.R.attr.state_focused),
         nativeUiShape(NativeTheme.palette.panelSelected).also {
-            it.setStroke(dp(2), NativeTheme.palette.text)
+            // Stage 1 redesign: a focused surface gets a 3dp orange ring,
+            // visible from 3 metres. The soft shadow comes from focus motion.
+            it.setStroke(dp(3), NativeTheme.palette.focus)
         },
     )
     addState(
@@ -242,7 +244,7 @@ internal fun Context.nativeFlatScrollRegionBackground(): StateListDrawable = Sta
 internal fun Context.nativeUiShape(fillColor: Int): GradientDrawable = GradientDrawable().apply {
     shape = GradientDrawable.RECTANGLE
     setColor(fillColor)
-    cornerRadius = dp(if (NativeTheme.subtleRoundedCorners) 16 else 12).toFloat()
+    cornerRadius = dp(if (NativeTheme.subtleRoundedCorners) 24 else 20).toFloat()
 }
 
 /** Tint and highlights provide depth without copying decoded video into the UI renderer. */
@@ -268,7 +270,7 @@ internal fun Context.nativeGlassPanelBackground(theme: NativeThemeSnapshot, stro
             ColorUtils.setAlphaComponent(ColorUtils.blendARGB(palette.panel, palette.background, 0.18f), alpha),
         ),
     ).apply {
-        cornerRadius = dp(if (theme.subtleRoundedCorners) 20 else 16).toFloat()
+        cornerRadius = dp(if (theme.subtleRoundedCorners) 24 else 20).toFloat()
         setStroke(dp(1), ColorUtils.setAlphaComponent(palette.text, if (theme.highContrast) 160 else 42))
     }
 }
@@ -284,6 +286,38 @@ internal fun Context.nativeGlassOverlayBackground(): Drawable = GradientDrawable
     setStroke(dp(1), 0x55FFFFFF)
 }
 
+/** Bottom scrim for hero tiles: title text stays readable over bright video. */
+internal fun Context.nativeHeroScrimBackground(): Drawable = GradientDrawable(
+    GradientDrawable.Orientation.TOP_BOTTOM,
+    intArrayOf(
+        Color.TRANSPARENT,
+        Color.TRANSPARENT,
+        Color.argb(0xB3, 0x00, 0x00, 0x00),
+    ),
+)
+
+/**
+ * Focus ring drawn above the content (as a foreground). Used where the content
+ * is a full-bleed image, so a background ring would be hidden behind it.
+ * Resting state is fully transparent.
+ */
+internal fun Context.nativeFocusRingForeground(): StateListDrawable = StateListDrawable().apply {
+    addState(
+        intArrayOf(android.R.attr.state_focused),
+        GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(Color.TRANSPARENT)
+            cornerRadius = dp(20).toFloat()
+            setStroke(dp(3), NativeTheme.palette.focus)
+        },
+    )
+    addState(intArrayOf(), GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        setColor(Color.TRANSPARENT)
+        cornerRadius = dp(20).toFloat()
+    })
+}
+
 internal fun Context.nativeCanvasBackground(): Drawable = GradientDrawable(
     GradientDrawable.Orientation.TL_BR,
     intArrayOf(
@@ -293,14 +327,17 @@ internal fun Context.nativeCanvasBackground(): Drawable = GradientDrawable(
     ),
 )
 
-internal fun View.applyNativeFocusMotion(focused: Boolean, scale: Float = 1.025f) {
+/** Stage 1 focus motion: a focused surface lifts 1.06x with a soft shadow over 200ms (ease-out). Reduced motion snaps instead. */
+internal fun View.applyNativeFocusMotion(focused: Boolean, scale: Float = 1.06f) {
     animate().cancel()
-    val target = if (focused && !NativeTheme.reducedMotion) scale else 1f
+    val targetScale = if (focused && !NativeTheme.reducedMotion) scale else 1f
+    val targetLift = if (focused && !NativeTheme.reducedMotion) 10f * resources.displayMetrics.density else 0f
     if (NativeTheme.reducedMotion) {
-        scaleX = target
-        scaleY = target
+        scaleX = targetScale
+        scaleY = targetScale
+        translationZ = targetLift
     } else {
-        animate().scaleX(target).scaleY(target).setDuration(120L)
+        animate().scaleX(targetScale).scaleY(targetScale).translationZ(targetLift).setDuration(200L)
             .setInterpolator(DecelerateInterpolator()).start()
     }
 }

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="native_live_video_size_unsupported">This stream is too large for the TV to play</string>
+    <string name="native_live_badge">LIVE</string>
     <string name="tv_alert_interaction_hint">Down for actions · Back to close</string>
     <string name="app_name">Opah</string>
     <string name="native_frigate_connection">Frigate connection</string>

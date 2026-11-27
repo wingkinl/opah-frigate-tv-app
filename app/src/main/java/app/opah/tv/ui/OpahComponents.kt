@@ -1,6 +1,9 @@
 package app.opah.tv.ui
 
 import android.graphics.Bitmap
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -37,6 +40,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -73,6 +77,7 @@ import androidx.tv.material3.Text
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 
 @Stable
@@ -128,6 +133,22 @@ internal fun FocusableSurface(
     }
     val preferences = LocalOpahUiPreferences.current
     val semanticColors = LocalOpahSemanticColors.current
+    // Stage 1 focus treatment: a focused surface lifts 1.06x with a soft shadow
+    // over 200ms (ease-out). The lift runs in the graphics layer, so it never
+    // recomposes the media subtree; reduced motion snaps to the resting state.
+    val focusScale = remember { Animatable(1f) }
+    val focusLift = remember { Animatable(0f) }
+    LaunchedEffect(focused.value) {
+        val targetScale = if (focused.value) OpahDesignTokens.FocusScale else 1f
+        val targetLift = if (focused.value) 1f else 0f
+        if (preferences.reducedMotion) {
+            focusScale.snapTo(targetScale)
+            focusLift.snapTo(targetLift)
+        } else {
+            launch { focusScale.animateTo(targetScale, tween(OpahDesignTokens.FocusMotionMillis, easing = FastOutSlowInEasing)) }
+            launch { focusLift.animateTo(targetLift, tween(OpahDesignTokens.FocusMotionMillis, easing = FastOutSlowInEasing)) }
+        }
+    }
     val cornerRadius = when (style) {
         FocusableSurfaceStyle.MEDIA -> OpahDesignTokens.MediaCornerRadius
         FocusableSurfaceStyle.NAVIGATION -> 10.dp
@@ -246,6 +267,15 @@ internal fun FocusableSurface(
                 }
             }
             .focusable(focusable)
+            .graphicsLayer {
+                // Layer transform: the lift animates without recomposition, and
+                // the shadow is drawn outside the clip that follows.
+                scaleX = focusScale.value
+                scaleY = focusScale.value
+                shadowElevation = focusLift.value * OpahDesignTokens.FocusShadowElevation.toPx()
+                shape = RoundedCornerShape(cornerRadius)
+                clip = false
+            }
             .clip(shape)
             .drawWithContent {
                 // Focus changes stay in the draw phase so ordinary D-pad
@@ -263,9 +293,34 @@ internal fun FocusableSurface(
                 val visiblyFocused = focused.value && focusIndicatorVisible
                 val strokeWidth = when {
                     visiblyFocused && preferences.highContrast -> 4.dp.toPx()
-                    visiblyFocused -> 2.dp.toPx()
+                    visiblyFocused -> OpahDesignTokens.FocusRingWidth.toPx()
                     selected && style != FocusableSurfaceStyle.LEGACY_CARD -> 2.dp.toPx()
                     else -> 1.dp.toPx()
+                }
+                if (visiblyFocused) {
+                    // Soft orange glow: two translucent strokes inside the bounds.
+                    val outerGlowWidth = 8.dp.toPx()
+                    drawRoundRect(
+                        color = focusedBorderColor.copy(alpha = 0.16f),
+                        topLeft = Offset(outerGlowWidth / 2f, outerGlowWidth / 2f),
+                        size = Size(
+                            width = (size.width - outerGlowWidth).coerceAtLeast(0f),
+                            height = (size.height - outerGlowWidth).coerceAtLeast(0f),
+                        ),
+                        cornerRadius = CornerRadius((cornerRadius.toPx() - outerGlowWidth / 2f).coerceAtLeast(0f)),
+                        style = Stroke(outerGlowWidth),
+                    )
+                    val innerGlowWidth = 4.dp.toPx()
+                    drawRoundRect(
+                        color = focusedBorderColor.copy(alpha = 0.28f),
+                        topLeft = Offset(innerGlowWidth / 2f, innerGlowWidth / 2f),
+                        size = Size(
+                            width = (size.width - innerGlowWidth).coerceAtLeast(0f),
+                            height = (size.height - innerGlowWidth).coerceAtLeast(0f),
+                        ),
+                        cornerRadius = CornerRadius((cornerRadius.toPx() - innerGlowWidth / 2f).coerceAtLeast(0f)),
+                        style = Stroke(innerGlowWidth),
+                    )
                 }
                 val inset = strokeWidth / 2f
                 drawRoundRect(
