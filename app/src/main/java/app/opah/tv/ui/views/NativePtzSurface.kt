@@ -64,7 +64,7 @@ internal class NativePtzSurface(
                     },
                     LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f),
                 )
-                addView(controlButton("Close", R.drawable.ic_chevron_left, onClose))
+                addView(controlButton(activity.getString(R.string.native_close), R.drawable.ic_chevron_left, onClose))
             },
         )
         val preview = ImageView(activity).apply {
@@ -77,7 +77,7 @@ internal class NativePtzSurface(
             orientation = VERTICAL
             setPadding(activity.dp(14), activity.dp(12), activity.dp(14), activity.dp(18))
             addView(TextView(activity).apply {
-                text = "Hold Select to move, release to stop"
+                text = activity.getString(R.string.native_ptz_hold_hint)
                 textSize = 13f
                 setTextColor(NativeTheme.palette.secondaryText)
                 setPadding(0, 0, 0, activity.dp(10))
@@ -85,7 +85,7 @@ internal class NativePtzSurface(
             })
             if (info.canMove) {
                 addView(TextView(activity).apply {
-                    text = "Move camera"
+                    text = activity.getString(R.string.native_ptz_move_camera)
                     textSize = 16f
                     setTypeface(typeface, Typeface.BOLD)
                     setTextColor(NativeTheme.palette.text)
@@ -94,26 +94,26 @@ internal class NativePtzSurface(
                     GridLayout(activity).apply {
                         columnCount = 3
                         addView(spacer())
-                        addView(holdButton("↑", "Move up", PtzCommand.MoveUp))
+                        addView(holdButton("↑", activity.getString(R.string.native_ptz_move_up), PtzCommand.MoveUp))
                         addView(spacer())
-                        addView(holdButton("←", "Move left", PtzCommand.MoveLeft))
-                        addView(holdButton("■", "Stop moving", PtzCommand.Stop))
-                        addView(holdButton("→", "Move right", PtzCommand.MoveRight))
+                        addView(holdButton("←", activity.getString(R.string.native_ptz_move_left), PtzCommand.MoveLeft))
+                        addView(holdButton("■", activity.getString(R.string.native_ptz_stop), PtzCommand.Stop))
+                        addView(holdButton("→", activity.getString(R.string.native_ptz_move_right), PtzCommand.MoveRight))
                         addView(spacer())
-                        addView(holdButton("↓", "Move down", PtzCommand.MoveDown))
+                        addView(holdButton("↓", activity.getString(R.string.native_ptz_move_down), PtzCommand.MoveDown))
                         addView(spacer())
                     },
                 )
             }
             if (info.canZoom) {
-                addView(controlRow("Zoom", PtzCommand.ZoomOut, PtzCommand.ZoomIn))
+                addView(controlRow(R.string.native_ptz_zoom, R.string.home_ptz_zoom_out, R.string.home_ptz_zoom_in, PtzCommand.ZoomOut, PtzCommand.ZoomIn))
             }
             if (info.canFocus) {
-                addView(controlRow("Focus", PtzCommand.FocusOut, PtzCommand.FocusIn))
+                addView(controlRow(R.string.native_ptz_focus, R.string.native_ptz_focus_out, R.string.native_ptz_focus_in, PtzCommand.FocusOut, PtzCommand.FocusIn))
             }
             if (info.presets.isNotEmpty()) {
                 addView(TextView(activity).apply {
-                    text = "Presets"
+                    text = activity.getString(R.string.native_ptz_presets)
                     textSize = 15f
                     setTypeface(typeface, Typeface.BOLD)
                     setTextColor(NativeTheme.palette.text)
@@ -123,7 +123,7 @@ internal class NativePtzSurface(
                     addView(actionRow(preset) { onCommand(PtzCommand.Preset(preset)) })
                 }
             }
-            addView(actionRow("Reconnect controls", onRetry).apply { tag = "retry" })
+            addView(actionRow(activity.getString(R.string.native_ptz_reconnect), onRetry).apply { tag = "retry" })
         }
         val controlScroller = ScrollView(activity).apply {
             isFillViewport = true
@@ -149,10 +149,10 @@ internal class NativePtzSurface(
 
     fun update(connection: PtzConnectionState, error: String?) {
         status.text = error ?: when (connection.status) {
-            PtzConnectionStatus.CONNECTED -> "Camera controls connected"
-            PtzConnectionStatus.CONNECTING -> "Connecting camera controls"
-            PtzConnectionStatus.FAILED -> connection.message ?: "Camera controls could not connect"
-            PtzConnectionStatus.DISCONNECTED -> "Camera controls disconnected"
+            PtzConnectionStatus.CONNECTED -> activity.getString(R.string.native_ptz_connected)
+            PtzConnectionStatus.CONNECTING -> activity.getString(R.string.native_ptz_connecting)
+            PtzConnectionStatus.FAILED -> connection.message ?: activity.getString(R.string.home_ptz_connect_failed)
+            PtzConnectionStatus.DISCONNECTED -> activity.getString(R.string.native_ptz_disconnected)
         }
     }
 
@@ -180,16 +180,16 @@ internal class NativePtzSurface(
         onCommand(PtzCommand.Stop)
     }
 
-    private fun controlRow(label: String, decrease: PtzCommand, increase: PtzCommand) = LinearLayout(activity).apply {
+    private fun controlRow(labelRes: Int, outRes: Int, inRes: Int, decrease: PtzCommand, increase: PtzCommand) = LinearLayout(activity).apply {
         gravity = Gravity.CENTER_VERTICAL
         setPadding(0, activity.dp(7), 0, 0)
         addView(TextView(activity).apply {
-            text = label
+            text = activity.getString(labelRes)
             textSize = 15f
             setTextColor(NativeTheme.palette.secondaryText)
         }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        addView(holdButton("−", "$label out", decrease))
-        addView(holdButton("+", "$label in", increase))
+        addView(holdButton("−", activity.getString(outRes), decrease))
+        addView(holdButton("+", activity.getString(inRes), increase))
     }
 
     private fun holdButton(label: String, description: String, command: PtzCommand) =

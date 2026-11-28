@@ -1,6 +1,7 @@
 package app.opah.tv.ui.views
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Typeface
 import android.view.Gravity
@@ -176,13 +177,13 @@ internal class NativeMotionSearchSurface(
                                         isFocusable = true
                                         isClickable = true
                                         gravity = Gravity.CENTER
-                                        contentDescription = motionRegionName(index)
+                                        contentDescription = motionRegionName(activity, index)
                                         background = activity.nativeMotionRegionBackground()
                                         setOnClickListener { onRegion(index) }
                                         onFocusChangeListener = View.OnFocusChangeListener { view, focused ->
                                             view.invalidate()
                                             if (focused) {
-                                                areaHint.text = motionRegionName(index)
+                                                areaHint.text = motionRegionName(activity, index)
                                                 onFocused(tag as String, view)
                                             }
                                         }
@@ -262,7 +263,7 @@ internal class NativeMotionSearchSurface(
             button.text = if (index == next.regionIndex) "✓" else ""
             button.setTextColor(NativeTheme.palette.text)
         }
-        areaHint.text = activity.getString(R.string.native_motion_selected_area, motionRegionName(next.regionIndex))
+        areaHint.text = activity.getString(R.string.native_motion_selected_area, motionRegionName(activity, next.regionIndex))
         searchButton.setText(if (next.searching) R.string.native_motion_cancel_search else R.string.native_motion_find)
         progress.visibility = if (next.searching) View.VISIBLE else View.GONE
         progress.progress = ((next.progress ?: 0.0) * progress.max).toInt().coerceIn(0, progress.max)
@@ -618,14 +619,14 @@ internal class NativeMotionSearchSurface(
     }
 }
 
-private fun motionRegionName(index: Int): String = when (index.coerceIn(0, 8)) {
-    0 -> "Top left"
-    1 -> "Top center"
-    2 -> "Top right"
-    3 -> "Middle left"
-    4 -> "Center"
-    5 -> "Middle right"
-    6 -> "Bottom left"
-    7 -> "Bottom center"
-    else -> "Bottom right"
+private fun motionRegionName(context: Context, index: Int): String = when (index.coerceIn(0, 8)) {
+    0 -> context.getString(R.string.activity_region_top_left)
+    1 -> context.getString(R.string.activity_region_top_center)
+    2 -> context.getString(R.string.activity_region_top_right)
+    3 -> context.getString(R.string.activity_region_middle_left)
+    4 -> context.getString(R.string.tv_alert_overlay_center)
+    5 -> context.getString(R.string.activity_region_middle_right)
+    6 -> context.getString(R.string.activity_region_bottom_left)
+    7 -> context.getString(R.string.activity_region_bottom_center)
+    else -> context.getString(R.string.activity_region_bottom_right)
 }

@@ -33,7 +33,7 @@ internal class NativeWelcomeSurface(
     private val progress = ProgressBar(activity).apply {
         isIndeterminate = true
         indeterminateTintList = ColorStateList.valueOf(NativeTheme.palette.focus)
-        contentDescription = "Getting things ready"
+        contentDescription = activity.getString(R.string.native_getting_things_ready)
         isFocusable = false
     }
     private val rows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }

@@ -1,13 +1,18 @@
 package app.opah.tv.setup
 
+import androidx.annotation.StringRes
+import app.opah.tv.R
+
 internal enum class SetupServices { FRIGATE, HOME_ASSISTANT, BOTH;
     val frigate get() = this != HOME_ASSISTANT
     val homeAssistant get() = this != FRIGATE
 }
-internal enum class SetupStep(val title: String) {
-    CHOOSE("Choose services"), FRIGATE("Connect Frigate"), HOME_ASSISTANT("Connect Home Assistant"),
-    NOTIFICATIONS("Choose notifications"), PRIVACY("Choose privacy"), PERMISSIONS("Allow TV notifications"),
-    CHECKS("Check setup"), FINISH("Ready to finish"),
+internal enum class SetupStep(@StringRes val titleRes: Int) {
+    CHOOSE(R.string.native_setup_step_choose), FRIGATE(R.string.native_setup_step_frigate),
+    HOME_ASSISTANT(R.string.native_setup_step_ha),
+    NOTIFICATIONS(R.string.native_setup_step_notifications), PRIVACY(R.string.native_setup_step_privacy),
+    PERMISSIONS(R.string.native_setup_step_permissions),
+    CHECKS(R.string.native_setup_check), FINISH(R.string.native_setup_step_finish),
 }
 /** Only choices and a cursor may be persisted; credentials and check results never belong here. */
 internal data class SetupProgress(

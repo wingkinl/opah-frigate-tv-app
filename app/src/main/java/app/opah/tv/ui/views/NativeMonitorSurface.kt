@@ -124,8 +124,8 @@ internal class NativeMonitorSurface(
         controls.gravity = Gravity.CENTER_VERTICAL
         controls.setPadding(activity.dp(12), activity.dp(6), activity.dp(12), activity.dp(6))
         controls.background = activity.nativeGlassOverlayBackground()
-        controls.addView(controlButton("Exit", R.drawable.ic_chevron_left, onBack))
-        controls.addView(panelLabel("View"))
+        controls.addView(controlButton(activity.getString(R.string.native_playback_exit), R.drawable.ic_chevron_left, onBack))
+        controls.addView(panelLabel(activity.getString(R.string.settings_view)))
         MonitorPreset.entries.forEach { preset ->
             val button = controlButton(preset.displayLabel()) { onPreset(preset) }
             presetButtons[preset] = button
@@ -169,10 +169,10 @@ internal class NativeMonitorSurface(
         keepScreenOn = updated.keepScreenAwake
         title.text = updated.title
         status.text = monitorStatus(updated)
-        recoveryStatus.text = "Reconnecting · Showing previews"
+        recoveryStatus.text = activity.getString(R.string.native_monitor_reconnecting_previews)
         recoveryStatus.visibility = if (updated.arbitration.phase == MonitorPhase.RECOVERING) View.VISIBLE else View.GONE
         presetButtons.forEach { (preset, button) -> button.isSelected = preset == updated.preset }
-        audioButton.text = if (updated.audioEnabled) "Audio on" else "Audio off"
+        audioButton.text = if (updated.audioEnabled) activity.getString(R.string.monitor_audio_on) else activity.getString(R.string.native_monitor_audio_off)
         audioButton.setCompoundDrawablesRelativeWithIntrinsicBounds(
             if (updated.audioEnabled) R.drawable.ic_volume_on else R.drawable.ic_volume_off,
             0,
@@ -181,9 +181,9 @@ internal class NativeMonitorSurface(
         )
         audioButton.compoundDrawablesRelative.forEach { drawable -> drawable?.setTint(Color.WHITE) }
         audioButton.isSelected = updated.audioEnabled
-        awakeButton.text = if (updated.keepScreenAwake) "Stay awake" else "Allow sleep"
+        awakeButton.text = if (updated.keepScreenAwake) activity.getString(R.string.native_monitor_stay_awake) else activity.getString(R.string.monitor_allow_sleep)
         awakeButton.isSelected = updated.keepScreenAwake
-        exitButton.text = updated.exitAfterMinutes?.let { "Timer: $it min" } ?: "Timer: Never"
+        exitButton.text = updated.exitAfterMinutes?.let { activity.getString(R.string.native_monitor_timer_minutes, it) } ?: activity.getString(R.string.native_monitor_timer_never)
         exitButton.isSelected = updated.exitAfterMinutes != null
 
         val promoted = updated.arbitration.promotion?.cameraId
@@ -219,7 +219,7 @@ internal class NativeMonitorSurface(
             patrol != null -> showSnapshot(patrol)
             visible.isNotEmpty() -> showGrid(visible)
             else -> visualHost.addView(
-                statusLabel("No cameras are available in this view"),
+                statusLabel(activity.getString(R.string.native_monitor_no_cameras)),
                 LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER),
             )
         }
@@ -290,14 +290,14 @@ internal class NativeMonitorSurface(
             setBackgroundColor(Color.BLACK)
         }
         visualHost.addView(playerView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        val playbackStatus = statusLabel("Connecting").apply { tag = "monitor:live-status" }
+        val playbackStatus = statusLabel(activity.getString(R.string.native_connecting)).apply { tag = "monitor:live-status" }
         visualHost.addView(playbackStatus, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
             bottomMargin = activity.dp(80)
             rightMargin = activity.dp(24)
         })
         visualJob = activity.lifecycleScope.launch {
             activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                playbackStatus.text = "Connecting"
+                playbackStatus.text = activity.getString(R.string.native_connecting)
                 playbackStatus.visibility = View.VISIBLE
                 val session = try {
                     openLiveSession(
@@ -312,7 +312,7 @@ internal class NativeMonitorSurface(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
-                    playbackStatus.text = "Camera unavailable"
+                    playbackStatus.text = activity.getString(R.string.native_camgroup_camera_unavailable)
                     onPlaybackFailed()
                     return@repeatOnLifecycle
                 }
@@ -335,7 +335,7 @@ internal class NativeMonitorSurface(
                             is PlaybackCompatibilityState.Attempting,
                             is PlaybackCompatibilityState.Releasing,
                             -> {
-                                playbackStatus.text = if (readyReported) "Reconnecting" else "Connecting"
+                                playbackStatus.text = if (readyReported) activity.getString(R.string.playback_state_reconnecting) else activity.getString(R.string.native_connecting)
                                 playbackStatus.visibility = View.VISIBLE
                             }
                             is PlaybackCompatibilityState.Finished -> if (
@@ -345,7 +345,7 @@ internal class NativeMonitorSurface(
                                 !failureReported
                             ) {
                                 failureReported = true
-                                playbackStatus.text = "Camera unavailable"
+                                playbackStatus.text = activity.getString(R.string.native_camgroup_camera_unavailable)
                                 playbackStatus.visibility = View.VISIBLE
                                 onPlaybackFailed()
                             }
@@ -424,18 +424,18 @@ internal class NativeMonitorSurface(
             cached?.let(::setImageBitmap)
         }
         host.addView(image, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        val badge = statusLabel(cameraPreviewStatus(imageLoadedAtMillis(camera.name), cached != null, false)).apply {
+        val badge = statusLabel(cameraPreviewStatus(activity, imageLoadedAtMillis(camera.name), cached != null, false)).apply {
             tag = "monitor:preview-status:${camera.name}"
         }
         host.addView(badge, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply {
             topMargin = activity.dp(8)
             rightMargin = activity.dp(8)
         })
-        val retry = controlButton("Retry preview", R.drawable.ic_retry) {
+        val retry = controlButton(activity.getString(R.string.native_monitor_retry_preview), R.drawable.ic_retry) {
             previewBindings[camera.name]?.let(::startPreview)
         }.apply {
             tag = "monitor:retry:${camera.name}"
-            contentDescription = "Retry ${camera.displayName} preview"
+            contentDescription = activity.getString(R.string.native_monitor_retry_camera_preview, camera.displayName)
             visibility = View.GONE
         }
         host.addView(retry, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER))
@@ -482,7 +482,7 @@ internal class NativeMonitorSurface(
 
     private fun updatePreviewStatus(binding: MonitorPreviewBinding) {
         val nowMillis = System.currentTimeMillis()
-        binding.badge.text = cameraPreviewStatus(binding.loadedAtMillis, binding.hasImage, binding.unavailable, nowMillis)
+        binding.badge.text = cameraPreviewStatus(activity, binding.loadedAtMillis, binding.hasImage, binding.unavailable, nowMillis)
         val stale = binding.loadedAtMillis?.let { nowMillis - it >= PREVIEW_STALE_MILLIS } ?: true
         binding.badge.visibility = if (chromeVisible || binding.unavailable || !binding.hasImage || stale) View.VISIBLE else View.GONE
     }
@@ -510,11 +510,11 @@ internal class NativeMonitorSurface(
         val patrol = value.arbitration.patrolCameraId
             ?.let { id -> value.cameras.firstOrNull { it.name == id } }
         return value.statusMessage ?: when {
-            value.arbitration.phase == MonitorPhase.RECOVERING -> "Reconnecting"
-            promoted != null -> "Watching ${promoted.displayName}"
-            patrol != null -> "Patrolling ${patrol.displayName}"
-            value.preset == MonitorPreset.FIXED -> "Fixed view"
-            else -> "Watching for activity"
+            value.arbitration.phase == MonitorPhase.RECOVERING -> activity.getString(R.string.playback_state_reconnecting)
+            promoted != null -> activity.getString(R.string.monitor_status_watching, promoted.displayName)
+            patrol != null -> activity.getString(R.string.monitor_status_patrolling, patrol.displayName)
+            value.preset == MonitorPreset.FIXED -> activity.getString(R.string.native_monitor_fixed_view)
+            else -> activity.getString(R.string.monitor_status_watching_activity)
         }
     }
 
@@ -615,10 +615,10 @@ internal class NativeMonitorSurface(
     }
 
     private fun MonitorPreset.displayLabel(): String = when (this) {
-        MonitorPreset.FIXED -> "Fixed"
-        MonitorPreset.CALM -> "Calm"
-        MonitorPreset.ACTIVE -> "Active"
-        MonitorPreset.PATROL -> "Patrol"
+        MonitorPreset.FIXED -> activity.getString(R.string.monitor_preset_fixed)
+        MonitorPreset.CALM -> activity.getString(R.string.monitor_preset_calm)
+        MonitorPreset.ACTIVE -> activity.getString(R.string.monitor_preset_active)
+        MonitorPreset.PATROL -> activity.getString(R.string.monitor_preset_patrol)
     }
 
     private companion object {

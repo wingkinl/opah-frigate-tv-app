@@ -87,11 +87,11 @@ internal class NativeCameraGroupSurface(
             gravity = Gravity.CENTER
             setPadding(activity.dp(8), activity.dp(7), activity.dp(8), activity.dp(7))
             background = activity.nativeGlassOverlayBackground()
-            addView(controlButton("Back", R.drawable.ic_chevron_left, onBack))
-            addView(controlButton("Monitor mode", R.drawable.ic_videocam, onStartMonitor))
+            addView(controlButton(activity.getString(R.string.settings_back), R.drawable.ic_chevron_left, onBack))
+            addView(controlButton(activity.getString(R.string.native_monitor_mode), R.drawable.ic_videocam, onStartMonitor))
             if (state.streams.size == 2 && pictureInPictureAvailable) {
                 pictureInPictureButton = controlButton(
-                    "Picture-in-picture",
+                    activity.getString(R.string.native_camgroup_pip),
                     R.drawable.ic_picture_in_picture,
                     ::enterPictureInPicture,
                 ).apply {
@@ -110,7 +110,7 @@ internal class NativeCameraGroupSurface(
             },
         )
         if (state.decoderWarning) {
-            warningView = statusLabel("This TV may play fewer cameras more reliably")
+            warningView = statusLabel(activity.getString(R.string.native_camgroup_decoder_warning))
             addView(
                 warningView,
                 LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply {
@@ -139,7 +139,7 @@ internal class NativeCameraGroupSurface(
         pictureInPictureActive = active
         chromeHideJob?.cancel()
         if (!active) {
-            pictureInPictureButton?.text = "Picture-in-picture"
+            pictureInPictureButton?.text = activity.getString(R.string.native_camgroup_pip)
             refreshPictureInPictureAvailability()
             showChrome(requestFocus = false)
         } else {
@@ -204,7 +204,7 @@ internal class NativeCameraGroupSurface(
             addView(horizontalRow(tile(2), tile(3)), weightedVerticalParams())
         }
         else -> FrameLayout(activity).apply {
-            addView(statusLabel("This camera group is unavailable"), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+            addView(statusLabel(activity.getString(R.string.native_camgroup_unavailable)), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         }
     }
 
@@ -244,7 +244,7 @@ internal class NativeCameraGroupSurface(
                 },
             )
             // This badge is independent of chrome: an old still must never look like a live feed.
-            val playbackStatus = statusLabel("Connecting · Preview").apply {
+            val playbackStatus = statusLabel(activity.getString(R.string.native_camgroup_connecting_preview)).apply {
                 tag = "group:status:${stream.camera.name}"
             }
             addView(playbackStatus, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply {
@@ -259,7 +259,7 @@ internal class NativeCameraGroupSurface(
             var rendered = false
             var needsStartStagger = true
             lateinit var startStream: () -> Unit
-            val retry = controlButton("Retry ${stream.camera.displayName}", R.drawable.ic_retry) { startStream() }.apply {
+            val retry = controlButton(activity.getString(R.string.native_camgroup_retry_camera, stream.camera.displayName), R.drawable.ic_retry) { startStream() }.apply {
                 tag = "group:retry:${stream.camera.name}"
                 visibility = View.GONE
                 maxWidth = activity.dp(340)
@@ -272,14 +272,14 @@ internal class NativeCameraGroupSurface(
                 playerView.visibility = View.INVISIBLE
                 readyCameraNames -= stream.camera.name
                 refreshPictureInPictureAvailability()
-                playbackStatus.text = if (snapshot.drawable == null) "Camera unavailable" else "Camera unavailable · Preview"
+                playbackStatus.text = if (snapshot.drawable == null) activity.getString(R.string.native_camgroup_camera_unavailable) else activity.getString(R.string.native_camgroup_camera_unavailable_preview)
                 playbackStatus.visibility = View.VISIBLE
                 retry.visibility = View.VISIBLE
                 retry.isEnabled = true
                 retry.isClickable = true
                 retry.alpha = 1f
-                retry.text = "Retry ${stream.camera.displayName}"
-                snapshot.contentDescription = cameraPreviewStatus(
+                retry.text = activity.getString(R.string.native_camgroup_retry_camera, stream.camera.displayName)
+                snapshot.contentDescription = cameraPreviewStatus(activity,
                     imageLoadedAtMillis(stream.camera.name), snapshot.drawable != null, unavailable = true,
                 )
             }
@@ -296,10 +296,10 @@ internal class NativeCameraGroupSurface(
                     readyCameraNames -= stream.camera.name
                     refreshPictureInPictureAvailability()
                     playerView.visibility = View.INVISIBLE
-                    playbackStatus.text = "Connecting · Preview"
+                    playbackStatus.text = activity.getString(R.string.native_camgroup_connecting_preview)
                     playbackStatus.visibility = View.VISIBLE
                     // Keep the retry control and focus stable until this attempt finishes.
-                    retry.text = "Connecting"
+                    retry.text = activity.getString(R.string.native_connecting)
                     retry.isClickable = false
                     retry.alpha = 0.6f
                     jobs.removeAll { it.isCompleted }
@@ -334,7 +334,7 @@ internal class NativeCameraGroupSurface(
                                     when (playbackState) {
                                         Player.STATE_IDLE -> Unit
                                         Player.STATE_BUFFERING -> {
-                                            playbackStatus.text = if (rendered) "Reconnecting" else "Connecting · Preview"
+                                            playbackStatus.text = if (rendered) activity.getString(R.string.playback_state_reconnecting) else activity.getString(R.string.native_camgroup_connecting_preview)
                                             playbackStatus.visibility = View.VISIBLE
                                             readyCameraNames -= stream.camera.name
                                             refreshPictureInPictureAvailability()
@@ -375,8 +375,8 @@ internal class NativeCameraGroupSurface(
             }
             if (BuildConfig.DOCUMENTATION_MODE && stream.uri.startsWith(DOCUMENTATION_URI_PREFIX)) {
                 // The optional provider supplies still images, not a playable transport.
-                playbackStatus.text = if (snapshot.drawable == null) "Preview unavailable" else "Preview"
-                snapshot.contentDescription = cameraPreviewStatus(
+                playbackStatus.text = if (snapshot.drawable == null) activity.getString(R.string.review_preview_unavailable) else activity.getString(R.string.home_preview)
+                snapshot.contentDescription = cameraPreviewStatus(activity,
                     imageLoadedAtMillis(stream.camera.name), snapshot.drawable != null, unavailable = snapshot.drawable == null,
                 )
             } else {
@@ -398,7 +398,7 @@ internal class NativeCameraGroupSurface(
                             readyCameraNames -= stream.camera.name
                             refreshPictureInPictureAvailability()
                             playerView.visibility = View.INVISIBLE
-                            playbackStatus.text = "Connecting · Preview"
+                            playbackStatus.text = activity.getString(R.string.native_camgroup_connecting_preview)
                             playbackStatus.visibility = View.VISIBLE
                             retry.visibility = View.GONE
                         }
@@ -431,14 +431,14 @@ internal class NativeCameraGroupSurface(
         val entered = onEnterPictureInPicture(
             PictureInPictureRequest(
                 title = state.title,
-                subtitle = "${state.streams.size} cameras",
+                subtitle = activity.getString(R.string.home_cameras_count, state.streams.size),
                 aspectRatio = pipAspectRatio(16, 9),
                 sourceRectHint = sourceRect,
             ),
         )
         if (!entered) {
             setPictureInPictureActive(false)
-            pictureInPictureButton?.text = "Picture-in-picture unavailable"
+            pictureInPictureButton?.text = activity.getString(R.string.native_camgroup_pip_unavailable)
         }
     }
 
@@ -455,7 +455,7 @@ internal class NativeCameraGroupSurface(
             setTypeface(typeface, Typeface.BOLD)
         })
         addView(TextView(activity).apply {
-            text = "${state.streams.size} cameras"
+            text = activity.getString(R.string.home_cameras_count, state.streams.size)
             textSize = 14f
             setTextColor(0xFFD5DFEC.toInt())
         })

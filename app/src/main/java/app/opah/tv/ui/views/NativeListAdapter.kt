@@ -299,7 +299,7 @@ internal class NativeListAdapter(
                 item.previewAccent ?: NativeTheme.palette.focus,
                 item.previewBackground ?: NativeTheme.palette.background,
             )
-            itemView.contentDescription = "Live theme preview"
+            itemView.contentDescription = itemView.context.getString(R.string.native_list_theme_preview)
             itemView.isFocusable = false
         }
     }
@@ -387,7 +387,7 @@ internal class NativeListAdapter(
             value.visibility = if (visibleValue.isBlank()) View.GONE else View.VISIBLE
             affordance.text = item.secondaryActionLabel.ifBlank { when (item.kind) {
                 NativeRowKind.ACTION -> "›"
-                NativeRowKind.TOGGLE -> if (item.selected) "On" else "Off"
+                NativeRowKind.TOGGLE -> if (item.selected) itemView.context.getString(R.string.native_state_on) else itemView.context.getString(R.string.native_state_off)
                 NativeRowKind.CHOICE -> if (item.selected) "✓" else "›"
                 NativeRowKind.ADJUSTMENT -> "‹  ›"
                 NativeRowKind.READING -> "›"
@@ -449,11 +449,11 @@ internal class NativeListAdapter(
                 if (item.description.isNotBlank()) add(item.description)
                 if (item.value.isNotBlank()) add(item.value)
                 when (item.kind) {
-                    NativeRowKind.ACTION -> add("Action")
-                    NativeRowKind.TOGGLE -> add(if (item.selected) "On" else "Off")
-                    NativeRowKind.CHOICE -> add(if (item.selected) "Selected" else "Not selected")
-                    NativeRowKind.ADJUSTMENT -> add("Use left and right to change")
-                    NativeRowKind.READING -> add("Read details")
+                    NativeRowKind.ACTION -> add(itemView.context.getString(R.string.native_list_kind_action))
+                    NativeRowKind.TOGGLE -> add(if (item.selected) itemView.context.getString(R.string.native_state_on) else itemView.context.getString(R.string.native_state_off))
+                    NativeRowKind.CHOICE -> add(if (item.selected) itemView.context.getString(R.string.native_selected) else itemView.context.getString(R.string.native_list_not_selected))
+                    NativeRowKind.ADJUSTMENT -> add(itemView.context.getString(R.string.native_use_left_and_right_to_change))
+                    NativeRowKind.READING -> add(itemView.context.getString(R.string.native_list_read_details))
                     NativeRowKind.INFORMATION,
                     NativeRowKind.VISUAL,
                     NativeRowKind.DASHBOARD,

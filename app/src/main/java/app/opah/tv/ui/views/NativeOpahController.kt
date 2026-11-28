@@ -3050,7 +3050,7 @@ internal class NativeOpahController(
                 add(info("alerts:saving", activity.getString(R.string.native_saving_tv_alert_settings), activity.getString(R.string.native_controls_will_be_ready_again_in_a_moment)))
             }
             alerts.statusMessage?.let { add(info("alerts:status", activity.getString(R.string.native_tv_alerts), it)) }
-            add(action("alerts:shared-pause", activity.getString(R.string.native_pause_all_tv_notifications), notificationPauseLabel(state.notificationPause)) {
+            add(action("alerts:shared-pause", activity.getString(R.string.native_pause_all_tv_notifications), notificationPauseLabel(activity, state.notificationPause)) {
                 openConnections(NativeConnectionPage.NOTIFICATIONS)
             })
             alerts.errorMessage?.let { add(info("alerts:error", activity.getString(R.string.native_tv_alerts_need_attention), it)) }
@@ -3379,7 +3379,7 @@ internal class NativeOpahController(
         val tabs = NativeAlertSection.entries.map { section ->
             val key = "alerts:section:${section.name}"
             handlers[key] = { alertSection = section; render(currentState) }
-            NativeBrowserTab(key, section.label, alertSection == section)
+            NativeBrowserTab(key, activity.getString(section.labelRes), alertSection == section)
         }
         showSettingsList(
             "tv-alerts", activity.getString(R.string.native_tv_alerts), activity.getString(R.string.native_see_important_activity_while_watching_tv),
@@ -3541,8 +3541,8 @@ internal class NativeOpahController(
             else -> activity.getString(R.string.native_connecting)
         }
         val categories = NativeConnectionPage.entries.map { page ->
-            action("connections:category:${page.name}", page.label,
-                if (page == NativeConnectionPage.NOTIFICATIONS) notificationPauseLabel(state.notificationPause)
+            action("connections:category:${page.name}", activity.getString(page.labelRes),
+                if (page == NativeConnectionPage.NOTIFICATIONS) notificationPauseLabel(activity, state.notificationPause)
                 else if (page == NativeConnectionPage.SETUP) activity.getString(R.string.native_guided_setup_and_checks)
                 else if (page == NativeConnectionPage.HOME_ASSISTANT) haStatus
                 else if (state.activeProfile != null && state.snapshot != null) activity.getString(R.string.native_connected) else activity.getString(R.string.native_not_connected),
@@ -3555,7 +3555,7 @@ internal class NativeOpahController(
         }
         val detailRows = when (selected) {
             NativeConnectionPage.FRIGATE -> connectionRows(state)
-            NativeConnectionPage.NOTIFICATIONS -> notificationPauseRows(state.notificationPause, state.notificationPauseBusy, state.notificationPauseError).also {
+            NativeConnectionPage.NOTIFICATIONS -> notificationPauseRows(activity, state.notificationPause, state.notificationPauseBusy, state.notificationPauseError).also {
                 handlers["pause:15"] = { viewModel.changeSharedNotificationPause(15) }
                 handlers["pause:60"] = { viewModel.changeSharedNotificationPause(60) }
                 handlers["pause:resume"] = { viewModel.changeSharedNotificationPause(null) }
@@ -3614,7 +3614,7 @@ internal class NativeOpahController(
                 }))
         }
         val paneState = NativeSettingsUiState(
-            title = selected.label,
+            title = activity.getString(selected.labelRes),
             subtitle = when (selected) { NativeConnectionPage.FRIGATE -> activity.getString(R.string.native_connect_your_cameras_and_recordings)
                 NativeConnectionPage.HOME_ASSISTANT -> activity.getString(R.string.native_receive_messages_from_your_home_automations)
                 NativeConnectionPage.SETUP -> activity.getString(R.string.native_choose_services_and_check_what_is_ready)
@@ -3714,7 +3714,7 @@ internal class NativeOpahController(
             }
             NativeBrowserTab(
                 key = key,
-                label = page.name.lowercase().replaceFirstChar(Char::uppercase),
+                label = activity.getString(page.labelRes),
                 selected = serverPage == page,
             )
         }
@@ -4719,7 +4719,7 @@ internal class NativeOpahController(
                 background = activity.nativeFlatFocusableBackground()
                 isFocusable = true
                 isClickable = true
-                contentDescription = destination.label
+                contentDescription = activity.getString(destination.labelRes)
                 setCompoundDrawablesRelativeWithIntrinsicBounds(destination.iconRes, 0, 0, 0)
                 compoundDrawablePadding = activity.dp(14)
                 setPadding(activity.dp(11), activity.dp(8), activity.dp(11), activity.dp(8))
@@ -4867,7 +4867,7 @@ internal class NativeOpahController(
         navViews.forEach { (destination, view) ->
             view.isEnabled = camerasReady || destination in setOf(NativeDestination.CONNECTIONS, NativeDestination.SETTINGS)
             view.alpha = if (view.isEnabled) 1f else 0.45f
-            view.text = if (open) destination.label else ""
+            view.text = if (open) activity.getString(destination.labelRes) else ""
             view.gravity = if (open) Gravity.CENTER_VERTICAL or Gravity.START else Gravity.CENTER
             val icon = activity.nativeNavigationIcon(
                 iconRes = destination.iconRes,
@@ -4897,7 +4897,7 @@ internal class NativeOpahController(
                     activity.getString(R.string.native_activity_new, activityCount, if (activityCount == 1) activity.getString(R.string.native_alert) else activity.getString(R.string.native_alerts_2))
                 destination == NativeDestination.SETTINGS && currentState.appUpdate.updateAvailable ->
                     activity.getString(R.string.native_settings_update_available)
-                else -> destination.label
+                else -> activity.getString(destination.labelRes)
             }
         }
         navigationItems.findViewWithTag<TextView>("native:exit")?.let { exit ->

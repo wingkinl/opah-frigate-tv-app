@@ -1,7 +1,13 @@
 package app.opah.tv.ui.views
 
-internal enum class NativeAlertSection(val label: String) {
-    ACTIVITY("Activity"), SCHEDULE("Schedule"), PREVIEW("Preview"), DELIVERY("Delivery"),
+import androidx.annotation.StringRes
+import app.opah.tv.R
+
+internal enum class NativeAlertSection(@StringRes val labelRes: Int) {
+    ACTIVITY(R.string.native_activity_title),
+    SCHEDULE(R.string.native_alert_tab_schedule),
+    PREVIEW(R.string.home_preview),
+    DELIVERY(R.string.native_alert_tab_delivery),
 }
 
 /** Existing controls are grouped without changing their actions or availability policies. */

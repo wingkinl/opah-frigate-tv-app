@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import app.opah.tv.OpahApplication
+import app.opah.tv.R
 import app.opah.tv.homeassistant.HomeAssistantConnectionPhase
 import app.opah.tv.homeassistant.homeAssistantNotificationKey
 import app.opah.tv.homeassistant.homeAssistantRegistrationKey
@@ -66,17 +67,17 @@ internal class LiveGuidedSetupActions(
             haSaved = session != null, haConnected = ha.state.value.phase == HomeAssistantConnectionPhase.CONNECTED,
             frigateAlerts = state.tvAlerts.enabled, haNotifications = session?.enabled == true, haDetails = session?.showDetails == true,
             previewPrivacy = when (ready?.policy?.globalNotificationDisclosure) {
-                NotificationDisclosure.FULL_PREVIEW -> "Pictures permitted"
-                NotificationDisclosure.BLURRED_PREVIEW -> "Blurred pictures"
-                NotificationDisclosure.NEVER -> "Notifications hidden"
-                else -> "Text only"
+                NotificationDisclosure.FULL_PREVIEW -> activity.getString(R.string.native_guided_disclosure_full)
+                NotificationDisclosure.BLURRED_PREVIEW -> activity.getString(R.string.native_guided_disclosure_blurred)
+                NotificationDisclosure.NEVER -> activity.getString(R.string.native_guided_disclosure_never)
+                else -> activity.getString(R.string.native_guided_disclosure_text)
             }, pinConfigured = ready?.pinConfigured == true,
             notificationPermission = notificationsAllowed(), overlayPermission = TvAlertOverlayPermission.isGranted(activity),
             homeAssistantChannelAllowed = Build.VERSION.SDK_INT < 26 || activity.getSystemService(NotificationManager::class.java)
                 .getNotificationChannel(AndroidNotificationChannels.HOME_ASSISTANT_CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE,
             popups = overlay.displayDurationSeconds > 0,
-            delivery = if (proof.received) "Test message received" else if (proof.instruction != null) "Waiting for test message" else "Not tested",
-            deliveryInstruction = proof.instruction, sharedPause = notificationPauseLabel(container.notificationPause.snapshot()),
+            delivery = if (proof.received) activity.getString(R.string.native_guided_delivery_received) else if (proof.instruction != null) activity.getString(R.string.native_guided_delivery_waiting) else activity.getString(R.string.native_guided_delivery_not_tested),
+            deliveryInstruction = proof.instruction, sharedPause = notificationPauseLabel(activity, container.notificationPause.snapshot()),
             notificationsPaused = container.notificationPause.snapshot().paused)
     }
     override fun frigateForm(): NativeSetupForm = NativeFrigateSetup(activity, viewModel.state.value.savedProfile, ::allowed) { test, values, result ->
@@ -109,7 +110,7 @@ internal class LiveGuidedSetupActions(
         } == true } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { false }
     }
     override suspend fun applyNotifications(progress: SetupProgress): String? {
-        if (!allowed()) return "Unlock settings to apply these choices"
+        if (!allowed()) return activity.getString(R.string.native_guided_unlock_apply)
         val before = status()
         val popups = progress.popups ?: before.popups
         if (progress.popups != null && progress.popups != before.popups) container.setTvAlertOverlaySettings(
@@ -118,26 +119,26 @@ internal class LiveGuidedSetupActions(
         if (progress.services?.frigate == true && progress.frigateAlerts != null && progress.frigateAlerts != before.frigateAlerts) {
           try {
             if (progress.frigateAlerts) {
-                if (!before.notificationPermission || popups && !before.overlayPermission) issues += "Allow the selected Frigate notifications first"
-                else if (!before.frigateConnected || container.enableTvAlertsFromVisibleUserAction().name != "STARTED") issues += "Frigate alerts need attention"
-            } else if (!container.disableTvAlerts()) issues += "Frigate alerts could not be turned off"
+                if (!before.notificationPermission || popups && !before.overlayPermission) issues += activity.getString(R.string.native_guided_allow_frigate_first)
+                else if (!before.frigateConnected || container.enableTvAlertsFromVisibleUserAction().name != "STARTED") issues += activity.getString(R.string.native_guided_frigate_attention)
+            } else if (!container.disableTvAlerts()) issues += activity.getString(R.string.native_guided_frigate_turn_off_failed)
           } catch (cancelled: CancellationException) { throw cancelled }
-          catch (_: Exception) { issues += "Frigate alerts need attention" }
+          catch (_: Exception) { issues += activity.getString(R.string.native_guided_frigate_attention) }
         }
         currentCoroutineContext().ensureActive()
-        if (!allowed()) return "Settings were locked — review the remaining choices"
+        if (!allowed()) return activity.getString(R.string.native_guided_settings_locked)
         if (progress.services?.homeAssistant == true && progress.homeAssistantNotifications != null && progress.homeAssistantNotifications != before.haNotifications) {
           try {
-            if (!before.haSaved) issues += "Connect Home Assistant first"
+            if (!before.haSaved) issues += activity.getString(R.string.native_guided_connect_ha_first)
             else if (progress.homeAssistantNotifications && (!before.notificationPermission || !before.homeAssistantChannelAllowed || popups && !before.overlayPermission))
-                issues += "Allow the selected Home Assistant notifications first"
+                issues += activity.getString(R.string.native_guided_allow_ha_first)
             else if (ha.setEnabled(progress.homeAssistantNotifications)) {
                 if (progress.homeAssistantNotifications) {
-                    if (!HomeAssistantForegroundService.start(activity)) { ha.setEnabled(false); ha.deliveryUnavailable(); issues += "Home Assistant notifications could not start" }
+                    if (!HomeAssistantForegroundService.start(activity)) { ha.setEnabled(false); ha.deliveryUnavailable(); issues += activity.getString(R.string.native_guided_ha_start_failed) }
                 } else HomeAssistantForegroundService.stop(activity)
-            } else issues += "Home Assistant notifications need attention"
+            } else issues += activity.getString(R.string.native_guided_ha_attention)
           } catch (cancelled: CancellationException) { throw cancelled }
-          catch (_: Exception) { issues += "Home Assistant notifications need attention" }
+          catch (_: Exception) { issues += activity.getString(R.string.native_guided_ha_attention) }
         }
         return issues.takeIf { it.isNotEmpty() }?.joinToString("\n")
     }
@@ -151,7 +152,7 @@ internal class LiveGuidedSetupActions(
     override fun configurePin() { if (allowed()) pin() }
     override fun managePrivacy() { if (allowed()) privacy() }
     override fun requestNotifications(): String? {
-        if (!allowed()) return "Unlock settings to change notifications"
+        if (!allowed()) return activity.getString(R.string.native_guided_unlock_change)
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(activity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
@@ -162,8 +163,8 @@ internal class LiveGuidedSetupActions(
     override fun requestPopups() {
         if (allowed()) runCatching { activity.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${activity.packageName}".toUri())) }
     }
-    override fun inlinePreview(): View = TvAlertOverlayPresenter(activity).buildCard(activity, "Opah setup preview",
-        "Fictional preview — no message was sent by Home Assistant", null, TvAlertOverlaySettings(), viewModel.state.value.settings)
+    override fun inlinePreview(): View = TvAlertOverlayPresenter(activity).buildCard(activity, activity.getString(R.string.native_guided_preview_title),
+        activity.getString(R.string.native_guided_preview_body), null, TvAlertOverlaySettings(), viewModel.state.value.settings)
     override suspend fun popupPreview(): Boolean {
         if (!allowed() || !status().overlayPermission || !status().popups) return false
         container.dismissSetupPreview(previewId); previewActive = true

@@ -275,14 +275,18 @@ internal class NativeHomeSurface(
                 gravity = Gravity.CENTER_VERTICAL
                 addView(LinearLayout(activity).apply {
                     orientation = VERTICAL
-                    addView(text(30f, bold = true).apply { text = "Cameras" })
+                    addView(text(30f, bold = true).apply { text = activity.getString(R.string.native_cameras) })
                     addView(subtitleView)
                 }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
                 addView(LinearLayout(activity).apply {
                     gravity = Gravity.CENTER_VERTICAL
                     background = activity.nativeGlassPanelBackground()
                     setPadding(activity.dp(4), activity.dp(4), activity.dp(4), activity.dp(4))
-                    listOf("all" to "All", "favorites" to "Favorites", "views" to "Views").forEach { (key, label) ->
+                    listOf(
+                        "all" to activity.getString(R.string.native_all),
+                        "favorites" to activity.getString(R.string.native_home_filter_favorites),
+                        "views" to activity.getString(R.string.native_home_filter_views),
+                    ).forEach { (key, label) ->
                         val chip = button(label, "home:filter:$key") { selectFilter(key) }
                         filterButtons[key] = chip
                         addView(chip)
@@ -442,9 +446,9 @@ internal class NativeHomeSurface(
             if (next != null) selectTile(next)
             emptyView.visibility = if (nothingShown) View.VISIBLE else View.GONE
             emptyView.text = when (filterKey) {
-                "favorites" -> "Favorite a camera or view to find it here"
-                "views" -> "Create a view to watch cameras together"
-                else -> "No cameras are available"
+                "favorites" -> activity.getString(R.string.native_home_empty_favorites)
+                "views" -> activity.getString(R.string.native_home_empty_views)
+                else -> activity.getString(R.string.native_home_empty_no_cameras)
             }
             if (bookmark != null) {
                 val anchorPosition = views.indexOfFirst { it.key == bookmark.anchorKey }
@@ -497,7 +501,7 @@ internal class NativeHomeSurface(
             return
         }
         heroTitle.text = tile.title
-        heroContainer.contentDescription = "${tile.title}, live"
+        heroContainer.contentDescription = activity.getString(R.string.native_home_hero_live, tile.title)
         if (tile.previewCameraName != previousCamera) {
             heroImage.animate().cancel()
             heroImage.alpha = 0f
@@ -733,10 +737,11 @@ internal class NativeHomeSurface(
     private fun updatePreviewLabel(binding: TilePreviewBinding) {
         val label = binding.label ?: return
         if (binding.tile.kind != NativeHomeTileKind.CAMERA) return
-        val status = cameraPreviewStatus(binding.loadedAtMillis, binding.hasImage, binding.unavailable)
+        val status = cameraPreviewStatus(activity, binding.loadedAtMillis, binding.hasImage, binding.unavailable)
         if (label.text.toString() != status) label.text = status
+        val favoriteSuffix = if (binding.tile.favorite) ", ${activity.getString(R.string.native_home_favorite)}" else ""
         (binding.image.parent as? View)?.contentDescription =
-            "${binding.tile.title}, $status${if (binding.tile.favorite) ", favorite" else ""}"
+            "${binding.tile.title}, $status$favoriteSuffix"
     }
 
     private fun releaseTileImage(target: ImageView) {
@@ -873,7 +878,7 @@ internal class NativeHomeSurface(
             itemView.contentDescription = listOf(
                 tile.title,
                 tile.subtitle,
-                if (tile.favorite) "favorite" else null,
+                if (tile.favorite) itemView.context.getString(R.string.native_home_favorite) else null,
             ).filter { !it.isNullOrBlank() }.joinToString(", ")
             title.text = if (tile.favorite) "★ ${tile.title}" else tile.title
             subtitle.text = tile.subtitle

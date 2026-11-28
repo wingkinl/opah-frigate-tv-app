@@ -1,6 +1,7 @@
 package app.opah.tv.ui.views
 
 import android.content.Context
+import app.opah.tv.R
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
@@ -18,7 +19,7 @@ internal class NativeThemePreviewView @JvmOverloads constructor(
     private var backgroundColor = NativeTheme.palette.background
     private var rail = context.nativeGlassPanelBackground()
 
-    init { contentDescription = "Current theme preview, camera grid with floating navigation" }
+    init { contentDescription = context.getString(R.string.native_themepreview_a11y) }
 
     fun show(accent: Int, background: Int) {
         this.accent = accent

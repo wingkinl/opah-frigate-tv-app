@@ -50,11 +50,11 @@ internal fun showNativeCameraViewDialog(
     fun showName() {
         naming = true
         container.removeAllViews()
-        container.addView(label("Name this camera view", 22f))
+        container.addView(label(activity.getString(R.string.native_camdialog_name_title), 22f))
         container.addView(label(cameras.filter { it.name in selected }.joinToString(" • ") { it.displayName }))
         val input = EditText(activity).apply {
             setSingleLine(true); setText(draftName); setSelection(text.length)
-            hint = "For example, Outside"
+            hint = activity.getString(R.string.home_view_name_hint)
             setTextColor(NativeTheme.palette.text); setHintTextColor(NativeTheme.palette.secondaryText)
             background = activity.nativeFlatFieldBackground()
             setPadding(activity.dp(12), activity.dp(8), activity.dp(12), activity.dp(8))
@@ -63,11 +63,11 @@ internal fun showNativeCameraViewDialog(
         container.addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         container.addView(LinearLayout(activity).apply {
             gravity = Gravity.END
-            addView(button("Back to cameras") { draftName = input.text.toString(); showChoices() })
-            addView(button("Save view") {
+            addView(button(activity.getString(R.string.native_camdialog_back)) { draftName = input.text.toString(); showChoices() })
+            addView(button(activity.getString(R.string.home_save_view)) {
                 if (submitted || !dialog.isShowing) return@button
                 val name = input.text.toString().trim()
-                if (name.isBlank()) { input.error = "Enter a name"; input.requestFocus() }
+                if (name.isBlank()) { input.error = activity.getString(R.string.native_camdialog_enter_name); input.requestFocus() }
                 else { submitted = true; dialog.dismiss(); onSave(name, selected.toList()) }
             })
         })
@@ -79,14 +79,14 @@ internal fun showNativeCameraViewDialog(
         nameInput?.let { (activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(it.windowToken, 0) }
         nameInput = null
         container.removeAllViews()
-        container.addView(label("Create camera view", 22f))
+        container.addView(label(activity.getString(R.string.native_camdialog_create_title), 22f))
         val count = label("")
         container.addView(count)
         val list = RecyclerView(activity).apply {
             layoutManager = NativeLinearLayoutManager(activity); itemAnimator = null
             overScrollMode = View.OVER_SCROLL_NEVER
         }
-        val next = button("Next: name this view") { showName() }
+        val next = button(activity.getString(R.string.native_camdialog_next)) { showName() }
         lateinit var adapter: NativeListAdapter
         fun update() {
             count.text = activity.resources.getQuantityString(R.plurals.native_camera_selection_count, selected.size, selected.size)
@@ -94,7 +94,7 @@ internal fun showNativeCameraViewDialog(
             next.alpha = if (next.isEnabled) 1f else 0.42f
             adapter.submitList(cameras.map { camera -> NativeRowModel(
                 key = camera.name, title = camera.displayName,
-                description = if (camera.name in selected) "Included in this view" else "Not included",
+                description = if (camera.name in selected) activity.getString(R.string.native_included_in_this_view) else activity.getString(R.string.review_not_included),
                 kind = NativeRowKind.CHOICE, selected = camera.name in selected,
                 enabled = camera.name in selected || selected.size < 4,
             ) })
@@ -107,7 +107,7 @@ internal fun showNativeCameraViewDialog(
         container.addView(list, LinearLayout.LayoutParams(activity.dp(640), activity.dp(nativeDialogListHeightDp(cameras.size).coerceAtMost(260))))
         container.addView(LinearLayout(activity).apply {
             gravity = Gravity.END
-            addView(button("Cancel") { dialog.dismiss() })
+            addView(button(activity.getString(R.string.ha_action_cancel)) { dialog.dismiss() })
             addView(next)
         })
         update()

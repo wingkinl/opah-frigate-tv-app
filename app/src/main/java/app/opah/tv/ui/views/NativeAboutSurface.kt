@@ -35,13 +35,13 @@ internal class NativeAboutSurface(
         background = activity.nativeFlatScrollRegionBackground()
         setPadding(activity.dp(12), activity.dp(10), activity.dp(12), activity.dp(10))
         addView(readingText, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        contentDescription = "About Opah, use up and down to read"
+        contentDescription = activity.getString(R.string.native_about_reading_a11y)
     }
     private val project = label(15f, bold = true).apply {
         id = View.generateViewId()
         tag = "about:open-project"
-        text = "Open project"
-        contentDescription = "Open project, source code, documentation, and support"
+        text = activity.getString(R.string.native_about_open_project)
+        contentDescription = activity.getString(R.string.native_about_open_project_desc)
         gravity = Gravity.CENTER_VERTICAL
         isFocusable = true
         isClickable = true

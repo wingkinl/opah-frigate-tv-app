@@ -47,7 +47,7 @@ internal class NativeSettingsSurface(
     private val onFocused: (String, View) -> Unit,
     private val onAdjust: (String, Int) -> Unit,
     initialPosition: NativeSettingsPosition? = null,
-    sectionTitle: String = "Settings",
+    sectionTitle: String? = null,
 ) : LinearLayout(activity) {
     private val title = TextView(activity).apply {
         textSize = 20f
@@ -137,7 +137,7 @@ internal class NativeSettingsSurface(
         addView(
             TextView(activity).apply {
                 tag = "settings:heading"
-                text = sectionTitle
+                text = sectionTitle ?: activity.getString(R.string.settings_page_main)
                 textSize = 26f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(NativeTheme.palette.text)
@@ -222,11 +222,11 @@ internal class NativeSettingsSurface(
         detailList.isFocusable = readOnlyDetail
         detailList.background = if (readOnlyDetail) activity.nativeFlatScrollRegionBackground() else null
         detailList.contentDescription = if (readOnlyDetail) {
-            "${state.title} details, use up and down to scroll"
+            activity.getString(R.string.native_settingssurf_details_a11y, state.title)
         } else {
             null
         }
-        detailScrollGuide.text = "↑ ↓  Scroll"
+        detailScrollGuide.text = activity.getString(R.string.native_settingssurf_scroll_guide)
         updateDetailTabs(state.detailTabs)
         updateDetailContent(state.detailContent)
         categoryAdapter.submitList(state.categories) {

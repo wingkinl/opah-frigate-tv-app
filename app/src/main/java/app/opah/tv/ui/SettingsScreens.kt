@@ -161,15 +161,22 @@ private fun settingsPageValue(
         settings.automaticUpdateChecksEnabled -> stringResource(R.string.settings_will_check)
         else -> stringResource(R.string.settings_manual)
     }
-    SettingsPage.APPEARANCE -> settings.appearanceMode.name.lowercase().replaceFirstChar(Char::uppercase)
+    SettingsPage.APPEARANCE -> when (settings.appearanceMode) {
+        AppearanceMode.SYSTEM -> stringResource(R.string.native_appearance_mode_system)
+        AppearanceMode.DARK -> stringResource(R.string.native_appearance_mode_dark)
+        AppearanceMode.LIGHT -> stringResource(R.string.native_appearance_mode_light)
+        AppearanceMode.CUSTOM -> stringResource(R.string.native_custom)
+    }
     SettingsPage.LANGUAGE -> when (settings.languagePreference) {
         LanguagePreference.SYSTEM -> stringResource(R.string.native_language_system)
         LanguagePreference.ENGLISH -> stringResource(R.string.native_language_english)
         LanguagePreference.CHINESE -> stringResource(R.string.native_language_chinese)
     }
-    SettingsPage.PLAYBACK -> settings.streamPreference.name.lowercase()
-        .replace('_', ' ')
-        .replaceFirstChar(Char::uppercase)
+    SettingsPage.PLAYBACK -> when (settings.streamPreference) {
+        StreamPreference.AUTOMATIC -> stringResource(R.string.home_stream_automatic)
+        StreamPreference.MAIN -> stringResource(R.string.home_stream_main)
+        StreamPreference.LOW_BANDWIDTH -> stringResource(R.string.home_stream_low_bandwidth)
+    }
     SettingsPage.TV_ALERTS -> when {
         tvAlerts.loading -> stringResource(R.string.native_loading)
         !tvAlerts.available -> stringResource(R.string.native_unavailable)
@@ -2114,7 +2121,7 @@ private fun PlaybackCompatibilityDialog(
                         label,
                         description,
                         technicalDetails,
-                        if (selectedMode == mode) "selected" else stringResource(R.string.settings_not_selected),
+                        if (selectedMode == mode) stringResource(R.string.design_selected_lower) else stringResource(R.string.settings_not_selected),
                     ).joinToString(", "),
                 ) {
                     Column(

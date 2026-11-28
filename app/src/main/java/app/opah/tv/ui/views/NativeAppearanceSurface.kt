@@ -55,16 +55,16 @@ internal class NativeAppearanceSurface(
     private val preview = NativeThemePreviewView(activity)
     private val modeChoices = linkedMapOf<AppearanceMode, NativeThemeSwatchView>()
     private val presetChoices = linkedMapOf<String, NativeThemeSwatchView>()
-    private val accentHue = track("Accent hue") { direction -> adjustAccentHue(direction) }
-    private val accentStrength = track("Accent strength") { direction -> adjustAccentStrength(direction) }
-    private val accentBrightness = track("Accent brightness") { direction -> adjustAccentBrightness(direction) }
-    private val backgroundHue = track("Background hue") { direction -> adjustBackgroundHue(direction) }
-    private val backgroundStrength = track("Background strength") { direction -> adjustBackgroundStrength(direction) }
-    private val backgroundBrightness = track("Background brightness") { direction -> adjustBackgroundBrightness(direction) }
-    private val reduceMotion = toggle("Reduce motion") { onReducedMotion(!state.reducedMotion) }
-    private val highContrast = toggle("High contrast") { onHighContrast(!state.highContrast) }
-    private val reduceTransparency = toggle("Reduce transparency") { onReducedTransparency(!state.reducedTransparency) }
-    private val subtleCorners = toggle("Extra rounding") {
+    private val accentHue = track("accent-hue") { direction -> adjustAccentHue(direction) }
+    private val accentStrength = track("accent-strength") { direction -> adjustAccentStrength(direction) }
+    private val accentBrightness = track("accent-brightness") { direction -> adjustAccentBrightness(direction) }
+    private val backgroundHue = track("background-hue") { direction -> adjustBackgroundHue(direction) }
+    private val backgroundStrength = track("background-strength") { direction -> adjustBackgroundStrength(direction) }
+    private val backgroundBrightness = track("background-brightness") { direction -> adjustBackgroundBrightness(direction) }
+    private val reduceMotion = toggle(activity.getString(R.string.native_reduce_motion), "reduce-motion") { onReducedMotion(!state.reducedMotion) }
+    private val highContrast = toggle(activity.getString(R.string.native_high_contrast), "high-contrast") { onHighContrast(!state.highContrast) }
+    private val reduceTransparency = toggle(activity.getString(R.string.native_appearance_reduce_transparency), "reduce-transparency") { onReducedTransparency(!state.reducedTransparency) }
+    private val subtleCorners = toggle(activity.getString(R.string.native_appearance_extra_rounding), "extra-rounding") {
         onSubtleRoundedCorners(!state.subtleRoundedCorners)
     }.apply {
         // Keep the saved focus key valid for people returning to this preference.
@@ -98,7 +98,7 @@ internal class NativeAppearanceSurface(
             orientation = VERTICAL
             setPadding(activity.dp(3), activity.dp(2), activity.dp(3), activity.dp(8))
         }
-        content.addView(label("Choose a look", 16f, bold = true))
+        content.addView(label(activity.getString(R.string.native_appearance_choose_look), 16f, bold = true))
         content.addView(LinearLayout(activity).apply {
             orientation = HORIZONTAL
             AppearanceMode.entries.forEach { mode ->
@@ -106,7 +106,7 @@ internal class NativeAppearanceSurface(
                     tag = "appearance:mode:" + mode.name
                     isFocusable = true
                     isClickable = true
-                    contentDescription = modeLabel(mode) + " theme"
+                    contentDescription = activity.getString(R.string.native_appearance_mode_theme, modeLabel(mode))
                     setOnClickListener { onMode(mode) }
                     onFocusChangeListener = focusListener(tag as String)
                 }
@@ -118,7 +118,7 @@ internal class NativeAppearanceSurface(
             topMargin = activity.dp(8)
             bottomMargin = activity.dp(8)
         })
-        content.addView(label("Comfort and clarity", 16f, bold = true))
+        content.addView(label(activity.getString(R.string.native_appearance_comfort_clarity), 16f, bold = true))
         content.addView(GridLayout(activity).apply {
             columnCount = 2
             listOf(reduceMotion, highContrast, reduceTransparency, subtleCorners).forEachIndexed { index, control ->
@@ -129,7 +129,7 @@ internal class NativeAppearanceSurface(
                 })
             }
         })
-        customPanel.addView(label("Custom palette", 16f, bold = true).apply {
+        customPanel.addView(label(activity.getString(R.string.native_appearance_custom_palette), 16f, bold = true).apply {
             setPadding(0, activity.dp(10), 0, activity.dp(6))
         })
         customPanel.addView(GridLayout(activity).apply {
@@ -139,7 +139,7 @@ internal class NativeAppearanceSurface(
                     tag = "appearance:preset:" + preset.name.lowercase()
                     isFocusable = true
                     isClickable = true
-                    contentDescription = preset.name + " palette"
+                    contentDescription = activity.getString(R.string.native_appearance_preset_palette, presetLabel(preset.name))
                     setOnClickListener { onColors(ThemeColorPolicy.sanitize(preset.colors)) }
                     onFocusChangeListener = focusListener(tag as String)
                 }
@@ -151,7 +151,7 @@ internal class NativeAppearanceSurface(
                 })
             }
         })
-        customPanel.addView(label("Fine-tune colors", 16f, bold = true).apply {
+        customPanel.addView(label(activity.getString(R.string.native_appearance_fine_tune_colors), 16f, bold = true).apply {
             setPadding(0, activity.dp(8), 0, activity.dp(5))
         })
         listOf(accentHue, accentStrength, accentBrightness, backgroundHue, backgroundStrength, backgroundBrightness).forEach {
@@ -175,7 +175,7 @@ internal class NativeAppearanceSurface(
         presets.forEach { preset ->
             val safe = ThemeColorPolicy.sanitize(preset.colors)
             presetChoices[preset.name]?.show(
-                preset.name,
+                presetLabel(preset.name),
                 safe.backgroundArgb,
                 safe.accentArgb,
                 state.mode == AppearanceMode.CUSTOM && colors == safe,
@@ -184,19 +184,19 @@ internal class NativeAppearanceSurface(
         preview.show(NativeTheme.palette.focus, NativeTheme.palette.background)
         val accent = ThemeColorPolicy.toHsl(customAccent)
         val background = ThemeColorPolicy.toHsl(customBackground)
-        accentHue.show("Accent hue", "${accent.hue}°", hueColors(), accent.hue / 30, NativeAdjustmentRange(0f, 359f, accent.hue.toFloat(), wraps = true))
-        accentStrength.show("Accent strength", "${accent.saturation}%", saturationColors(accent), accent.saturation / 10, NativeAdjustmentRange(0f, 100f, accent.saturation.toFloat()))
-        accentBrightness.show("Accent brightness", "${accent.lightness}%", lightnessColors(accent), accent.lightness / 10, lightnessRange(accent.lightness))
-        backgroundHue.show("Background hue", "${background.hue}°", hueColors(lightness = 28), background.hue / 30, NativeAdjustmentRange(0f, 359f, background.hue.toFloat(), wraps = true))
+        accentHue.show(activity.getString(R.string.native_appearance_accent_hue), "${accent.hue}°", hueColors(), accent.hue / 30, NativeAdjustmentRange(0f, 359f, accent.hue.toFloat(), wraps = true))
+        accentStrength.show(activity.getString(R.string.native_appearance_accent_strength), "${accent.saturation}%", saturationColors(accent), accent.saturation / 10, NativeAdjustmentRange(0f, 100f, accent.saturation.toFloat()))
+        accentBrightness.show(activity.getString(R.string.native_accent_brightness), "${accent.lightness}%", lightnessColors(accent), accent.lightness / 10, lightnessRange(accent.lightness))
+        backgroundHue.show(activity.getString(R.string.native_appearance_background_hue), "${background.hue}°", hueColors(lightness = 28), background.hue / 30, NativeAdjustmentRange(0f, 359f, background.hue.toFloat(), wraps = true))
         backgroundStrength.show(
-            "Background strength",
+            activity.getString(R.string.native_appearance_background_strength),
             "${background.saturation}%",
             saturationColors(background),
             background.saturation / 10,
             NativeAdjustmentRange(0f, 100f, background.saturation.toFloat()),
         )
         backgroundBrightness.show(
-            "Background brightness",
+            activity.getString(R.string.native_background_brightness),
             "${background.lightness}%",
             lightnessColors(background),
             background.lightness / 10,
@@ -265,14 +265,14 @@ internal class NativeAppearanceSurface(
         state.colors.copy(backgroundArgb = ThemeColorPolicy.adjustLightness(state.colors.backgroundArgb, direction * 3)),
     )
 
-    private fun track(label: String, onAdjust: (Int) -> Unit) = NativeColorTrackView(activity).apply {
-        tag = "appearance:track:${label.lowercase().replace(' ', '-')}"
+    private fun track(tagKey: String, onAdjust: (Int) -> Unit) = NativeColorTrackView(activity).apply {
+        tag = "appearance:track:$tagKey"
         setAdjustmentListener(onAdjust)
         onFocusChangeListener = focusListener(tag as String)
         layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = activity.dp(5) }
     }
 
-    private fun toggle(label: String, onClick: () -> Unit) = TextView(activity).apply {
+    private fun toggle(label: String, tagKey: String, onClick: () -> Unit) = TextView(activity).apply {
         text = label
         textSize = 14f
         gravity = Gravity.CENTER_VERTICAL
@@ -283,7 +283,7 @@ internal class NativeAppearanceSurface(
         background = activity.nativeFlatFocusableBackground()
         isFocusable = true
         isClickable = true
-        tag = "appearance:toggle:${label.lowercase().replace(' ', '-')}"
+        tag = "appearance:toggle:$tagKey"
         setOnClickListener { onClick() }
         onFocusChangeListener = focusListener(tag as String)
         accessibilityDelegate = object : View.AccessibilityDelegate() {
@@ -311,10 +311,21 @@ internal class NativeAppearanceSurface(
     }
 
     private fun modeLabel(mode: AppearanceMode): String = when (mode) {
-        AppearanceMode.SYSTEM -> "System"
-        AppearanceMode.DARK -> "Dark"
-        AppearanceMode.LIGHT -> "Light"
-        AppearanceMode.CUSTOM -> "Custom"
+        AppearanceMode.SYSTEM -> activity.getString(R.string.native_appearance_mode_system)
+        AppearanceMode.DARK -> activity.getString(R.string.native_appearance_mode_dark)
+        AppearanceMode.LIGHT -> activity.getString(R.string.native_appearance_mode_light)
+        AppearanceMode.CUSTOM -> activity.getString(R.string.native_custom)
+    }
+
+    /** Preset names are display labels; the map keys and view tags stay English. */
+    private fun presetLabel(name: String): String = when (name) {
+        "Coral" -> activity.getString(R.string.native_coral)
+        "Ocean" -> activity.getString(R.string.native_ocean)
+        "Forest" -> activity.getString(R.string.native_forest)
+        "Plum" -> activity.getString(R.string.native_plum)
+        "Sunset" -> activity.getString(R.string.native_sunset)
+        "Slate" -> activity.getString(R.string.native_slate)
+        else -> name
     }
 
     private fun modeSample(mode: AppearanceMode, custom: CustomThemeColors): CustomThemeColors = when (mode) {
@@ -364,7 +375,7 @@ private class NativeThemeSwatchView(context: Context) : LinearLayout(context) {
             cornerRadius = context.dp(5).toFloat()
             setStroke(context.dp(1), NativeTheme.palette.divider)
         }
-        contentDescription = label + if (selected) ", selected" else ", not selected"
+        contentDescription = if (selected) context.getString(R.string.home_camera_selected, label) else context.getString(R.string.home_camera_not_selected, label)
         refreshTheme()
     }
 
@@ -421,7 +432,7 @@ private class NativeColorTrackView(context: Context) : LinearLayout(context) {
         valueView.text = value
         fraction = if (colors.size > 1) selectedIndex.coerceIn(colors.indices).toFloat() / (colors.size - 1) else 0f
         ramp.show(colors, fraction)
-        contentDescription = label + ", " + value + ", use left and right to change"
+        contentDescription = context.getString(R.string.native_appearance_track_desc, label, value)
     }
 
     fun refreshTheme() {

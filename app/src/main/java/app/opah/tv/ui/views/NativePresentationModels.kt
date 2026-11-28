@@ -1,27 +1,35 @@
 package app.opah.tv.ui.views
 
+import androidx.annotation.StringRes
 import app.opah.tv.R
 import app.opah.tv.ui.SettingsPage
 
 internal enum class NativeDestination(
-    val label: String,
+    @StringRes val labelRes: Int,
     val iconRes: Int,
 ) {
-    HOME("Cameras", R.drawable.ic_videocam),
-    ACTIVITY("Activity", R.drawable.ic_review),
-    CLIPS("Clips", R.drawable.ic_saved),
-    CONNECTIONS("Connections", R.drawable.ic_connections),
-    SETTINGS("Settings", R.drawable.ic_settings),
+    HOME(R.string.native_cameras, R.drawable.ic_videocam),
+    ACTIVITY(R.string.native_activity_title, R.drawable.ic_review),
+    CLIPS(R.string.native_clips_2, R.drawable.ic_saved),
+    CONNECTIONS(R.string.native_connections, R.drawable.ic_connections),
+    SETTINGS(R.string.native_settings, R.drawable.ic_settings),
 }
 
 internal enum class NativeActivityPage { NEW, REVIEWED, HISTORY, SEARCH, MOTION }
 
 internal enum class NativeClipsPage { RECORDINGS, INCIDENTS }
 
-internal enum class NativeServerPage { CONNECTION, PERFORMANCE, STORAGE }
+internal enum class NativeServerPage(@StringRes val labelRes: Int) {
+    CONNECTION(R.string.home_tab_connection),
+    PERFORMANCE(R.string.native_performance),
+    STORAGE(R.string.native_storage),
+}
 
-internal enum class NativeConnectionPage(val label: String) {
-    FRIGATE("Frigate"), HOME_ASSISTANT("Home Assistant"), SETUP("Setup & checks"), NOTIFICATIONS("Notifications"),
+internal enum class NativeConnectionPage(@StringRes val labelRes: Int) {
+    FRIGATE(R.string.native_conn_frigate),
+    HOME_ASSISTANT(R.string.native_conn_home_assistant),
+    SETUP(R.string.native_conn_setup_and_checks),
+    NOTIFICATIONS(R.string.native_conn_notifications),
 }
 
 internal data class NativeRoute(

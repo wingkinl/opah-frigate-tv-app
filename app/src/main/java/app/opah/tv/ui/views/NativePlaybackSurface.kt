@@ -239,7 +239,7 @@ internal class NativePlaybackSurface(
             val cameraName = request.cameraName
                 ?: request.uri.removePrefix(DOCUMENTATION_URI_PREFIX).substringBefore('?')
             setImageBitmap(DocumentationSupport.images(activity).camera(cameraName)?.bitmap)
-            contentDescription = "Fictional documentation camera scene"
+            contentDescription = activity.getString(R.string.native_playback_doc_scene)
         }
     } else {
         null
@@ -257,7 +257,7 @@ internal class NativePlaybackSurface(
         setTextColor(0xFFD7E1EE.toInt())
         textSize = 13f
         maxLines = 2
-        text = request.detail ?: if (request.kind == PlaybackKind.LIVE) "Live" else "Recording"
+        text = request.detail ?: activity.getString(if (request.kind == PlaybackKind.LIVE) R.string.playback_context_live else R.string.playback_context_recording)
         setShadowLayer(5f, 0f, 2f, Color.BLACK)
     }
     /** Stage 2 live top chips: red LIVE badge beside the camera name. */
@@ -358,7 +358,7 @@ internal class NativePlaybackSurface(
         tag = "recorded:timeline"
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         background = activity.nativeFlatOverlayFocusableBackground()
-        contentDescription = "Playback timeline, use left and right to seek 10 seconds"
+        contentDescription = activity.getString(R.string.native_playback_timeline_a11y)
         accessibilityDelegate = NativeTimelineAccessibility({ timelineRange }, ::seekBy)
         setPadding(activity.dp(10), 0, activity.dp(10), activity.dp(3))
         setOnKeyListener { _, keyCode, event ->
@@ -436,28 +436,28 @@ internal class NativePlaybackSurface(
     private val labeledControlButtons = mutableSetOf<TextView>()
     private val coordinatorOwned = request.kind == PlaybackKind.LIVE &&
         (request.liveCompatibilityRequestId != null || request.httpsLiveRequestId != null)
-    private val playPause = controlButton("Pause", R.drawable.ic_pause, "Pause playback", emphasized = true, labeled = request.kind == PlaybackKind.LIVE) {
+    private val playPause = controlButton(activity.getString(R.string.playback_controls_pause), R.drawable.ic_pause, activity.getString(R.string.native_playback_pause_playback), emphasized = true, labeled = request.kind == PlaybackKind.LIVE) {
         togglePlayback()
     }
-    private val seekBack = controlButton("10 sec", R.drawable.ic_replay, "Back 10 seconds") { seekBy(-10_000L) }.apply {
+    private val seekBack = controlButton(activity.getString(R.string.native_playback_10_sec), R.drawable.ic_replay, activity.getString(R.string.playback_controls_back_10)) { seekBy(-10_000L) }.apply {
         visibility = if (request.kind == PlaybackKind.RECORDED) View.VISIBLE else View.GONE
     }
-    private val seekForward = controlButton("10 sec", R.drawable.ic_forward, "Forward 10 seconds") { seekBy(10_000L) }.apply {
+    private val seekForward = controlButton(activity.getString(R.string.native_playback_10_sec), R.drawable.ic_forward, activity.getString(R.string.playback_controls_forward_10)) { seekBy(10_000L) }.apply {
         visibility = if (request.kind == PlaybackKind.RECORDED) View.VISIBLE else View.GONE
     }
     private val audio = controlButton(
-        if (muted) "Muted" else "Audio",
+        if (muted) activity.getString(R.string.monitor_muted) else activity.getString(R.string.native_playback_audio_label),
         if (muted) R.drawable.ic_volume_off else R.drawable.ic_volume_on,
-        if (muted) "Turn on audio" else "Mute audio",
+        if (muted) activity.getString(R.string.playback_mute_turn_on_audio) else activity.getString(R.string.playback_mute_audio),
         labeled = request.kind == PlaybackKind.LIVE,
     ) { toggleAudio() }
-    private val retry = controlButton("Retry", R.drawable.ic_retry, "Try playback again", labeled = request.kind == PlaybackKind.LIVE) { retryPlayback() }.apply {
+    private val retry = controlButton(activity.getString(R.string.review_retry), R.drawable.ic_retry, activity.getString(R.string.native_playback_try_again_playback), labeled = request.kind == PlaybackKind.LIVE) { retryPlayback() }.apply {
         visibility = View.GONE
     }
     private val pictureInPicture = controlButton(
-        "PiP",
+        activity.getString(R.string.native_playback_pip_short),
         R.drawable.ic_picture_in_picture,
-        "Picture-in-picture",
+        activity.getString(R.string.native_camgroup_pip),
         labeled = request.kind == PlaybackKind.LIVE,
     ) { enterPictureInPicture() }.apply {
         isEnabled = false
@@ -465,28 +465,28 @@ internal class NativePlaybackSurface(
         visibility = if (pictureInPictureAvailable && request.kind == PlaybackKind.LIVE) View.VISIBLE else View.GONE
     }
     private val diagnosticButton = controlButton(
-        "Info",
+        activity.getString(R.string.native_playback_info),
         R.drawable.ic_playback_info,
-        "Playback information",
+        activity.getString(R.string.playback_controls_show_info),
         labeled = request.kind == PlaybackKind.LIVE,
     ) { toggleDiagnostics() }.apply {
         visibility = if (diagnosticsEnabled) View.VISIBLE else View.GONE
     }
-    private val moreButton = controlButton("More", R.drawable.ic_more, "More playback actions") { toggleMoreControls() }.apply {
+    private val moreButton = controlButton(activity.getString(R.string.clips_more), R.drawable.ic_more, activity.getString(R.string.native_playback_more_actions)) { toggleMoreControls() }.apply {
         tag = "more"
         visibility = View.GONE
     }
-    private val recoveryChooseStream = controlButton("Stream", R.drawable.ic_videocam, "Choose another stream", labeled = request.kind == PlaybackKind.LIVE) {
+    private val recoveryChooseStream = controlButton(activity.getString(R.string.home_stream_label), R.drawable.ic_videocam, activity.getString(R.string.native_choose_another_stream), labeled = request.kind == PlaybackKind.LIVE) {
         liveRecoveryActions.chooseStream?.invoke()
     }.apply { tag = "playback:recovery-stream" }
-    private val recoveryRetry = controlButton("Try again", R.drawable.ic_retry, "Try again", labeled = request.kind == PlaybackKind.LIVE) {
+    private val recoveryRetry = controlButton(activity.getString(R.string.native_try_again), R.drawable.ic_retry, activity.getString(R.string.native_try_again), labeled = request.kind == PlaybackKind.LIVE) {
         liveRecoveryActions.retry?.invoke()
     }.apply { tag = "playback:recovery-retry" }
-    private val recoveryHttps = controlButton("Connection", R.drawable.ic_videocam, "Try another connection", labeled = request.kind == PlaybackKind.LIVE) { liveRecoveryActions.tryHttps?.invoke() }
+    private val recoveryHttps = controlButton(activity.getString(R.string.settings_page_connection), R.drawable.ic_videocam, activity.getString(R.string.native_playback_try_another_connection), labeled = request.kind == PlaybackKind.LIVE) { liveRecoveryActions.tryHttps?.invoke() }
         .apply { tag = "playback:recovery-https" }
-    private val recoveryConnection = controlButton("Connection", R.drawable.ic_videocam, "Choose another connection", labeled = request.kind == PlaybackKind.LIVE) { liveRecoveryActions.chooseConnection?.invoke() }
+    private val recoveryConnection = controlButton(activity.getString(R.string.settings_page_connection), R.drawable.ic_videocam, activity.getString(R.string.native_playback_choose_another_connection), labeled = request.kind == PlaybackKind.LIVE) { liveRecoveryActions.chooseConnection?.invoke() }
         .apply { tag = "playback:recovery-connection" }
-    private val recoveryBack = controlButton("Back", R.drawable.ic_arrow_back, "Back", labeled = request.kind == PlaybackKind.LIVE, action = onClose)
+    private val recoveryBack = controlButton(activity.getString(R.string.settings_back), R.drawable.ic_arrow_back, activity.getString(R.string.settings_back), labeled = request.kind == PlaybackKind.LIVE, action = onClose)
         .apply { tag = "playback:recovery-back" }
     private val recoveryControls = LinearLayout(activity).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -542,11 +542,11 @@ internal class NativePlaybackSurface(
         setPadding(activity.dp(8), activity.dp(12), activity.dp(8), activity.dp(12))
         isFocusable = true
         isClickable = true
-        contentDescription = "Show recent events"
+        contentDescription = activity.getString(R.string.native_playback_show_events)
         visibility = View.GONE
         addView(
             TextView(activity).apply {
-                text = "Events"
+                text = activity.getString(R.string.native_playback_events)
                 textSize = 13f
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
@@ -651,9 +651,9 @@ internal class NativePlaybackSurface(
             },
         )
         mainControlRow.addView(controlButton(
-            if (isLive) "Exit" else "Back",
+            if (isLive) activity.getString(R.string.native_playback_exit) else activity.getString(R.string.settings_back),
             R.drawable.ic_arrow_back,
-            if (isLive) "Exit" else "Back",
+            if (isLive) activity.getString(R.string.native_playback_exit) else activity.getString(R.string.settings_back),
             labeled = isLive,
             action = onClose,
         ).apply { tag = "playback:back" })
@@ -937,7 +937,7 @@ internal class NativePlaybackSurface(
         eventRailCollapsed.visibility = if (eventRailShouldShowCollapsed()) View.VISIBLE else View.GONE
         eventRailBadge.text = liveEventItems.size.toString()
         eventRailCollapsed.contentDescription =
-            "Show ${liveEventItems.size} recent events"
+            activity.getString(R.string.native_playback_show_events_count, liveEventItems.size)
     }
 
     /** Expand the full rail (scrollable, up to 20 events) or collapse back to
@@ -1244,13 +1244,13 @@ internal class NativePlaybackSurface(
 
     /** Short visible labels for the live bar; the full label stays the content description. */
     private fun nativePlaybackControlShortLabel(key: String): String? = when (key) {
-        "previous" -> "Previous"
-        "next" -> "Next"
-        "rewind" -> "Rewind"
-        "snapshot" -> "Snapshot"
-        "recording" -> "Record"
-        "stretch" -> "Stretch"
-        "next-activity" -> "Next"
+        "previous" -> activity.getString(R.string.review_previous)
+        "next" -> activity.getString(R.string.review_next)
+        "rewind" -> activity.getString(R.string.native_playback_rewind)
+        "snapshot" -> activity.getString(R.string.native_playback_snapshot)
+        "recording" -> activity.getString(R.string.native_playback_record)
+        "stretch" -> activity.getString(R.string.native_playback_stretch)
+        "next-activity" -> activity.getString(R.string.review_next)
         else -> null
     }
 
@@ -1558,7 +1558,7 @@ internal class NativePlaybackSurface(
     }
 
     private fun startDocumentationPlayback() {
-        status.text = request.detail ?: if (request.kind == PlaybackKind.LIVE) "Live" else "Recording"
+        status.text = request.detail ?: activity.getString(if (request.kind == PlaybackKind.LIVE) R.string.playback_context_live else R.string.playback_context_recording)
         if (request.kind == PlaybackKind.LIVE) {
             pictureInPictureReady = true
             pictureInPicture.isEnabled = true
@@ -1580,9 +1580,9 @@ internal class NativePlaybackSurface(
                 lastPlayerError = null
                 lastHttpsFailure = null
                 status.text = if (request.compatibilityTest) {
-                    "Checking camera compatibility automatically"
+                    activity.getString(R.string.native_playback_checking_compat)
                 } else {
-                    "Finding a compatible stream"
+                    activity.getString(R.string.playback_state_finding_stream)
                 }
                 val target = PlayerViewMedia3VideoOutputTarget(
                     playerView = playerView,
@@ -1619,51 +1619,51 @@ internal class NativePlaybackSurface(
                         // Capture the failure trail for the Info overlay.
                         when (state) {
                             is PlaybackCompatibilityState.Attempting ->
-                                lastAttemptLabel = nativeCompatibilityChoiceLabel(state.attempt.candidate)
+                                lastAttemptLabel = nativeCompatibilityChoiceLabel(activity, state.attempt.candidate)
                             is PlaybackCompatibilityState.Releasing ->
-                                lastAttemptLabel = nativeCompatibilityChoiceLabel(state.attempt.candidate)
+                                lastAttemptLabel = nativeCompatibilityChoiceLabel(activity, state.attempt.candidate)
                             is PlaybackCompatibilityState.Persisting ->
-                                lastAttemptLabel = nativeCompatibilityChoiceLabel(state.attempt.candidate)
+                                lastAttemptLabel = nativeCompatibilityChoiceLabel(activity, state.attempt.candidate)
                             is PlaybackCompatibilityState.Verified ->
-                                lastAttemptLabel = nativeCompatibilityChoiceLabel(state.attempt.candidate)
+                                lastAttemptLabel = nativeCompatibilityChoiceLabel(activity, state.attempt.candidate)
                             is PlaybackCompatibilityState.UnpersistedLive ->
-                                lastAttemptLabel = nativeCompatibilityChoiceLabel(state.attempt.candidate)
+                                lastAttemptLabel = nativeCompatibilityChoiceLabel(activity, state.attempt.candidate)
                             is PlaybackCompatibilityState.Recovering -> {
-                                lastAttemptLabel = nativeCompatibilityChoiceLabel(state.candidate)
-                                lastCompatibilityFailure = playbackFailureSummary(state.failure)
+                                lastAttemptLabel = nativeCompatibilityChoiceLabel(activity, state.candidate)
+                                lastCompatibilityFailure = playbackFailureSummary(activity, state.failure)
                             }
                             is PlaybackCompatibilityState.Finished ->
-                                lastCompatibilityFailure = playbackFailureSummary(state.result)
+                                lastCompatibilityFailure = playbackFailureSummary(activity, state.result)
                             else -> Unit
                         }
                         pictureInPicture.visibility = if (allowPictureInPicture && request.kind == PlaybackKind.LIVE &&
                             !automaticConnectionActive) View.VISIBLE else View.GONE
                         if (automaticConnectionActive) { pictureInPictureReady = false; pictureInPicture.isEnabled = false }
                         status.text = when (state) {
-                            is PlaybackCompatibilityState.Attempting -> if (automaticConnectionActive) "Trying another connection" else "Trying a playback option"
-                            is PlaybackCompatibilityState.Recovering -> "Trying the next playback option"
+                            is PlaybackCompatibilityState.Attempting -> if (automaticConnectionActive) activity.getString(R.string.native_playback_trying_another_connection) else activity.getString(R.string.native_playback_trying_option)
+                            is PlaybackCompatibilityState.Recovering -> activity.getString(R.string.native_playback_trying_next_option)
                             is PlaybackCompatibilityState.Verified,
                             is PlaybackCompatibilityState.UnpersistedLive,
                             is PlaybackCompatibilityState.Persisting,
-                            -> session.downgradeExplanation(snapshot) ?: "Live"
+                            -> session.downgradeExplanation(snapshot) ?: activity.getString(R.string.playback_context_live)
                             is PlaybackCompatibilityState.Finished -> when (state.result) {
                                 is PlaybackResult.VerifiedLive,
                                 is PlaybackResult.UnpersistedLive,
-                                -> "Playing with a verified camera setting"
-                                is PlaybackResult.Cancelled -> "Compatibility check stopped"
+                                -> activity.getString(R.string.native_playback_verified_setting)
+                                is PlaybackResult.Cancelled -> activity.getString(R.string.native_playback_compat_stopped)
                                 else -> if (nativePlaybackAccessDenied(state.result)) {
                                     activity.getString(R.string.native_live_access_changed)
                                 } else if (nativePlaybackMissingSetup(state.result) != null) {
                                     activity.getString(nativeMissingSetupMessage(requireNotNull(nativePlaybackMissingSetup(state.result))))
                                 } else if (nativePlaybackSizeRejected(state.result)) {
                                     activity.getString(R.string.native_live_video_size_unsupported)
-                                } else "No reliable playback choice was found"
+                                } else activity.getString(R.string.native_playback_no_reliable_choice)
                             }
-                            is PlaybackCompatibilityState.Idle -> "Preparing compatibility check"
+                            is PlaybackCompatibilityState.Idle -> activity.getString(R.string.native_playback_preparing_check)
                             is PlaybackCompatibilityState.Releasing,
                             is PlaybackCompatibilityState.ReleasedAwaitingPersistence,
-                            -> "Saving the camera setting"
-                            is PlaybackCompatibilityState.PresentingSnapshot -> "Confirming video output"
+                            -> activity.getString(R.string.native_playback_saving_setting)
+                            is PlaybackCompatibilityState.PresentingSnapshot -> activity.getString(R.string.native_playback_confirming_output)
                         }
                         val result = (state as? PlaybackCompatibilityState.Finished)?.result
                         val denied = result?.let(::nativePlaybackAccessDenied) == true
@@ -1671,7 +1671,7 @@ internal class NativePlaybackSurface(
                         showSetupRecovery(denied || result?.let(::nativePlaybackMissingSetup) != null ||
                             (automaticRecoveryUsed && result != null && result !is PlaybackResult.Cancelled), backOnly = denied)
                         if (request.compatibilityTest) {
-                            nativeCompatibilityTestStatus(request.title, state)?.let(onCompatibilityTestStatus)
+                            nativeCompatibilityTestStatus(activity, request.title, state)?.let(onCompatibilityTestStatus)
                         }
                         updateDiagnostics()
                         if (
@@ -1708,7 +1708,7 @@ internal class NativePlaybackSurface(
                     Player.STATE_IDLE -> Unit
                     Player.STATE_BUFFERING -> status.setText(R.string.native_playback_loading)
                     Player.STATE_READY -> if (!request.compatibilityTest) {
-                        status.text = request.detail ?: if (request.kind == PlaybackKind.LIVE) "Live" else "Recording"
+                        status.text = request.detail ?: activity.getString(if (request.kind == PlaybackKind.LIVE) R.string.playback_context_live else R.string.playback_context_recording)
                         if (request.kind == PlaybackKind.LIVE) {
                             pictureInPictureReady = !automaticConnectionActive
                             pictureInPicture.isEnabled = !automaticConnectionActive
@@ -1812,7 +1812,7 @@ internal class NativePlaybackSurface(
             documentationPositionMillis.toDouble() / documentationDurationMillis.toDouble() * timeline.max
             ).toInt().coerceIn(0, timeline.max)
         progressStrip.contentDescription =
-            "Playback timeline, ${progress.text}, use left and right to seek 10 seconds"
+            activity.getString(R.string.native_playback_timeline_with_time, progress.text)
     }
 
     private fun startProgressUpdates(active: ExoPlayer) {
@@ -1847,10 +1847,21 @@ internal class NativePlaybackSurface(
             0
         }
         progressStrip.contentDescription = if (duration != null) {
-            "Playback timeline, ${playbackTime(position)} of ${playbackTime(duration)}, " +
-                if (seekable) "use left and right to seek 10 seconds" else "loading"
+            if (seekable) {
+                activity.getString(
+                    R.string.native_playback_timeline_position,
+                    playbackTime(position),
+                    playbackTime(duration),
+                )
+            } else {
+                activity.getString(
+                    R.string.native_playback_timeline_position_loading,
+                    playbackTime(position),
+                    playbackTime(duration),
+                )
+            }
         } else {
-            "Playback timeline loading"
+            activity.getString(R.string.playback_timeline_loading)
         }
     }
 
@@ -1913,9 +1924,9 @@ internal class NativePlaybackSurface(
         player?.volume = if (muted) 0f else 1f
         updateControlContent(
             view = audio,
-            label = if (muted) "Muted" else "Audio",
+            label = if (muted) activity.getString(R.string.monitor_muted) else activity.getString(R.string.native_playback_audio_label),
             iconRes = if (muted) R.drawable.ic_volume_off else R.drawable.ic_volume_on,
-            accessibilityLabel = if (muted) "Turn on audio" else "Mute audio",
+            accessibilityLabel = if (muted) activity.getString(R.string.playback_mute_turn_on_audio) else activity.getString(R.string.playback_mute_audio),
         )
         updateDiagnostics()
     }
@@ -1923,9 +1934,9 @@ internal class NativePlaybackSurface(
     private fun updatePlayPauseControl(isPlaying: Boolean) {
         updateControlContent(
             view = playPause,
-            label = if (isPlaying) "Pause" else "Play",
+            label = if (isPlaying) activity.getString(R.string.playback_controls_pause) else activity.getString(R.string.playback_controls_play),
             iconRes = if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play,
-            accessibilityLabel = if (isPlaying) "Pause playback" else "Resume playback",
+            accessibilityLabel = if (isPlaying) activity.getString(R.string.native_playback_pause_playback) else activity.getString(R.string.native_playback_resume_playback),
         )
     }
 
@@ -1967,38 +1978,49 @@ internal class NativePlaybackSurface(
         if (!diagnosticsEnabled) return
         val active = player
         val playbackState = when (active?.playbackState) {
-            Player.STATE_BUFFERING -> "Buffering"
-            Player.STATE_READY -> if (active.isPlaying) "Playing" else "Ready"
-            Player.STATE_ENDED -> "Finished"
-            else -> "Starting"
+            Player.STATE_BUFFERING -> activity.getString(R.string.playback_state_buffering)
+            Player.STATE_READY -> if (active.isPlaying) activity.getString(R.string.activity_playing) else activity.getString(R.string.settings_ready)
+            Player.STATE_ENDED -> activity.getString(R.string.native_playback_finished_state)
+            else -> activity.getString(R.string.native_playback_starting_state)
         }
         val video = active?.videoFormat
         val audioFormat = active?.audioFormat
         diagnostics.text = buildList {
-            add("$playbackState • ${if (request.kind == PlaybackKind.LIVE) "Live" else "Recording"}")
+            add(activity.getString(
+                R.string.native_playback_diag_state_kind,
+                playbackState,
+                activity.getString(if (request.kind == PlaybackKind.LIVE) R.string.playback_context_live else R.string.playback_context_recording),
+            ))
             if (request.kind == PlaybackKind.LIVE) {
-                add(if (preferRtpTcp) "Reliable TCP transport preferred" else "Automatic transport")
+                add(if (preferRtpTcp) activity.getString(R.string.native_playback_reliable_tcp) else activity.getString(R.string.native_playback_auto_transport))
                 liveDiagnostics?.let { diag ->
-                    add("RTSP route: ${diag.rtspRoute}")
-                    add("Configured route: ${diag.configuredRoute}")
-                    add("MSE: ${diag.mseUrl ?: "not available for this connection"}")
+                    add(activity.getString(R.string.native_playback_diag_rtsp_route, diag.rtspRoute))
+                    add(activity.getString(R.string.native_playback_diag_configured_route, diag.configuredRoute))
+                    add(activity.getString(
+                        R.string.native_playback_diag_mse,
+                        diag.mseUrl ?: activity.getString(R.string.native_playback_diag_mse_unavailable),
+                    ))
                     if (diag.streamDetails.isEmpty()) {
-                        add("Stream details: not reported by Frigate")
+                        add(activity.getString(R.string.native_playback_diag_stream_details_missing))
                     } else {
-                        diag.streamDetails.forEach { add("Stream: $it") }
+                        diag.streamDetails.forEach { add(activity.getString(R.string.native_playback_diag_stream, it)) }
                     }
                 }
-                lastAttemptLabel?.let { add("Last tried: $it") }
-                lastCompatibilityFailure?.let { add("Last error: $it") }
-                lastHttpsFailure?.let { add("Connection error: $it") }
-                lastPlayerError?.let { add("Player error: $it") }
+                lastAttemptLabel?.let { add(activity.getString(R.string.native_playback_diag_last_tried, it)) }
+                lastCompatibilityFailure?.let { add(activity.getString(R.string.native_playback_diag_last_error, it)) }
+                lastHttpsFailure?.let { add(activity.getString(R.string.native_playback_diag_conn_error, it)) }
+                lastPlayerError?.let { add(activity.getString(R.string.native_playback_diag_player_error, it)) }
             }
             video?.let { format ->
-                val size = if (format.width > 0 && format.height > 0) "${format.width} × ${format.height}" else "Size pending"
+                val size = if (format.width > 0 && format.height > 0) "${format.width} × ${format.height}" else activity.getString(R.string.native_playback_diag_size_pending)
                 val codecs = format.codecs?.let { " ($it)" }.orEmpty()
-                add("Video: ${format.sampleMimeType ?: "unknown"}$codecs • $size")
+                val mime = format.sampleMimeType ?: activity.getString(R.string.native_playback_diag_unknown)
+                add(activity.getString(R.string.native_playback_diag_video, "$mime$codecs", size))
             }
-            audioFormat?.let { format -> add("Audio: ${format.sampleMimeType ?: "unknown"}${if (muted) " • muted" else ""}") }
+            audioFormat?.let { format ->
+                val mime = format.sampleMimeType ?: activity.getString(R.string.native_playback_diag_unknown)
+                add(if (muted) activity.getString(R.string.native_playback_diag_audio_muted, mime) else activity.getString(R.string.native_audio, mime))
+            }
         }.joinToString("\n")
     }
 
@@ -2010,7 +2032,7 @@ internal class NativePlaybackSurface(
         val entered = onEnterPictureInPicture(
             PictureInPictureRequest(
                 title = request.title,
-                subtitle = request.detail ?: "Live",
+                subtitle = request.detail ?: activity.getString(R.string.playback_context_live),
                 aspectRatio = videoSize?.let { pipAspectRatio(it.width, it.height) },
                 sourceRectHint = sourceRect,
             ),
@@ -2072,49 +2094,54 @@ internal fun nativeCompatibilityTestResultComplete(result: PlaybackResult): Bool
     result !is PlaybackResult.Cancelled
 
 internal fun nativeCompatibilityTestStatus(
+    context: Context,
     cameraName: String,
     state: PlaybackCompatibilityState,
 ): String? = when (state) {
     is PlaybackCompatibilityState.Attempting ->
-        "$cameraName: trying choice ${state.run.attemptsStarted.coerceAtLeast(1)} of " +
-            "${state.plan.budget.maxAttempts + state.plan.budget.maxRecoveryCycles} • " +
-            nativeCompatibilityChoiceLabel(state.attempt.candidate)
+        context.getString(
+            R.string.playback_compat_trying_choice,
+            cameraName,
+            state.run.attemptsStarted.coerceAtLeast(1),
+            state.plan.budget.maxAttempts + state.plan.budget.maxRecoveryCycles,
+            nativeCompatibilityChoiceLabel(context, state.attempt.candidate),
+        )
     is PlaybackCompatibilityState.Recovering ->
-        "$cameraName: reconnecting before the next safe choice"
+        context.getString(R.string.playback_compat_reconnecting, cameraName)
     is PlaybackCompatibilityState.Verified ->
-        "$cameraName: choice saved • ${nativeCompatibilityChoiceLabel(state.result.strategy.candidate)}"
+        context.getString(R.string.playback_compat_choice_saved, cameraName, nativeCompatibilityChoiceLabel(context, state.result.strategy.candidate))
     is PlaybackCompatibilityState.UnpersistedLive ->
-        "$cameraName: video works for now, but the choice could not be saved"
+        context.getString(R.string.playback_compat_works_unsaved, cameraName)
     is PlaybackCompatibilityState.Persisting ->
-        "$cameraName: video works • saving ${nativeCompatibilityChoiceLabel(state.strategy.candidate)}"
+        context.getString(R.string.playback_compat_saving, cameraName, nativeCompatibilityChoiceLabel(context, state.strategy.candidate))
     is PlaybackCompatibilityState.Finished -> when (val result = state.result) {
         is PlaybackResult.VerifiedLive ->
-            "$cameraName: choice saved • ${nativeCompatibilityChoiceLabel(result.strategy.candidate)}"
+            context.getString(R.string.playback_compat_choice_saved, cameraName, nativeCompatibilityChoiceLabel(context, result.strategy.candidate))
         is PlaybackResult.UnpersistedLive ->
-            "$cameraName: video works for now, but the choice could not be saved"
+            context.getString(R.string.playback_compat_works_unsaved, cameraName)
         is PlaybackResult.Cancelled -> null
-        else -> "$cameraName: Opah couldn't confirm a new choice. Existing playback settings were not changed"
+        else -> context.getString(R.string.playback_compat_not_confirmed, cameraName)
     }
-    is PlaybackCompatibilityState.Idle -> "$cameraName: preparing the first safe choice"
-    is PlaybackCompatibilityState.Releasing -> "$cameraName: moving to the next safe choice"
-    is PlaybackCompatibilityState.ReleasedAwaitingPersistence -> "$cameraName: saving the working choice"
-    is PlaybackCompatibilityState.PresentingSnapshot -> "$cameraName: preparing video"
+    is PlaybackCompatibilityState.Idle -> context.getString(R.string.playback_compat_preparing_first, cameraName)
+    is PlaybackCompatibilityState.Releasing -> context.getString(R.string.playback_compat_moving_next, cameraName)
+    is PlaybackCompatibilityState.ReleasedAwaitingPersistence -> context.getString(R.string.playback_compat_saving_working, cameraName)
+    is PlaybackCompatibilityState.PresentingSnapshot -> context.getString(R.string.playback_compat_preparing_video, cameraName)
 }
 
-private fun nativeCompatibilityChoiceLabel(candidate: PlaybackCandidate): String = buildList {
-    add(if (candidate.transportMode == TransportMode.FORCE_RTP_TCP) "more reliable connection" else "standard connection")
-    add(if (candidate.audioMode == AudioMode.VIDEO_ONLY) "video only" else "video and sound")
+private fun nativeCompatibilityChoiceLabel(context: Context, candidate: PlaybackCandidate): String = buildList {
+    add(if (candidate.transportMode == TransportMode.FORCE_RTP_TCP) context.getString(R.string.playback_compat_reliable_connection) else context.getString(R.string.playback_compat_standard_connection))
+    add(if (candidate.audioMode == AudioMode.VIDEO_ONLY) context.getString(R.string.playback_compat_video_only) else context.getString(R.string.playback_compat_video_and_sound))
     add(
         when (candidate.decoderMode) {
-            DecoderMode.PLATFORM_DEFAULT -> "automatic video decoder"
-            DecoderMode.PREFER_HARDWARE -> "TV video decoder"
-            DecoderMode.ALLOW_SOFTWARE -> "compatibility video decoder"
+            DecoderMode.PLATFORM_DEFAULT -> context.getString(R.string.playback_compat_auto_decoder)
+            DecoderMode.PREFER_HARDWARE -> context.getString(R.string.playback_compat_tv_decoder)
+            DecoderMode.ALLOW_SOFTWARE -> context.getString(R.string.playback_compat_compat_decoder)
         },
     )
 }.joinToString(" • ")
 
 /** One-line summary of the last compatibility failure, for the Info overlay. */
-private fun playbackFailureSummary(result: PlaybackResult): String? {
+private fun playbackFailureSummary(context: Context, result: PlaybackResult): String? {
     val classified = when (result) {
         is PlaybackResult.Failed -> (result.cause as? PlaybackTerminalCause.CandidateLadderExhausted)?.lastFailure
         is PlaybackResult.DegradedSnapshot -> (result.cause as? PlaybackTerminalCause.CandidateLadderExhausted)?.lastFailure
@@ -2122,11 +2149,11 @@ private fun playbackFailureSummary(result: PlaybackResult): String? {
         is PlaybackResult.Blocked -> result.failure
         else -> null
     }
-    if (classified != null) return playbackFailureSummary(classified)
+    if (classified != null) return playbackFailureSummary(context, classified)
     return when (result) {
-        is PlaybackResult.Failed -> "Failed: ${playbackTerminalCauseLabel(result.cause)}"
-        is PlaybackResult.DegradedSnapshot -> "Degraded: ${playbackTerminalCauseLabel(result.cause)}"
-        is PlaybackResult.SnapshotUnavailable -> "Snapshot unavailable: ${playbackTerminalCauseLabel(result.cause)}"
+        is PlaybackResult.Failed -> context.getString(R.string.native_playback_failure_failed, playbackTerminalCauseLabel(context, result.cause))
+        is PlaybackResult.DegradedSnapshot -> context.getString(R.string.native_playback_failure_degraded, playbackTerminalCauseLabel(context, result.cause))
+        is PlaybackResult.SnapshotUnavailable -> context.getString(R.string.native_playback_failure_snapshot_unavailable, playbackTerminalCauseLabel(context, result.cause))
         else -> null
     }
 }
@@ -2134,12 +2161,12 @@ private fun playbackFailureSummary(result: PlaybackResult): String? {
 private fun playbackFailureSummary(failure: ClassifiedPlaybackFailure): String =
     "${failure.category} • ${failure.phase} • ${failure.diagnosticCode}"
 
-private fun playbackTerminalCauseLabel(cause: PlaybackTerminalCause): String = when (cause) {
-    PlaybackTerminalCause.NoSafeCandidates -> "No safe candidates"
-    PlaybackTerminalCause.AttemptBudgetExhausted -> "Attempt budget exhausted"
-    PlaybackTerminalCause.TimeBudgetExhausted -> "Time budget exhausted"
-    PlaybackTerminalCause.AttemptReleaseFailed -> "Release failed"
-    is PlaybackTerminalCause.CandidateLadderExhausted -> "Candidate ladder exhausted"
+private fun playbackTerminalCauseLabel(context: Context, cause: PlaybackTerminalCause): String = when (cause) {
+    PlaybackTerminalCause.NoSafeCandidates -> context.getString(R.string.native_playback_cause_no_candidates)
+    PlaybackTerminalCause.AttemptBudgetExhausted -> context.getString(R.string.native_playback_cause_attempt_budget)
+    PlaybackTerminalCause.TimeBudgetExhausted -> context.getString(R.string.native_playback_cause_time_budget)
+    PlaybackTerminalCause.AttemptReleaseFailed -> context.getString(R.string.native_playback_cause_release_failed)
+    is PlaybackTerminalCause.CandidateLadderExhausted -> context.getString(R.string.native_playback_cause_ladder_exhausted)
 }
 
 private const val COMPATIBILITY_TEST_RESULT_DISPLAY_MILLIS = 1_200L
