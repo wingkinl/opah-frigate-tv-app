@@ -314,9 +314,9 @@ internal fun Context.nativeLiquidGlassBackground(): Drawable {
     return GradientDrawable(
         GradientDrawable.Orientation.TOP_BOTTOM,
         intArrayOf(
-            0x8C141C27, // top: dark overlay tone at ~55% (NO white)
-            0x8C141C27, // mid: dark overlay tone at ~55%
-            0xA6141C27, // bottom: dark overlay tone at ~65%
+            0x8C141C27.toInt(), // top: dark overlay tone at ~55% (NO white)
+            0x8C141C27.toInt(), // mid: dark overlay tone at ~55%
+            0xA6141C27.toInt(), // bottom: dark overlay tone at ~65%
         ),
     ).apply {
         cornerRadius = dp(24).toFloat()
