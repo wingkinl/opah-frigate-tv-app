@@ -181,7 +181,11 @@ internal class NativeMediaBrowserSurface(
                 orientation = HORIZONTAL
                 addView(
                     FrameLayout(activity).apply {
-                        background = activity.nativeGlassPanelBackground(strong = true)
+                        // Build 30: translucent liquid glass, like the
+                        // settings panels — the opaque strong glass was
+                        // solid white in Light mode while the row text is
+                        // near-white glass text, so item text was invisible.
+                        background = activity.nativeLiquidGlassBackground()
                         setPadding(activity.dp(4), activity.dp(4), activity.dp(4), activity.dp(4))
                         addView(list, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
                     },
@@ -191,7 +195,12 @@ internal class NativeMediaBrowserSurface(
                     LinearLayout(activity).apply {
                         orientation = VERTICAL
                         setPadding(activity.dp(12), activity.dp(12), activity.dp(12), activity.dp(10))
-                        background = activity.nativeGlassPanelBackground(strong = true)
+                        // Build 30: translucent liquid glass, like the
+                        // settings panels — the opaque strong glass was
+                        // solid white in Light mode while the detail text is
+                        // near-white glass text, so it was invisible. The
+                        // wallpaper shows through, as intended.
+                        background = activity.nativeLiquidGlassBackground()
                         addView(detailImage, LayoutParams(LayoutParams.MATCH_PARENT, activity.dp(128)))
                         addView(detailTitle, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
                         addView(detailSubtitle, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = activity.dp(3) })

@@ -495,6 +495,40 @@ internal fun Context.nativeLiquidGlassFocusableBackground(): StateListDrawable =
     addState(intArrayOf(), nativeLiquidGlassBackground())
 }
 
+/**
+ * Focusable background for image tiles (home camera tiles, rail tiles): a
+ * white outline around the whole tile when focused, FillStrong when
+ * selected, transparent at rest. A filled focus plate must NOT be used
+ * here — the plate shows behind the title below the image as a large white
+ * bar (build 29). The tile titles stay near-white on the dimmed wallpaper,
+ * as before build 28; the border + focus-motion scale mark focus.
+ */
+internal fun Context.nativeTileFocusableBackground(): StateListDrawable = StateListDrawable().apply {
+    addState(intArrayOf(android.R.attr.state_pressed), nativeUiShape(NativeTheme.palette.selectedFill))
+    addState(
+        intArrayOf(android.R.attr.state_focused),
+        nativeFocusBorderBackground(),
+    )
+    addState(
+        intArrayOf(android.R.attr.state_selected),
+        nativeUiShape(NativeTheme.palette.selectedFill),
+    )
+    addState(intArrayOf(), nativeUiShape(Color.TRANSPARENT))
+}
+
+/**
+ * White outline around a whole image tile (hero, camera tiles): transparent
+ * fill, 3dp white stroke, same corner radius as the other focus shapes.
+ * The hero uses this as an overlay view; grid tiles get it from
+ * [nativeTileFocusableBackground].
+ */
+internal fun Context.nativeFocusBorderBackground(): GradientDrawable = GradientDrawable().apply {
+    shape = GradientDrawable.RECTANGLE
+    setColor(Color.TRANSPARENT)
+    cornerRadius = dp(if (NativeTheme.subtleRoundedCorners) 24 else 20).toFloat()
+    setStroke(dp(3), Color.WHITE)
+}
+
 /** Bottom scrim for hero tiles: title text stays readable over bright video. */
 internal fun Context.nativeHeroScrimBackground(): Drawable = GradientDrawable(
     GradientDrawable.Orientation.TOP_BOTTOM,

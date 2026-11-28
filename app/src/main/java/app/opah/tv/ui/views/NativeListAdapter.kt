@@ -321,6 +321,20 @@ internal class NativeListAdapter(
         private val affordance: TextView = view.findViewById(R.id.native_row_affordance)
         private val selection: View = view.findViewById(R.id.native_row_selection)
 
+        /** Direct label colours for this row. A focused row sits on the white
+         * focus plate and needs near-black text; every other row keeps the
+         * glass colours. (A selected-but-unfocused row uses the same glass
+         * colours: selectedText resolves identically to glassText.) */
+        private fun applyLabelColors(focused: Boolean) {
+            val palette = NativeTheme.palette
+            val titleColor = if (focused) palette.onFocus else palette.glassText
+            val secondaryColor = if (focused) palette.onFocus else palette.glassSecondaryText
+            title.setTextColor(titleColor)
+            description.setTextColor(secondaryColor)
+            value.setTextColor(secondaryColor)
+            affordance.setTextColor(titleColor)
+        }
+
         fun showSelection(item: NativeRowModel, showMarker: Boolean, current: Boolean) {
             itemView.isSelected = item.selected || (showMarker && current)
             selection.visibility = if (!showMarker) View.GONE else if (current) View.VISIBLE else View.INVISIBLE
@@ -381,6 +395,14 @@ internal class NativeListAdapter(
             // follow the row's focused state via duplicateParentState — the
             // row itself (itemView) carries the focus, these labels do not.
             listOf(title, description, value, affordance).forEach { it.isDuplicateParentStateEnabled = true }
+            // Build 30: the stateful colours alone cannot flip the title and
+            // description — they sit inside a nested layout, so
+            // duplicateParentState never delivers the row's focused state to
+            // them (the right-arrow affordance IS a direct child, so it did
+            // flip — hence a visible arrow with an invisible label). Set the
+            // colours directly from the row's focus state instead; the
+            // focus listener below keeps them in step on every focus change.
+            applyLabelColors(itemView.hasFocus())
             listOf(title, description, value, thumbnail).forEach {
                 it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
@@ -561,6 +583,7 @@ internal class NativeListAdapter(
                 },
             )
             itemView.onFocusChangeListener = View.OnFocusChangeListener { view, focused ->
+                applyLabelColors(focused)
                 if (focused) {
                     onFocused(item.key, view)
                     view.post {

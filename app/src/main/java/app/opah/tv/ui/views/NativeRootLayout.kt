@@ -17,6 +17,7 @@ internal class NativeRootLayout @JvmOverloads constructor(
 ) : FrameLayout(context, attrs) {
     private lateinit var navigationRail: LinearLayout
     private lateinit var contentHost: FrameLayout
+    private lateinit var navigationScrim: View
     private var selectedNavigationView: View? = null
     private var lastContentFocus: View? = null
     private var consumedRootKey: Int? = null
@@ -35,6 +36,8 @@ internal class NativeRootLayout @JvmOverloads constructor(
         super.onFinishInflate()
         navigationRail = findViewById(R.id.native_nav_rail)
         contentHost = findViewById(R.id.native_content_host)
+        navigationScrim = findViewById(R.id.native_nav_scrim)
+        navigationScrim.setOnClickListener { closeNavigation() }
         navigationRail.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
     }
 
@@ -54,6 +57,10 @@ internal class NativeRootLayout @JvmOverloads constructor(
         contentHost.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
         navigationRail.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         navigationRail.layoutParams = navigationRail.layoutParams.apply { width = context.dp(172) }
+        // Dim the content behind the open rail: both are translucent, so
+        // without the scrim the settings text shows through the rail and is
+        // hard to read. True backdrop blur is unavailable on API 30.
+        navigationScrim.visibility = View.VISIBLE
         animateRailEntrance()
         onNavigationStateChanged?.invoke(true)
         onNavigationOpened?.invoke()
@@ -63,6 +70,7 @@ internal class NativeRootLayout @JvmOverloads constructor(
     fun closeNavigation(restoreContentFocus: Boolean = true) {
         if (!navigationOpen) return
         navigationOpen = false
+        navigationScrim.visibility = View.GONE
         contentHost.descendantFocusability = contentFocusability
         navigationRail.animate().cancel()
         navigationRail.translationX = 0f

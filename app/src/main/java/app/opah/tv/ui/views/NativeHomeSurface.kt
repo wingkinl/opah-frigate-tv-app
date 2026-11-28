@@ -170,14 +170,11 @@ internal class NativeHomeSurface(
     private val heroTitle = TextView(activity).apply {
         textSize = 30f
         setTypeface(typeface, Typeface.BOLD)
-        // Build 28: the hero has no focus ring. Focus is a white plate
-        // behind this title (set in the hero focus listener, so it is
-        // always built from the current palette) with dark text; at rest
-        // the title stays white over the scrim. The stateful colours
-        // follow the hero container's focus via duplicateParentState.
-        isDuplicateParentStateEnabled = true
-        setTextColor(nativeFocusAwareTextColors(Color.WHITE))
-        setPadding(activity.dp(12), activity.dp(6), activity.dp(12), activity.dp(6))
+        // Build 30: the title is always white over the scrim — build 28's
+        // white plate behind it read as a large white bar across the bottom
+        // of the hero. Focus is the white outline around the whole hero
+        // (heroFocusBorder, toggled in the focus listener below).
+        setTextColor(Color.WHITE)
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
         layoutParams = FrameLayout.LayoutParams(
@@ -185,6 +182,20 @@ internal class NativeHomeSurface(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM or Gravity.START,
         ).apply { setMargins(activity.dp(20), 0, activity.dp(20), activity.dp(16)) }
+    }
+    /** White outline around the whole hero while focused (build 30): the
+     * focus signal for an image tile, replacing the build-28 white plate
+     * behind the title. Added last so it draws above the image; the hero
+     * clips children to its rounded outline, so the border follows it. */
+    private val heroFocusBorder = View(activity).apply {
+        layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        )
+        background = activity.nativeFocusBorderBackground()
+        visibility = View.GONE
+        isFocusable = false
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     private val heroContainer = FrameLayout(activity).apply {
         tag = "home:hero"
@@ -196,14 +207,14 @@ internal class NativeHomeSurface(
         addView(heroScrim)
         addView(heroLiveBadge)
         addView(heroTitle)
+        addView(heroFocusBorder)
         onFocusChangeListener = View.OnFocusChangeListener { view, focused ->
             // Full-width hero: no focus scale — scaling it would push the title
-            // and LIVE badge off the screen edges. Build 28: focus is the
-            // white plate behind the title (with dark text via the title's
-            // stateful colours), not a ring — the plate is built fresh here
-            // so a wallpaper-mode change is never stuck on a stale drawable.
+            // and LIVE badge off the screen edges. Build 30: focus is the
+            // white outline around the whole hero (heroFocusBorder), not a
+            // plate behind the title — the plate read as a white bar.
             view.applyNativeFocusMotion(focused, scale = 1f)
-            heroTitle.background = if (focused) activity.nativeFocusPlateBackground() else null
+            heroFocusBorder.visibility = if (focused) View.VISIBLE else View.GONE
             if (focused) heroTile?.let(::selectTile)
         }
         setOnClickListener { heroTile?.let { tile -> selectTile(tile); onPrimary(tile) } }
@@ -902,17 +913,16 @@ internal class NativeHomeSurface(
             onImage: (NativeHomeTile, ImageView, TextView?) -> Unit,
             revealOnFocus: (View) -> Boolean,
         ) {
-            itemView.background = itemView.context.nativeFlatFocusableBackground()
+            // Build 30: focus is a white outline around the whole tile, not
+            // a filled plate — the plate showed behind the title/subtitle
+            // below the image as a large white bar. The titles stay near-
+            // white on the dimmed wallpaper, as before build 28; the red
+            // LIVE badge is unchanged.
+            itemView.background = itemView.context.nativeTileFocusableBackground()
             image.background = itemView.context.nativeGlassPanelBackground()
             image.clipToOutline = true
-            // Build 28: the focused tile is a white plate — the plate shows
-            // behind the title/subtitle below the image, so they must turn
-            // dark with it. Stateful colours follow the tile's focus via
-            // duplicateParentState; the red LIVE badge is unchanged.
-            title.isDuplicateParentStateEnabled = true
-            subtitle.isDuplicateParentStateEnabled = true
-            title.setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
-            subtitle.setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassSecondaryText))
+            title.setTextColor(NativeTheme.palette.glassText)
+            subtitle.setTextColor(NativeTheme.palette.glassSecondaryText)
             itemView.tag = tile.key
             itemView.contentDescription = listOf(
                 tile.title,

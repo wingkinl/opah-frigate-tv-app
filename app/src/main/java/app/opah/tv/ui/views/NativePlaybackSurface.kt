@@ -1665,7 +1665,7 @@ internal class NativePlaybackSurface(
                         pictureInPicture.visibility = if (allowPictureInPicture && request.kind == PlaybackKind.LIVE &&
                             !automaticConnectionActive) View.VISIBLE else View.GONE
                         if (automaticConnectionActive) { pictureInPictureReady = false; pictureInPicture.isEnabled = false }
-                        setStatusText(when (state) {
+                        val statusText = when (state) {
                             is PlaybackCompatibilityState.Attempting -> if (automaticConnectionActive) activity.getString(R.string.native_playback_trying_another_connection) else activity.getString(R.string.native_playback_trying_option)
                             is PlaybackCompatibilityState.Recovering -> activity.getString(R.string.native_playback_trying_next_option)
                             is PlaybackCompatibilityState.Verified,
@@ -1690,7 +1690,23 @@ internal class NativePlaybackSurface(
                             is PlaybackCompatibilityState.ReleasedAwaitingPersistence,
                             -> activity.getString(R.string.native_playback_saving_setting)
                             is PlaybackCompatibilityState.PresentingSnapshot -> activity.getString(R.string.native_playback_confirming_output)
-                        })
+                        }
+                        // Build 30: the player listener hides this line once
+                        // live is READY (build 23), but every Verified /
+                        // Persisting snapshot re-showed the generic "直播"
+                        // text through setStatusText() — the second "直播"
+                        // line under the red badge. While live is already
+                        // playing, the badge says it: keep the redundant
+                        // line hidden. Real messages (a downgrade
+                        // explanation, errors, recovery states) still show.
+                        if (request.kind == PlaybackKind.LIVE &&
+                            player?.playbackState == Player.STATE_READY &&
+                            statusText == activity.getString(R.string.playback_context_live)
+                        ) {
+                            status.visibility = View.GONE
+                        } else {
+                            setStatusText(statusText)
+                        }
                         val result = (state as? PlaybackCompatibilityState.Finished)?.result
                         val denied = result?.let(::nativePlaybackAccessDenied) == true
                         if (result != null && automaticRecoveryUsed) recoverySizeOnly = nativePlaybackSizeRejected(result)

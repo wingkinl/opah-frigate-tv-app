@@ -4946,6 +4946,11 @@ internal class NativeOpahController(
             // label flips via its stateful colours, and the focus listener
             // in buildNavigation forces this refresh on focus change.
             val iconTint = if (view.hasFocus()) NativeTheme.palette.onFocus else NativeTheme.palette.glassText
+            // Build 30: set the label colour directly too, like the icon
+            // tint — the stateful colours alone proved unreliable on the
+            // settings rows (build-29 caveat), and a white label on the
+            // white focus plate would be invisible.
+            view.setTextColor(iconTint)
             val icon = activity.nativeNavigationIcon(
                 iconRes = destination.iconRes,
                 badgeText = countLabel.takeIf { destination == NativeDestination.ACTIVITY }.orEmpty(),
@@ -4981,8 +4986,10 @@ internal class NativeOpahController(
         navigationItems.findViewWithTag<TextView>("native:exit")?.let { exit ->
             exit.text = if (open) activity.getString(R.string.native_exit_opah) else ""
             exit.gravity = if (open) Gravity.CENTER_VERTICAL or Gravity.START else Gravity.CENTER
-            // Same focus-aware icon tint as the rail items above.
+            // Same focus-aware icon tint as the rail items above, and the
+            // same direct label colour (build 30).
             val exitIconTint = if (exit.hasFocus()) NativeTheme.palette.onFocus else NativeTheme.palette.glassText
+            exit.setTextColor(exitIconTint)
             if (open) {
                 exit.foreground = null
                 exit.setCompoundDrawablesRelativeWithIntrinsicBounds(

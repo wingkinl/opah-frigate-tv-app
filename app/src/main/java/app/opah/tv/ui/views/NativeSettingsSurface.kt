@@ -537,7 +537,21 @@ internal class NativeSettingsSurface(
                     preferDetailFocus = true
                     val tag = focused.tag as? String
                     rememberedDetailKey = tag ?: rememberedDetailKey
-                    if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && tag == "appearance:mode:SYSTEM") {
+                    val inAppearance = tag?.startsWith("appearance:") == true
+                    val isTrack = tag?.startsWith("appearance:track:") == true
+                    if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && inAppearance && !isTrack) {
+                        // Zone navigation: Left anywhere in the Appearance
+                        // editor returns focus to the section it was entered
+                        // from. Before build 30 only the SYSTEM mode swatch
+                        // did this; every other control fell through to the
+                        // framework's geometric focus search, which lands on
+                        // whichever category row sits at the same height —
+                        // e.g. 服务器 (SYSTEM) from a mid-page control.
+                        // Colour tracks are the exception: like ADJUSTMENT
+                        // rows in the standard pane, they use Left/Right to
+                        // adjust, so their own onKeyDown keeps the press.
+                        // Other custom detail content (About, guided setup,
+                        // Home Assistant setup) keeps its own handling.
                         focusSelectedCategory(null)
                         return true
                     }

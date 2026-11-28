@@ -39,6 +39,21 @@
         android:paddingEnd="36dp"
         android:paddingBottom="28dp" />
 
+    <!-- Dim over the content while the nav rail is open: the rail is
+         translucent frosted glass, so settings text showing through it is
+         hard to read. True backdrop blur is unavailable on API 30, so a
+         dark scrim does the job. It covers the content area only
+         (marginStart matches the content host), so the wallpaper behind
+         the rail's left edge stays undimmed. Tapping it closes the rail. -->
+    <View
+        android:id="@+id/native_nav_scrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginStart="88dp"
+        android:background="#73000000"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/native_nav_rail"
         android:layout_width="56dp"
