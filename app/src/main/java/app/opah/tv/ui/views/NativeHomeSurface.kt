@@ -112,7 +112,7 @@ internal class NativeHomeSurface(
         format24Hour = "HH:mm"
         textSize = 28f
         setTypeface(typeface, Typeface.BOLD)
-        setTextColor(NativeTheme.palette.text)
+        setTextColor(NativeTheme.palette.glassText)
         gravity = Gravity.END
         // Bare-wallpaper text: aerial's large-clock shadow (black 28%,
         // offset 0/2, blur 18) so the time reads over a bright picture.
@@ -626,7 +626,7 @@ internal class NativeHomeSurface(
                 }
                 val icon = ImageView(activity).apply {
                     layoutParams = FrameLayout.LayoutParams(activity.dp(24), activity.dp(24), Gravity.CENTER)
-                    setImageDrawable(activity.getDrawable(action.iconRes)?.mutate()?.apply { setTint(NativeTheme.palette.text) })
+                    setImageDrawable(activity.getDrawable(action.iconRes)?.mutate()?.apply { setTint(NativeTheme.palette.glassText) })
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }
                 holder.addView(icon)
@@ -780,7 +780,7 @@ internal class NativeHomeSurface(
         textSize = size
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
-        setTextColor(if (secondary) NativeTheme.palette.secondaryText else NativeTheme.palette.text)
+        setTextColor(if (secondary) NativeTheme.palette.glassSecondaryText else NativeTheme.palette.glassText)
         if (bold) setTypeface(typeface, Typeface.BOLD)
     }
 
@@ -887,8 +887,8 @@ internal class NativeHomeSurface(
             itemView.background = itemView.context.nativeFlatFocusableBackground()
             image.background = itemView.context.nativeGlassPanelBackground()
             image.clipToOutline = true
-            title.setTextColor(NativeTheme.palette.text)
-            subtitle.setTextColor(NativeTheme.palette.secondaryText)
+            title.setTextColor(NativeTheme.palette.glassText)
+            subtitle.setTextColor(NativeTheme.palette.glassSecondaryText)
             itemView.tag = tile.key
             itemView.contentDescription = listOf(
                 tile.title,

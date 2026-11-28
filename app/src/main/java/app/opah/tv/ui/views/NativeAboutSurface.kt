@@ -48,7 +48,7 @@ internal class NativeAboutSurface(
         background = activity.nativeFlatFocusableBackground()
         setPadding(activity.dp(12), activity.dp(8), activity.dp(12), activity.dp(8))
         setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_chevron_right, 0)
-        compoundDrawablesRelative.forEach { it?.setTint(NativeTheme.palette.text) }
+        compoundDrawablesRelative.forEach { it?.setTint(NativeTheme.palette.glassText) }
         setOnClickListener { onOpenProject() }
     }
 
@@ -105,7 +105,7 @@ internal class NativeAboutSurface(
 
     private fun label(size: Float, bold: Boolean = false, secondary: Boolean = false) = TextView(activity).apply {
         textSize = size
-        setTextColor(if (secondary) NativeTheme.palette.secondaryText else NativeTheme.palette.text)
+        setTextColor(if (secondary) NativeTheme.palette.glassSecondaryText else NativeTheme.palette.glassText)
         if (bold) setTypeface(typeface, Typeface.BOLD)
         includeFontPadding = false
     }

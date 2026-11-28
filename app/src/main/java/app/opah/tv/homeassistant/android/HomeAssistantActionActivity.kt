@@ -73,7 +73,11 @@ internal class HomeAssistantActionActivity : ComponentActivity() {
             }
             column = LinearLayout(this@HomeAssistantActionActivity).apply {
                 orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(12), dp(18), dp(12))
-                background = this@HomeAssistantActionActivity.nativeGlassPanelBackground(theme)
+                // Opaque (strong) on purpose: this activity sits on the opaque
+                // palette background, not on the dimmed wallpaper, and its
+                // labels use theme.palette.text — the translucent Fill panel
+                // would erase the card boundary in Light mode.
+                background = this@HomeAssistantActionActivity.nativeGlassPanelBackground(theme, strong = true)
             }
             column.addView(label(R.string.ha_action_title, 21f))
             column.addView(label(R.string.ha_action_title, 17f).apply {

@@ -215,9 +215,9 @@ internal class NativeListAdapter(
             title.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             description.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             value.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            title.setTextColor(palette.text)
-            description.setTextColor(palette.secondaryText)
-            value.setTextColor(palette.secondaryText)
+            title.setTextColor(palette.glassText)
+            description.setTextColor(palette.glassSecondaryText)
+            value.setTextColor(palette.glassSecondaryText)
             title.text = item.title
             title.showColorIndicator(item.indicatorColor)
             title.visibility = if (item.title.isBlank()) View.GONE else View.VISIBLE
@@ -242,9 +242,9 @@ internal class NativeListAdapter(
         fun bind(item: NativeRowModel) {
             itemView.background = null
             itemView.isClickable = false
-            title.setTextColor(NativeTheme.palette.text)
-            description.setTextColor(NativeTheme.palette.secondaryText)
-            value.setTextColor(NativeTheme.palette.secondaryText)
+            title.setTextColor(NativeTheme.palette.glassText)
+            description.setTextColor(NativeTheme.palette.glassSecondaryText)
+            value.setTextColor(NativeTheme.palette.glassSecondaryText)
             title.text = item.title
             description.text = item.description
             description.visibility = if (item.description.isBlank()) View.GONE else View.VISIBLE
@@ -364,14 +364,14 @@ internal class NativeListAdapter(
                     height = thumbnailHeight
                 }
             }
-            title.setTextColor(palette.text)
+            title.setTextColor(palette.glassText)
             title.textSize = if (compact) 16f else 17f
             title.maxLines = 2
-            description.setTextColor(palette.secondaryText)
+            description.setTextColor(palette.glassSecondaryText)
             description.textSize = if (compact) 12f else 13f
             description.maxLines = if (compact) 1 else 2
-            value.setTextColor(palette.secondaryText)
-            affordance.setTextColor(palette.text)
+            value.setTextColor(palette.glassSecondaryText)
+            affordance.setTextColor(palette.glassText)
             listOf(title, description, value, thumbnail).forEach {
                 it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
@@ -570,8 +570,8 @@ internal class NativeListAdapter(
         private val description: TextView = view.findViewById(R.id.native_section_description)
 
         fun bind(item: NativeRowModel) {
-            title.setTextColor(NativeTheme.palette.text)
-            description.setTextColor(NativeTheme.palette.secondaryText)
+            title.setTextColor(NativeTheme.palette.glassText)
+            description.setTextColor(NativeTheme.palette.glassSecondaryText)
             itemView.isClickable = false
             title.text = item.title
             description.text = item.description

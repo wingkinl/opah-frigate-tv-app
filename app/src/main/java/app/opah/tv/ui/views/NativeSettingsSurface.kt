@@ -52,12 +52,12 @@ internal class NativeSettingsSurface(
     private val title = TextView(activity).apply {
         textSize = 20f
         includeFontPadding = false
-        setTextColor(NativeTheme.palette.text)
+        setTextColor(NativeTheme.palette.glassText)
         setTypeface(typeface, Typeface.BOLD)
     }
     private val subtitle = TextView(activity).apply {
         textSize = 14f
-        setTextColor(NativeTheme.palette.secondaryText)
+        setTextColor(NativeTheme.palette.glassSecondaryText)
         maxLines = 2
     }
     private val categoryList = NativeSettingsColumn(activity).apply {
@@ -76,7 +76,7 @@ internal class NativeSettingsSurface(
     }
     private val detailScrollGuide = TextView(activity).apply {
         textSize = 12f
-        setTextColor(NativeTheme.palette.secondaryText)
+        setTextColor(NativeTheme.palette.glassSecondaryText)
         visibility = View.GONE
         setPadding(activity.dp(12), 0, 0, activity.dp(4))
     }
@@ -142,7 +142,7 @@ internal class NativeSettingsSurface(
                 text = sectionTitle ?: activity.getString(R.string.settings_page_main)
                 textSize = 26f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(NativeTheme.palette.text)
+                setTextColor(NativeTheme.palette.glassText)
                 includeFontPadding = false
             },
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = activity.dp(10) },
@@ -301,16 +301,16 @@ internal class NativeSettingsSurface(
     }
 
     fun refreshTheme() {
-        findViewWithTag<TextView>("settings:heading")?.setTextColor(NativeTheme.palette.text)
+        findViewWithTag<TextView>("settings:heading")?.setTextColor(NativeTheme.palette.glassText)
         findViewWithTag<View>("settings:categories-panel")?.background = activity.nativeLiquidGlassBackground()
         findViewWithTag<View>("settings:detail-panel")?.background = activity.nativeLiquidGlassBackground()
-        title.setTextColor(NativeTheme.palette.text)
-        subtitle.setTextColor(NativeTheme.palette.secondaryText)
-        detailScrollGuide.setTextColor(NativeTheme.palette.secondaryText)
+        title.setTextColor(NativeTheme.palette.glassText)
+        subtitle.setTextColor(NativeTheme.palette.glassSecondaryText)
+        detailScrollGuide.setTextColor(NativeTheme.palette.glassSecondaryText)
         if (!detailHasActions) detailList.background = activity.nativeFlatScrollRegionBackground()
         for (index in 0 until detailTabs.childCount) {
             (detailTabs.getChildAt(index) as? TextView)?.apply {
-                setTextColor(NativeTheme.palette.text)
+                setTextColor(NativeTheme.palette.glassText)
                 background = activity.nativeFlatFocusableBackground()
             }
         }
@@ -595,7 +595,7 @@ internal class NativeSettingsSurface(
                         tag = tab.key
                         textSize = 14f
                         gravity = Gravity.CENTER
-                        setTextColor(NativeTheme.palette.text)
+                        setTextColor(NativeTheme.palette.glassText)
                         background = activity.nativeFlatFocusableBackground()
                         setPadding(activity.dp(11), activity.dp(5), activity.dp(11), activity.dp(5))
                         setOnClickListener { onActivate(tab.key) }

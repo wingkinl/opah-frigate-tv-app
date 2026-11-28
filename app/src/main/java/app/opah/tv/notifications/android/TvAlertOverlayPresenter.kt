@@ -123,7 +123,11 @@ internal class TvAlertOverlayPresenter(
     ): View {
         val theme = NativeTheme.snapshot(context, appearance)
         val card = FrameLayout(context).apply {
-            background = context.nativeGlassPanelBackground(theme)
+            // Opaque (strong) on purpose: this card floats over live video, not
+            // over the dimmed wallpaper, and its labels use theme.palette.text —
+            // the translucent Fill panel would leave dark text unreadable over a
+            // bright camera picture in Light mode.
+            background = context.nativeGlassPanelBackground(theme, strong = true)
             setPadding(dp(12), dp(10), dp(12), dp(10))
             isFocusable = false
             isClickable = false

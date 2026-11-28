@@ -88,7 +88,7 @@ internal class NativeMotionSearchSurface(
     private val searchButton = TextView(activity).apply {
         textSize = 14f
         gravity = Gravity.CENTER
-        setTextColor(NativeTheme.palette.text)
+        setTextColor(NativeTheme.palette.glassText)
         setTypeface(typeface, Typeface.BOLD)
         isFocusable = true
         isClickable = true
@@ -261,7 +261,7 @@ internal class NativeMotionSearchSurface(
             button.isEnabled = !next.searching
             button.alpha = if (button.isEnabled) 1f else 0.65f
             button.text = if (index == next.regionIndex) "✓" else ""
-            button.setTextColor(NativeTheme.palette.text)
+            button.setTextColor(NativeTheme.palette.glassText)
         }
         areaHint.text = activity.getString(R.string.native_motion_selected_area, motionRegionName(activity, next.regionIndex))
         searchButton.setText(if (next.searching) R.string.native_motion_cancel_search else R.string.native_motion_find)
@@ -488,7 +488,7 @@ internal class NativeMotionSearchSurface(
                         tag = tab.key
                         textSize = 14f
                         gravity = Gravity.CENTER
-                        setTextColor(NativeTheme.palette.text)
+                        setTextColor(NativeTheme.palette.glassText)
                         background = activity.nativeFlatFocusableBackground()
                         setPadding(activity.dp(10), activity.dp(5), activity.dp(10), activity.dp(5))
                         setOnClickListener { onActivate(tab.key) }
@@ -524,7 +524,7 @@ internal class NativeMotionSearchSurface(
                         tag = "activity:motion:camera:${camera.name}"
                         textSize = 13f
                         gravity = Gravity.CENTER
-                        setTextColor(NativeTheme.palette.text)
+                        setTextColor(NativeTheme.palette.glassText)
                         background = activity.nativeFlatFocusableBackground()
                         setPadding(activity.dp(11), activity.dp(5), activity.dp(11), activity.dp(5))
                         setOnClickListener { onCamera(camera.name) }
@@ -614,7 +614,7 @@ internal class NativeMotionSearchSurface(
 
     private fun text(size: Float, bold: Boolean = false, secondary: Boolean = false) = TextView(activity).apply {
         textSize = size
-        setTextColor(if (secondary) NativeTheme.palette.secondaryText else NativeTheme.palette.text)
+        setTextColor(if (secondary) NativeTheme.palette.glassSecondaryText else NativeTheme.palette.glassText)
         if (bold) setTypeface(typeface, Typeface.BOLD)
     }
 }

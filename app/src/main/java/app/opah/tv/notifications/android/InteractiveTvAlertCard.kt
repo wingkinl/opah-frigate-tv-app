@@ -37,7 +37,11 @@ internal class InteractiveTvAlertCard @JvmOverloads constructor(
         isFocusable = true
         isFocusableInTouchMode = true
         descendantFocusability = FOCUS_BLOCK_DESCENDANTS
-        background = context.nativeGlassPanelBackground(theme)
+        // Opaque (strong) on purpose: this card floats over live video, not
+        // over the dimmed wallpaper, and its labels use theme.palette.text —
+        // the translucent Fill panel would leave dark text unreadable over a
+        // bright camera picture in Light mode.
+        background = context.nativeGlassPanelBackground(theme, strong = true)
         column.addView(body)
         column.addView(TextView(context).apply {
             setText(R.string.tv_alert_interaction_hint)

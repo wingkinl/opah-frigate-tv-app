@@ -452,7 +452,7 @@ internal class NativeMediaBrowserSurface(
                         textSize = 14f
                         includeFontPadding = false
                         gravity = Gravity.CENTER
-                        setTextColor(NativeTheme.palette.text)
+                        setTextColor(NativeTheme.palette.glassText)
                         background = activity.nativeFlatFocusableBackground()
                         setPadding(activity.dp(11), activity.dp(5), activity.dp(11), activity.dp(5))
                         setOnClickListener { onActivate(tab.key) }
@@ -491,7 +491,7 @@ internal class NativeMediaBrowserSurface(
                         textSize = if (tool.field) 15f else 13f
                         includeFontPadding = false
                         gravity = if (tool.field) Gravity.CENTER_VERTICAL else Gravity.CENTER
-                        setTextColor(NativeTheme.palette.text)
+                        setTextColor(if (tool.field) NativeTheme.palette.text else NativeTheme.palette.glassText)
                         if (tool.primary) setTypeface(typeface, Typeface.BOLD)
                         background = if (tool.field) {
                             activity.nativeFlatFieldBackground()
@@ -657,7 +657,7 @@ internal class NativeMediaBrowserSurface(
     private fun text(size: Float, bold: Boolean = false, secondary: Boolean = false) = TextView(activity).apply {
         textSize = size
         includeFontPadding = false
-        setTextColor(if (secondary) NativeTheme.palette.secondaryText else NativeTheme.palette.text)
+        setTextColor(if (secondary) NativeTheme.palette.glassSecondaryText else NativeTheme.palette.glassText)
         if (bold) setTypeface(typeface, Typeface.BOLD)
     }
 }

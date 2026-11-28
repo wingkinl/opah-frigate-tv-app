@@ -242,9 +242,9 @@ internal class NativeAppearanceSurface(
     }
 
     fun refreshTheme() {
-        labels.forEach { it.setTextColor(NativeTheme.palette.text) }
+        labels.forEach { it.setTextColor(NativeTheme.palette.glassText) }
         listOf(reduceMotion, highContrast, reduceTransparency, subtleCorners).forEach {
-            it.setTextColor(NativeTheme.palette.text)
+            it.setTextColor(NativeTheme.palette.glassText)
             it.background = activity.nativeFlatFocusableBackground()
             it.contentDescription = it.text.toString().replace("   ", ", ")
         }
@@ -307,7 +307,7 @@ internal class NativeAppearanceSurface(
         minHeight = activity.dp(44)
         maxLines = 2
         setPadding(activity.dp(10), activity.dp(6), activity.dp(10), activity.dp(6))
-        setTextColor(NativeTheme.palette.text)
+        setTextColor(NativeTheme.palette.glassText)
         background = activity.nativeFlatFocusableBackground()
         isFocusable = true
         isClickable = true
@@ -333,7 +333,7 @@ internal class NativeAppearanceSurface(
     private fun label(value: String, size: Float, bold: Boolean = false) = TextView(activity).apply {
         text = value
         textSize = size
-        setTextColor(NativeTheme.palette.text)
+        setTextColor(NativeTheme.palette.glassText)
         if (bold) setTypeface(typeface, Typeface.BOLD)
         labels.add(this)
     }
@@ -449,7 +449,7 @@ private class NativeWallpaperChoiceView(context: Context) : LinearLayout(context
             if (focused) setStroke(context.dp(3), NativeTheme.palette.focus)
             else if (selected) setStroke(context.dp(1), NativeTheme.palette.divider)
         }
-        labelView.setTextColor(if (focused) 0xFF1D1D1F.toInt() else NativeTheme.palette.text)
+        labelView.setTextColor(if (focused) 0xFF1D1D1F.toInt() else NativeTheme.palette.glassText)
     }
 
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
@@ -492,7 +492,7 @@ private class NativeThemeSwatchView(context: Context) : LinearLayout(context) {
 
     fun refreshTheme() {
         background = context.nativeFlatFocusableBackground()
-        labelView.setTextColor(NativeTheme.palette.text)
+        labelView.setTextColor(NativeTheme.palette.glassText)
     }
 
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
@@ -548,8 +548,8 @@ private class NativeColorTrackView(context: Context) : LinearLayout(context) {
 
     fun refreshTheme() {
         background = context.nativeFlatFocusableBackground()
-        labelView.setTextColor(NativeTheme.palette.text)
-        valueView.setTextColor(NativeTheme.palette.secondaryText)
+        labelView.setTextColor(NativeTheme.palette.glassText)
+        valueView.setTextColor(NativeTheme.palette.glassSecondaryText)
         ramp.invalidate()
     }
 

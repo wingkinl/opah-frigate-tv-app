@@ -17,6 +17,7 @@ import android.view.animation.DecelerateInterpolator
 import androidx.core.graphics.ColorUtils
 import app.opah.tv.data.model.AppSettings
 import app.opah.tv.data.model.AppearanceMode
+import app.opah.tv.data.model.WallpaperMode
 import kotlin.math.roundToInt
 
 internal data class NativePalette(
@@ -29,6 +30,17 @@ internal data class NativePalette(
     val divider: Int,
     val activityBadge: Int,
     val activityBadgeText: Int,
+    /**
+     * Text colours for labels on translucent glass (aerial Fill / FillStrong)
+     * and on bare wallpaper. Near-white while a wallpaper is shown: dark
+     * palette text measures ~1:1 on the 18–32% grey glass. With the wallpaper
+     * OFF the canvas is the opaque palette background (light in Light mode),
+     * so these fall back to [text] / [secondaryText] — see [NativeTheme.snapshot].
+     * Defaults keep every palette construction working; snapshot() always
+     * resolves them explicitly.
+     */
+    val glassText: Int = text,
+    val glassSecondaryText: Int = secondaryText,
 )
 
 /** Immutable appearance for surfaces that can be shown while the foreground UI is absent. */
@@ -70,6 +82,20 @@ internal object NativeTheme {
                 secondaryText = readableForeground(palette.background, palette.panel, palette.panelSelected),
                 divider = blend(palette.divider, palette.text, 0.35f),
             ) else palette
+        }.let { palette ->
+            // Glass text gate (wallpaper-OFF trap): labels on the translucent
+            // frosted panels and on bare wallpaper read in near-white, but
+            // with the wallpaper OFF the canvas is the opaque palette
+            // background — light in Light mode — where near-white would fail
+            // exactly the way dark text fails on glass. So the glass tokens
+            // resolve to the palette text colours when there is no wallpaper
+            // underneath. Custom palettes are covered the same way: their
+            // text is derived from the background luminance.
+            val glassOn = settings.wallpaperMode != WallpaperMode.OFF
+            palette.copy(
+                glassText = if (glassOn) 0xFFF7F8FC.toInt() else palette.text,
+                glassSecondaryText = if (glassOn) 0xB3F7F8FC.toInt() else palette.secondaryText,
+            )
         }
         return NativeThemeSnapshot(
             next, settings.subtleRoundedCorners, settings.reducedMotion,
@@ -177,12 +203,22 @@ internal object NativeTheme {
             kotlin.math.abs(Color.blue(first) - Color.blue(second))
 }
 
-/** Shared focus states keep the active destination distinct from remote focus. */
+/** Shared focus states keep the active destination distinct from remote focus.
+ *
+ * Focused / selected / pressed fill is aerial FillStrong (32% grey), not
+ * palette.panelSelected: labels on these surfaces now use palette.glassText
+ * (near-white over a wallpaper), and near-white on the light palette's
+ * panelSelected (0xFFD6E0ED) measures 1.26:1 — changing the text without the
+ * fill would trade one unreadable state for another. Dark dialog text on
+ * FillStrong over an opaque white dialog panel still measures ~7:1, and
+ * near-white on FillStrong over the dimmed wallpaper ~12:1, so this fill is
+ * safe for both. Resting stays transparent.
+ */
 internal fun Context.nativeFlatFocusableBackground(): StateListDrawable = StateListDrawable().apply {
-    addState(intArrayOf(android.R.attr.state_pressed), nativeUiShape(NativeTheme.palette.panelSelected))
+    addState(intArrayOf(android.R.attr.state_pressed), nativeUiShape(0x52787880))
     addState(
         intArrayOf(android.R.attr.state_focused),
-        nativeUiShape(NativeTheme.palette.panelSelected).also {
+        nativeUiShape(0x52787880).also {
             // Stage 1 redesign: a focused surface gets a 3dp orange ring,
             // visible from 3 metres. The soft shadow comes from focus motion.
             it.setStroke(dp(3), NativeTheme.palette.focus)
@@ -190,7 +226,7 @@ internal fun Context.nativeFlatFocusableBackground(): StateListDrawable = StateL
     )
     addState(
         intArrayOf(android.R.attr.state_selected),
-        nativeUiShape(NativeTheme.palette.panelSelected).also {
+        nativeUiShape(0x52787880).also {
             it.setStroke(dp(1), NativeTheme.palette.focus)
         },
     )
@@ -261,44 +297,59 @@ internal fun Context.nativeGlassPanelBackground(strong: Boolean = false): Drawab
 internal fun Context.nativeGlassPanelBackground(theme: NativeThemeSnapshot, strong: Boolean = false): Drawable {
     val palette = theme.palette
     val opaque = strong || theme.reducedTransparency || theme.highContrast
-    val alpha = if (opaque) 255 else 232
+    if (opaque) {
+        // Opaque palette gradient — unchanged. This is what keeps every dialog
+        // readable: light-mode dark text on the opaque white panel is 13.67:1.
+        return GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(
+                ColorUtils.blendARGB(palette.panel, palette.text, 0.08f),
+                palette.panel,
+                ColorUtils.blendARGB(palette.panel, palette.background, 0.18f),
+            ),
+        ).apply {
+            cornerRadius = dp(if (theme.subtleRoundedCorners) 24 else 20).toFloat()
+            setStroke(dp(1), ColorUtils.setAlphaComponent(palette.text, if (theme.highContrast) 160 else 42))
+        }
+    }
+    // Translucent (non-strong): aerial Fill top/mid, FillStrong bottom, with a
+    // 10%-white hairline — palette-independent, so the panel is the same light
+    // frosted glass in every appearance mode. Text on it uses palette.glassText.
     return GradientDrawable(
         GradientDrawable.Orientation.TL_BR,
-        intArrayOf(
-            ColorUtils.setAlphaComponent(ColorUtils.blendARGB(palette.panel, palette.text, 0.08f), alpha),
-            ColorUtils.setAlphaComponent(palette.panel, alpha),
-            ColorUtils.setAlphaComponent(ColorUtils.blendARGB(palette.panel, palette.background, 0.18f), alpha),
-        ),
+        intArrayOf(0x2E787880, 0x2E787880, 0x52787880),
     ).apply {
         cornerRadius = dp(if (theme.subtleRoundedCorners) 24 else 20).toFloat()
-        setStroke(dp(1), ColorUtils.setAlphaComponent(palette.text, if (theme.highContrast) 160 else 42))
+        setStroke(dp(1), 0x1AFFFFFF)
     }
 }
 
 internal fun Context.nativeGlassOverlayBackground(): Drawable = GradientDrawable(
     GradientDrawable.Orientation.TOP_BOTTOM,
     intArrayOf(
-        if (NativeTheme.reducedTransparency || NativeTheme.highContrast) 0xFF202733.toInt() else 0xED293342.toInt(),
-        if (NativeTheme.reducedTransparency || NativeTheme.highContrast) 0xFF141C27.toInt() else 0xED141C27.toInt(),
+        if (NativeTheme.reducedTransparency || NativeTheme.highContrast) 0xFF202733.toInt() else 0x2E787880,
+        if (NativeTheme.reducedTransparency || NativeTheme.highContrast) 0xFF141C27.toInt() else 0x52787880,
     ),
 ).apply {
     cornerRadius = dp(16).toFloat()
-    setStroke(dp(1), 0x55FFFFFF)
+    setStroke(dp(1), 0x1AFFFFFF)
 }
 
 /**
  * Liquid-glass chrome for the player bottom bar and the event rail, and for
- * the Settings panels: a translucent dark fill, a thin light border and a
- * large radius — no white highlight on top. True backdrop blur is unavailable
- * on API 30 (the Shield runs Android 11), so the glass look comes from
- * translucency + border, not real blur.
+ * the Settings panels: a very translucent light fill, a thin 10%-white
+ * hairline and a large radius — no white highlight on top. True backdrop blur
+ * is unavailable on API 30 (the Shield runs Android 11), so the glass look
+ * comes from translucency + border, not real blur.
  *
- * Build 24 used a 17%/30% fill, which is far too transparent over a bright
- * wallpaper: near-white text on it falls well below 4.5:1 contrast. Following
- * aerial-tv (fallback glass 0xE6 ≈ 90% dark; panels sit on a frosted bitmap
- * dimmed to half brightness), the fill is now ~55% top/mid and ~65% bottom,
- * so the wallpaper still shows faintly through the panel but text reads.
- * Reduced transparency / high contrast make it fully opaque, like
+ * Aerial/Apple direction (verified in aerial-tv): panels stay LIGHT and very
+ * transparent — Fill 18% grey top/mid, FillStrong 32% grey at the bottom —
+ * and readability comes from DIMMING THE WALLPAPER underneath (see
+ * native_wallpaper_dim.xml), not from darkening the panels. Build 26 used a
+ * ~55%/65% dark fill; the user rejected the overall-dark UI, and dark palette
+ * text on dark glass measured ~1:1. Text on this glass uses
+ * palette.glassText (near-white while a wallpaper is shown). Reduced
+ * transparency / high contrast make it fully opaque, like
  * nativeGlassPanelBackground — build 24 ignored those flags here.
  */
 internal fun Context.nativeLiquidGlassBackground(): Drawable {
@@ -314,34 +365,36 @@ internal fun Context.nativeLiquidGlassBackground(): Drawable {
     return GradientDrawable(
         GradientDrawable.Orientation.TOP_BOTTOM,
         intArrayOf(
-            0x8C141C27.toInt(), // top: dark overlay tone at ~55% (NO white)
-            0x8C141C27.toInt(), // mid: dark overlay tone at ~55%
-            0xA6141C27.toInt(), // bottom: dark overlay tone at ~65%
+            0x2E787880, // top: aerial Fill, 18% grey
+            0x2E787880, // mid: aerial Fill, 18% grey
+            0x52787880, // bottom: aerial FillStrong, 32% grey
         ),
     ).apply {
         cornerRadius = dp(24).toFloat()
-        setStroke(dp(1), 0x40FFFFFF)
+        setStroke(dp(1), 0x1AFFFFFF)
     }
 }
 
 /**
- * The nav rail's background: a dark translucent glass that is the same in
- * every appearance mode. It must NOT follow the palette: in the light palette
- * panel is Color.WHITE, so nativeGlassPanelBackground() made the whole left
- * bar white whenever Appearance was Light (or System resolving to light) —
- * the white left bar the user reported in build 24. The rail's icons and
- * labels are forced near-white to match (see NativeOpahController.styleRoot
- * and updateNavigationAppearance).
+ * The nav rail's background: palette-independent light frosted glass, the
+ * same as the panels (aerial Fill top/mid, FillStrong bottom, 10%-white
+ * hairline). It must NOT follow the palette: in the light palette panel is
+ * Color.WHITE, so nativeGlassPanelBackground() made the whole left bar white
+ * whenever Appearance was Light (or System resolving to light) — the white
+ * left bar the user reported in build 24. The rail's icons and labels use
+ * palette.glassText to match (near-white over a wallpaper, palette text when
+ * the wallpaper is Off — see NativeTheme.snapshot).
+ *
+ * The function name is historical (build 24's rail was ~90% dark glass); the
+ * fill is now the light frosted glass. Kept so the single caller
+ * (NativeOpahController.styleRoot) does not churn.
  */
 internal fun Context.nativeDarkRailBackground(): Drawable = GradientDrawable(
     GradientDrawable.Orientation.TL_BR,
-    intArrayOf(
-        ColorUtils.setAlphaComponent(0xFF141C27.toInt(), 230),
-        ColorUtils.setAlphaComponent(0xFF0A0E14.toInt(), 230),
-    ),
+    intArrayOf(0x2E787880, 0x2E787880, 0x52787880),
 ).apply {
     cornerRadius = dp(if (NativeTheme.subtleRoundedCorners) 24 else 20).toFloat()
-    setStroke(dp(1), ColorUtils.setAlphaComponent(Color.WHITE, 42))
+    setStroke(dp(1), 0x1AFFFFFF)
 }
 
 /**
@@ -427,9 +480,9 @@ internal fun Context.nativeNavigationIcon(
     iconRes: Int,
     badgeText: String = "",
     centerDot: Boolean = false,
-    /** Rail icons are near-white even in the light palette: the rail is
-     * always dark glass (nativeDarkRailBackground), so palette text (dark in
-     * light mode) would be unreadable on it. */
+    /** Rail icons sit on the palette-independent frosted rail: callers pass
+     * palette.glassText as the tint (near-white over a wallpaper, palette
+     * text when the wallpaper is Off). The default is palette text. */
     tint: Int = NativeTheme.palette.text,
 ): Drawable {
     val icon = requireNotNull(getDrawable(iconRes)).mutate().apply {
@@ -505,7 +558,7 @@ private class NativeNavigationBadgeDrawable(
 }
 
 internal fun Context.nativeFlatThumbnailBackground(): GradientDrawable =
-    nativeUiShape(NativeTheme.palette.panelSelected).also {
+    nativeUiShape(0x52787880).also {
         it.setStroke(dp(1), NativeTheme.palette.divider)
     }
 
@@ -513,23 +566,23 @@ internal fun Context.nativeFlatOverlayFocusableBackground(): StateListDrawable =
     StateListDrawable().apply {
         addState(
             intArrayOf(android.R.attr.state_focused),
-            nativeUiShape(0xFF435268.toInt()).also {
+            nativeUiShape(0x52787880).also {
                 it.setStroke(dp(2), Color.WHITE)
             },
         )
         addState(
             intArrayOf(android.R.attr.state_selected),
-            nativeUiShape(0xCC1B2735.toInt()).also {
+            nativeUiShape(0x52787880).also {
                 it.setStroke(dp(1), NativeTheme.palette.focus)
             },
         )
-        addState(intArrayOf(), nativeUiShape(if (NativeTheme.reducedTransparency) 0xFF202733.toInt() else 0x99202733.toInt()))
+        addState(intArrayOf(), nativeUiShape(if (NativeTheme.reducedTransparency) 0xFF202733.toInt() else 0x2E787880))
     }
 
 internal fun Context.nativeMotionRegionBackground(): StateListDrawable = StateListDrawable().apply {
     addState(
         intArrayOf(android.R.attr.state_focused),
-        nativeUiShape(0x331B2735).also { it.setStroke(dp(3), NativeTheme.palette.focus) },
+        nativeUiShape(0x52787880).also { it.setStroke(dp(3), NativeTheme.palette.focus) },
     )
     addState(
         intArrayOf(android.R.attr.state_selected),
@@ -539,7 +592,7 @@ internal fun Context.nativeMotionRegionBackground(): StateListDrawable = StateLi
     )
     addState(
         intArrayOf(),
-        nativeUiShape(0x08000000).also { it.setStroke(dp(1), 0x66FFFFFF) },
+        nativeUiShape(0x2E787880).also { it.setStroke(dp(1), 0x66FFFFFF) },
     )
 }
 

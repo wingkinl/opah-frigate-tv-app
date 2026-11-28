@@ -4474,11 +4474,11 @@ internal class NativeOpahController(
             val page = LayoutInflater.from(activity).inflate(R.layout.native_content_list, contentHost, false)
             page.findViewById<TextView>(R.id.native_page_title).apply {
                 text = title
-                setTextColor(NativeTheme.palette.text)
+                setTextColor(NativeTheme.palette.glassText)
             }
             page.findViewById<TextView>(R.id.native_page_subtitle).apply {
                 text = subtitle
-                setTextColor(NativeTheme.palette.secondaryText)
+                setTextColor(NativeTheme.palette.glassSecondaryText)
             }
             val recycler = page.findViewById<RecyclerView>(R.id.native_page_list)
             recycler.layoutManager = NativeLinearLayoutManager(activity)
@@ -4789,22 +4789,22 @@ internal class NativeOpahController(
 
     private fun styleRoot() {
         root.background = activity.nativeCanvasBackground()
-        // The rail is always dark glass, in every appearance mode: the light
-        // palette's white panel made the whole left bar white in build 24.
-        // Its labels and icons are near-white to match (palette text is dark
-        // in light mode and would vanish on the dark rail).
+        // The rail is palette-independent frosted glass in every appearance
+        // mode: the light palette's white panel made the whole left bar white
+        // in build 24. Its labels and icons use palette.glassText — near-white
+        // over a wallpaper, palette text when the wallpaper is Off (the glass
+        // tokens are resolved in NativeTheme.snapshot).
         navigationRail.background = activity.nativeDarkRailBackground()
         navigationAppearanceKey = null
         applyWallpaperMode(currentState.settings.wallpaperMode)
         navViews.values.forEach { view ->
-            view.setTextColor(0xFFF7F8FC.toInt())
-            // Dark in every mode, like the rail itself: the flat background's
-            // focused fill is palette.panelSelected, which is light in light
-            // mode and would leave white text on a pale fill.
+            view.setTextColor(NativeTheme.palette.glassText)
+            // The overlay focusable fills are aerial Fill / FillStrong now,
+            // so glass text reads on them in every appearance mode.
             view.background = activity.nativeFlatOverlayFocusableBackground()
         }
         navigationItems.findViewWithTag<TextView>("native:exit")?.let { exit ->
-            exit.setTextColor(0xFFF7F8FC.toInt())
+            exit.setTextColor(NativeTheme.palette.glassText)
             exit.background = activity.nativeFlatOverlayFocusableBackground()
         }
     }
@@ -4928,7 +4928,7 @@ internal class NativeOpahController(
                 iconRes = destination.iconRes,
                 badgeText = countLabel.takeIf { destination == NativeDestination.ACTIVITY }.orEmpty(),
                 centerDot = destination == NativeDestination.SETTINGS && currentState.appUpdate.updateAvailable,
-                tint = 0xFFF7F8FC.toInt(),
+                tint = NativeTheme.palette.glassText,
             )
             if (open) {
                 view.foreground = null
@@ -4964,7 +4964,7 @@ internal class NativeOpahController(
                 exit.setCompoundDrawablesRelativeWithIntrinsicBounds(
                     activity.nativeNavigationIcon(
                         R.drawable.ic_chevron_left,
-                        tint = 0xFFF7F8FC.toInt(),
+                        tint = NativeTheme.palette.glassText,
                     ),
                     null,
                     null,
@@ -4975,7 +4975,7 @@ internal class NativeOpahController(
                 exit.foregroundGravity = Gravity.CENTER
                 exit.foreground = activity.nativeNavigationIcon(
                     R.drawable.ic_chevron_left,
-                    tint = 0xFFF7F8FC.toInt(),
+                    tint = NativeTheme.palette.glassText,
                 )
             }
             exit.compoundDrawablePadding = activity.dp(if (open) 12 else 0)
