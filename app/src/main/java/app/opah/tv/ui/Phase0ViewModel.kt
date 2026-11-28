@@ -1008,8 +1008,9 @@ class Phase0ViewModel private constructor(
                     val bootstrap = repository.discoverEssential(profile, user)
                     if (!isActive || generation != connectionRequestGeneration) return@launch
                     clearImageCaches()
-                    publishConnected(profile, bootstrap)
-                    startEnrichment(profile, bootstrap)
+                    val effectiveProfile = effectiveProfileFor(profile, bootstrap)
+                    publishConnected(effectiveProfile, bootstrap)
+                    startEnrichment(effectiveProfile, bootstrap)
                     "Connected"
                 }
                 onResult?.invoke(Result.success(message))
@@ -1709,7 +1710,11 @@ class Phase0ViewModel private constructor(
         val snapshot = current.snapshot ?: return null
         val profile = current.activeProfile ?: return null
         if (BuildConfig.DOCUMENTATION_MODE ||
-            !app.opah.tv.playback.supportsAuthorizedHttpsLive(snapshot.frigateVersion) ||
+            // The local anonymous-HTTP path needs no known 0.18.2+ version (see
+            // supportsLocalAnonymousHttpLive): a snapshot stuck at "Loading"
+            // must not hide the manual "try another connection" action.
+            // Remote/authenticated connections still require the known version.
+            !app.opah.tv.playback.supportsLocalAnonymousHttpLive(profile, snapshot.frigateVersion) ||
             !app.opah.tv.playback.canOfferHttpLive(profile.apiBaseUrl)
         ) return null
         if (app.opah.tv.playback.isLocalHttpLiveBase(profile.apiBaseUrl) &&
@@ -1792,7 +1797,6 @@ class Phase0ViewModel private constructor(
                         } else {
                             val config = gateway.getConfig(scopeProfile)
                             kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                            val version = gateway.getVersion(scopeProfile)
                             val owned = app.opah.tv.playback.httpsScopeOwnsStream(config, user, camera.name, stream.streamName)
                             if (!owned) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
                                 if (_state.value.activeProfile == profile && currentRequestMatches()) {
@@ -1801,7 +1805,18 @@ class Phase0ViewModel private constructor(
                                     _state.update { it.copy(snapshot = it.snapshot?.copy(cameras = cameras)) }
                                 }
                             }
-                            owned && app.opah.tv.playback.supportsAuthorizedHttpsLive(version)
+                            // The local anonymous-HTTP path carries no version requirement:
+                            // the pinned, credential-free transport has no per-camera
+                            // authorization to review, so MSE must not wait on a version
+                            // fetch that can fail on a struggling connection. Stream
+                            // ownership above is the check that matters here. Remote and
+                            // authenticated-HTTPS connections still require a known
+                            // Frigate 0.18.2+.
+                            if (local != null) owned
+                            else {
+                                val version = gateway.getVersion(scopeProfile)
+                                owned && app.opah.tv.playback.supportsAuthorizedHttpsLive(version)
+                            }
                         }
                     } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
                     catch (error: Exception) {
@@ -5964,8 +5979,9 @@ class Phase0ViewModel private constructor(
         }
             .onSuccess { bootstrap ->
                 clearImageCaches()
-                publishConnected(profile, bootstrap)
-                startEnrichment(profile, bootstrap)
+                val effectiveProfile = effectiveProfileFor(profile, bootstrap)
+                publishConnected(effectiveProfile, bootstrap)
+                startEnrichment(effectiveProfile, bootstrap)
             }
             .onFailure { error ->
                 if (error is AuthenticationExpiredException) {
@@ -6155,6 +6171,35 @@ class Phase0ViewModel private constructor(
     private fun historyRangeCacheKey(cameraName: String, hourStartSeconds: Double): String =
         "$cameraName:${hourStartSeconds.toLong()}"
 
+    /**
+     * Self-heal a stale stored username: the server-reported user is the
+     * authority on whether this session is anonymous. A profile saved
+     * before the no-auth patch — or with a username typed in only because
+     * the old setup screen demanded one for a non-5000 port — can carry a
+     * non-"anonymous" username for a server that has no login at all. That
+     * stale marker hid the "Try another connection automatically" toggle
+     * (its binding requires "anonymous" on a local HTTP base) and blocked
+     * the MSE path, even though the connection itself is anonymous — the
+     * emulator showed this while the Shield, re-added after the patch,
+     * worked. Rewriting the stored profile to "anonymous" fixes the marker
+     * at the source. The server can only report "anonymous" for a
+     * genuinely anonymous session, so a real Frigate account is untouched
+     * — and getProfile falls back to the stored username when the server
+     * omits the field, so this cannot misfire on a missing field. The
+     * healed profile is returned for both publishConnected and
+     * startEnrichment so the compatibility identity (which includes the
+     * username) and the enrichment profile checks stay consistent.
+     */
+    private fun effectiveProfileFor(
+        profile: ConnectionProfile,
+        bootstrap: DiscoveryBootstrap,
+    ): ConnectionProfile {
+        if (bootstrap.snapshot.user.username != "anonymous" || profile.username == "anonymous") return profile
+        val healed = profile.copy(username = "anonymous")
+        viewModelScope.launch { runCatching { profileRepository.save(healed) } }
+        return healed
+    }
+
     private fun publishConnected(profile: ConnectionProfile, bootstrap: DiscoveryBootstrap) {
         container.onAuthenticatedConnection(profile, bootstrap.snapshot.frigateVersion)
         historyPrefetchJob?.cancel()
@@ -6206,31 +6251,41 @@ class Phase0ViewModel private constructor(
     private fun startEnrichment(profile: ConnectionProfile, bootstrap: DiscoveryBootstrap) {
         enrichmentJob?.cancel()
         enrichmentJob = viewModelScope.launch {
-            runCatching {
-                coroutineScope {
-                    val snapshot = async { runCatching { repository.enrich(profile, bootstrap) } }
-                    val counts = async {
-                        runCatching {
-                            repository.loadReviewCounts(profile, bootstrap.snapshot.user.allowedCameras)
+            // Enrichment supplies the Frigate version and stream metadata. If
+            // its first attempt fails (e.g. a slow or flaky connection on the
+            // emulator), the snapshot would otherwise sit at version "Loading"
+            // with no stream metadata for the whole session. Retry once after
+            // a short delay; a second failure keeps the existing warning path.
+            // The retry stays inside this job, so disconnecting or starting
+            // a new enrichment still cancels it.
+            var attempt = 0
+            while (true) {
+                val result = runCatching {
+                    coroutineScope {
+                        val snapshot = async { runCatching { repository.enrich(profile, bootstrap) } }
+                        val counts = async {
+                            runCatching {
+                                repository.loadReviewCounts(profile, bootstrap.snapshot.user.allowedCameras)
+                            }
                         }
-                    }
-                    val countResult = counts.await()
-                    _state.update { current ->
-                        if (current.activeProfile == profile) {
-                            current.copy(
-                                review = current.review.copy(
-                                    counts = countResult.getOrDefault(current.review.counts),
-                                    countsLoading = false,
-                                ),
-                            )
-                        } else {
-                            current
+                        val countResult = counts.await()
+                        _state.update { current ->
+                            if (current.activeProfile == profile) {
+                                current.copy(
+                                    review = current.review.copy(
+                                        counts = countResult.getOrDefault(current.review.counts),
+                                        countsLoading = false,
+                                    ),
+                                )
+                            } else {
+                                current
+                            }
                         }
+                        snapshot.await().getOrThrow()
                     }
-                    snapshot.await().getOrThrow()
                 }
-            }
-                .onSuccess { snapshot ->
+                val snapshot = result.getOrNull()
+                if (snapshot != null) {
                     _state.update { current ->
                         if (current.activeProfile == profile) {
                             current.copy(
@@ -6242,26 +6297,34 @@ class Phase0ViewModel private constructor(
                         }
                     }
                     loadBriefing(refreshFromFrigate = true)
+                    return@launch
                 }
-                .onFailure { error ->
-                    if (error is CancellationException) return@onFailure
-                    if (_state.value.activeProfile != profile) return@onFailure
-                    if (error is AuthenticationExpiredException) {
-                        handleConnectedFailure(error)
-                    } else {
-                        logger.warning("Frigate background enrichment failed", error)
-                        _state.update { current ->
-                            val snapshot = current.snapshot ?: return@update current
-                            current.copy(
-                                review = current.review.copy(countsLoading = false),
-                                snapshot = snapshot.copy(
-                                    warnings = snapshot.warnings +
-                                        "Some Frigate details are still unavailable. Refresh to retry.",
-                                ),
-                            )
-                        }
+                val error = result.exceptionOrNull() ?: return@launch
+                if (error is CancellationException) return@launch
+                if (_state.value.activeProfile != profile) return@launch
+                if (error is AuthenticationExpiredException) {
+                    handleConnectedFailure(error)
+                    return@launch
+                }
+                attempt++
+                if (attempt >= 2) {
+                    logger.warning("Frigate background enrichment failed", error)
+                    _state.update { current ->
+                        val currentSnapshot = current.snapshot ?: return@update current
+                        current.copy(
+                            review = current.review.copy(countsLoading = false),
+                            snapshot = currentSnapshot.copy(
+                                warnings = currentSnapshot.warnings +
+                                    "Some Frigate details are still unavailable. Refresh to retry.",
+                            ),
+                        )
                     }
+                    return@launch
                 }
+                logger.warning("Frigate background enrichment failed, retrying once", error)
+                kotlinx.coroutines.delay(5_000)
+                if (_state.value.activeProfile != profile) return@launch
+            }
         }
     }
 

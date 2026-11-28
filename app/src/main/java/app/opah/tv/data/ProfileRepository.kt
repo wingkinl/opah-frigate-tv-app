@@ -48,7 +48,11 @@ class ProfileRepository internal constructor(private val store: DataStore<Prefer
         val username = preferences[USERNAME] ?: return null
         return ConnectionProfile(
             apiBaseUrl = url,
-            username = username,
+            // A profile stored with a blank username means "no login" (the
+            // factory stores it as "anonymous" for new profiles). Normalise
+            // here so session restore takes the anonymous path instead of
+            // demanding a saved password for a server that has no login.
+            username = username.ifBlank { "anonymous" },
             rtspHostOverride = preferences[RTSP_HOST],
             rtspPort = preferences[RTSP_PORT] ?: 8554,
         )

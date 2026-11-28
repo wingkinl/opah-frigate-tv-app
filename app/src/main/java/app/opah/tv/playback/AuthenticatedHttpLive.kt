@@ -99,6 +99,33 @@ internal fun supportsAuthorizedHttpsLive(rawVersion: String): Boolean {
         (version.prerelease == null || Regex("[0-9a-fA-F]{7,40}").matches(version.prerelease))
 }
 
+/**
+ * Whether the MSE alternative may be offered for this profile without a
+ * known Frigate 0.18.2+ version.
+ *
+ * The 0.18.2+ review covers MSE *camera-scoped authorization* on the
+ * authenticated-HTTPS path. A local anonymous-HTTP origin (private-LAN
+ * http:// base with profile username "anonymous") uses the pinned,
+ * credential-free [LocalHttpLiveTransport] instead, which carries no
+ * per-camera authorization to review — so an unknown version must not
+ * block it. The snapshot reports version "Loading" until background
+ * enrichment finishes, and enrichment can fail outright on a struggling
+ * connection (e.g. the emulator, where RTSP cannot work), which left MSE
+ * gated exactly when it was needed most. A known version below 0.18.2
+ * still keeps the gate, and remote or authenticated-HTTPS connections are
+ * unchanged: they still require a known Frigate 0.18.2+.
+ */
+internal fun supportsLocalAnonymousHttpLive(
+    profile: app.opah.tv.data.model.ConnectionProfile,
+    rawVersion: String,
+): Boolean {
+    if (!isLocalHttpLiveBase(profile.apiBaseUrl) || profile.username != "anonymous") {
+        return supportsAuthorizedHttpsLive(rawVersion)
+    }
+    return app.opah.tv.data.FrigateVersionPolicy().evaluate(rawVersion).major == null ||
+        supportsAuthorizedHttpsLive(rawVersion)
+}
+
 internal fun httpsScopeOwnsStream(config: String, user: app.opah.tv.data.model.FrigateUserProfile, camera: String, stream: String): Boolean =
     camera in user.allowedCameras && httpLiveUri("https://fixture.invalid", stream) != null &&
         app.opah.tv.data.FrigateJsonParsers().parseCameras(config, emptyMap(), user.allowedCameras)

@@ -426,7 +426,11 @@ internal class SingleLivePlaybackCoordinator(
                 available = option.metadata?.available != false,
                 automaticAlternativeAllowed = request.purpose == PlaybackPurpose.SINGLE_LIVE &&
                     request.prepareAlternative != null && request.automaticAlternativeEnabled() &&
-                    app.opah.tv.playback.supportsAuthorizedHttpsLive(request.frigateVersion) &&
+                    // The local anonymous-HTTP path needs no known 0.18.2+ version: on a
+                    // struggling connection the snapshot can sit at version "Loading"
+                    // (enrichment unfinished or failed) while MSE over plain TCP works.
+                    // Remote/authenticated connections still require the known version.
+                    app.opah.tv.playback.supportsLocalAnonymousHttpLive(request.profile, request.frigateVersion) &&
                     app.opah.tv.playback.httpLiveUri(request.profile.apiBaseUrl, option.streamName) != null &&
                     (option.metadata?.videoCodec?.mimeType?.let { mime -> request.device.codecs.any { it.supported && it.mimeType == mime } } != false),
             )

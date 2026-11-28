@@ -10,7 +10,6 @@ import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
 import android.util.TypedValue
 import android.view.View
@@ -288,68 +287,22 @@ internal fun Context.nativeGlassOverlayBackground(): Drawable = GradientDrawable
 }
 
 /**
- * Liquid-glass chrome for the live player, following aerial-tv's material
- * (app/orchard/tv/ui/components/LiquidGlass.kt) — CORRECTED reading.
- *
- * Run #15 got this wrong: it took Palette.Glass (0xE6202022, a near-opaque
- * dark grey) as the glass, but that constant is only the FALLBACK path, used
- * when there is no frosted wallpaper to show (shader == null, or "Follow
- * App" mode). The normal path is completely different: the panel draws the
- * FROSTED WALLPAPER bitmap itself (Wallpapers.frosted, a heavily blurred
- * small baked image of the wallpaper behind the panel), dimmed by PanelTint
- * — a colour matrix of 0.48x brightness plus a +14/255 lift. So the backdrop
- * shows through, blurred, at about half its light and lifted toward white:
- * over a bright picture the panel reads light grey, over a dark one it
- * reads dimmer, but it is always see-through. The repo screenshots agree
- * (site/img/home.jpg: the app dock is a light milky wash with the harbour
- * and city lights plainly visible through it; site/img/control-center.jpg:
- * the Control Center panel is light grey with the bridge showing through,
- * softened). The user, looking at the real app, confirms: "not dark glass,
- * overall transparent and a little white". The dark-smoke fill of run #15
- * was the fallback colour mistaken for the material.
- *
- * Opah cannot copy that mechanism directly: there is no frosted still
- * picture and no backdrop blur on API 30 (the Shield runs Android 11), and
- * the backdrop here is LIVE VIDEO, not a wallpaper. So the flat equivalent
- * of "frosted picture at half light, lifted toward white" is a uniform,
- * mostly-transparent WHITE wash:
- * - Fill: white at ~15% alpha (0x26FFFFFF), FLAT — no gradient, so the
- *   tint is evenly distributed and the video shows through at ~85%.
- *   Nothing in the fill is brighter at the top.
- * - Rim: a 1dp hairline of white at ~25% alpha (0x40FFFFFF), also FLAT —
- *   the same all the way round. Aerial-tv's rim is bright only at the
- *   top-left corner (~55%) and fades along the sides; that corner catch is
- *   exactly what read as a white bar here, so it is deliberately not kept.
- * - NO sheen layer at all: aerial-tv's own top sheen is only ~10% white
- *   and gone by ~45% down, and run #14's 65% sheen is what made the
- *   white-topped buttons. With a uniform white wash there is nothing left
- *   for a sheen to add, and any top-concentrated highlight risks
- *   re-introducing the white bar the user rejected twice.
- * The border is a 1dp ring of the solid border layer showing through an
- * inset fill. Text over it needs a shadow to stay readable over bright
- * video; if text ever washes out, the knob is the fill alpha (0x26), not
- * a return to a dark fill or a top highlight.
+ * Liquid-glass chrome for the player bottom bar and the event rail: a very
+ * translucent dark fill, a thin light border and a large radius — no white
+ * highlight on top. True backdrop blur is unavailable on API 30 (the Shield
+ * runs Android 11), so the glass look comes from translucency + border, not
+ * real blur. Text over it needs a shadow to stay readable over bright video.
  */
-internal fun Context.nativeLiquidGlassBackground(): Drawable {
-    val radius = dp(24).toFloat()
-    val border = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        // Uniform hairline: white at ~25% all the way round, no bright corner.
-        setColor(0x40FFFFFF)
-        cornerRadius = radius
-    }
-    val fill = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        // Uniform wash: white at ~15%, flat — the video shows through at ~85%.
-        setColor(0x26FFFFFF)
-        cornerRadius = radius
-    }
-    return LayerDrawable(arrayOf<Drawable>(border, fill)).apply {
-        // Inset the fill by the 1dp border width, so the border layer shows
-        // through as an even hairline rim.
-        val inset = dp(1)
-        setLayerInset(1, inset, inset, inset, inset)
-    }
+internal fun Context.nativeLiquidGlassBackground(): Drawable = GradientDrawable(
+    GradientDrawable.Orientation.TOP_BOTTOM,
+    intArrayOf(
+        0x2B141C27, // top: dark overlay tone at ~17% (NO white)
+        0x2B141C27, // mid: dark overlay tone at ~17%
+        0x4D141C27, // bottom: dark overlay tone at ~30%
+    ),
+).apply {
+    cornerRadius = dp(24).toFloat()
+    setStroke(dp(1), 0x66FFFFFF)
 }
 
 /** Bottom scrim for hero tiles: title text stays readable over bright video. */
