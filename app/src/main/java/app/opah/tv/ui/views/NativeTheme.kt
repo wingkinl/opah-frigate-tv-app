@@ -258,7 +258,7 @@ internal object NativeTheme {
  * to [NativePalette.onFocus] while focused. Use the stateful lists below —
  * [nativeFocusAwareTextColors] for text, [nativeFocusAwareTintList] for
  * icon tints — so the flip follows the view's own focused state (or its
- * parent's, via `duplicateParentState = true` on labels inside a focusable
+ * parent's, via `isDuplicateParentStateEnabled = true` on labels inside a focusable
  * container) with no listener code. Labels that are NOT flipped keep the
  * resting colour and will be unreadable on the plate.
  */
@@ -286,7 +286,7 @@ internal fun Context.nativeSelectedUnfocusedBackground(): GradientDrawable =
  * Stateful text colours for a label on a focusable surface: [unfocused]
  * at rest (and while selected-but-unfocused), [NativePalette.onFocus] on
  * the white focus plate. Set once — the colour follows the view's focused
- * state, or its parent's when the label sets `duplicateParentState = true`.
+ * state, or its parent's when the label sets `isDuplicateParentStateEnabled = true`.
  */
 internal fun nativeFocusAwareTextColors(unfocused: Int): ColorStateList = ColorStateList(
     arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()),

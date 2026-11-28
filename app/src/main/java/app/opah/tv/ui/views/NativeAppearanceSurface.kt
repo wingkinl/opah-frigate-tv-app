@@ -476,7 +476,7 @@ private class NativeThemeSwatchView(context: Context) : LinearLayout(context) {
         // Build 28: the swatch is a white plate when focused, so its label
         // must turn dark with it (stateful colours follow the swatch's
         // focus via duplicateParentState).
-        duplicateParentState = true
+        isDuplicateParentStateEnabled = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
@@ -520,12 +520,12 @@ private class NativeColorTrackView(context: Context) : LinearLayout(context) {
         // Build 28: the track is a white plate when focused, so its labels
         // must turn dark with it (stateful colours follow the track's
         // focus via duplicateParentState).
-        duplicateParentState = true
+        isDuplicateParentStateEnabled = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     private val valueView = TextView(context).apply {
         textSize = 13f
-        duplicateParentState = true
+        isDuplicateParentStateEnabled = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     private val ramp = NativeColorRampView(context)

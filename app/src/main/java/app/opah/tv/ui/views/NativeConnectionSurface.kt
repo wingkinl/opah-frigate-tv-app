@@ -149,7 +149,7 @@ internal class NativeWelcomeSurface(
             setPadding(activity.dp(12), activity.dp(8), activity.dp(12), activity.dp(8))
             // The labels flip to dark when this container is focused (see
             // label() — the stateful colours follow the parent state).
-            listOf(title, description, value).forEach { it.duplicateParentState = true }
+            listOf(title, description, value).forEach { it.isDuplicateParentStateEnabled = true }
             addView(title)
             addView(description)
             addView(value)

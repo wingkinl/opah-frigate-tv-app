@@ -175,7 +175,7 @@ internal class NativeHomeSurface(
         // always built from the current palette) with dark text; at rest
         // the title stays white over the scrim. The stateful colours
         // follow the hero container's focus via duplicateParentState.
-        duplicateParentState = true
+        isDuplicateParentStateEnabled = true
         setTextColor(nativeFocusAwareTextColors(Color.WHITE))
         setPadding(activity.dp(12), activity.dp(6), activity.dp(12), activity.dp(6))
         maxLines = 1
@@ -640,7 +640,7 @@ internal class NativeHomeSurface(
                     // Build 28: the holder is a white plate when focused, so
                     // the icon must turn dark with it. The stateful tint
                     // follows the holder's focus via duplicateParentState.
-                    duplicateParentState = true
+                    isDuplicateParentStateEnabled = true
                     imageTintList = nativeFocusAwareTintList(NativeTheme.palette.glassText)
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }
@@ -909,8 +909,8 @@ internal class NativeHomeSurface(
             // behind the title/subtitle below the image, so they must turn
             // dark with it. Stateful colours follow the tile's focus via
             // duplicateParentState; the red LIVE badge is unchanged.
-            title.duplicateParentState = true
-            subtitle.duplicateParentState = true
+            title.isDuplicateParentStateEnabled = true
+            subtitle.isDuplicateParentStateEnabled = true
             title.setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
             subtitle.setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassSecondaryText))
             itemView.tag = tile.key

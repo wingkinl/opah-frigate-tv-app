@@ -497,7 +497,7 @@ internal class NativeMediaBrowserSurface(
                         // label must turn dark with it (stateful colours).
                         // Field tools keep plain text — their field
                         // background is unchanged.
-                        setTextColor(if (tool.field) NativeTheme.palette.text else nativeFocusAwareTextColors(NativeTheme.palette.glassText))
+                        if (tool.field) setTextColor(NativeTheme.palette.text) else setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
                         if (tool.primary) setTypeface(typeface, Typeface.BOLD)
                         background = if (tool.field) {
                             activity.nativeFlatFieldBackground()

@@ -302,7 +302,7 @@ internal class NativePlaybackSurface(
         // Build 28: the timeline strip is a white plate when focused, so
         // the time label must turn dark with it (stateful colours follow
         // the strip's focus via duplicateParentState).
-        duplicateParentState = true
+        isDuplicateParentStateEnabled = true
         setTextColor(nativeFocusAwareTextColors(0xFFD7E1EE.toInt()))
         textSize = 12f
         setShadowLayer(5f, 0f, 2f, Color.BLACK)
@@ -571,7 +571,7 @@ internal class NativePlaybackSurface(
             TextView(activity).apply {
                 text = activity.getString(R.string.native_playback_events)
                 textSize = 13f
-                duplicateParentState = true
+                isDuplicateParentStateEnabled = true
                 setTextColor(nativeFocusAwareTextColors(Color.WHITE))
                 gravity = Gravity.CENTER
                 setShadowLayer(
@@ -914,7 +914,7 @@ internal class NativePlaybackSurface(
                         TextView(activity).apply {
                             text = item.timeLabel
                             textSize = 14f
-                            duplicateParentState = true
+                            isDuplicateParentStateEnabled = true
                             setTextColor(nativeFocusAwareTextColors(Color.WHITE))
                             gravity = Gravity.CENTER
                             setPadding(0, activity.dp(4), 0, 0)

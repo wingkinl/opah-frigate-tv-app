@@ -380,7 +380,7 @@ internal class NativeListAdapter(
             // the labels must flip with it. The stateful colours above
             // follow the row's focused state via duplicateParentState — the
             // row itself (itemView) carries the focus, these labels do not.
-            listOf(title, description, value, affordance).forEach { it.duplicateParentState = true }
+            listOf(title, description, value, affordance).forEach { it.isDuplicateParentStateEnabled = true }
             listOf(title, description, value, thumbnail).forEach {
                 it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }
