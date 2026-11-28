@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ensureActive
+import app.opah.tv.LocaleHelper
 import app.opah.tv.OpahApplication
 import app.opah.tv.R
 import app.opah.tv.BuildConfig
@@ -64,6 +65,8 @@ import app.opah.tv.data.model.StartupTargetKind
 import app.opah.tv.data.model.ThemeColorPolicy
 import app.opah.tv.data.update.AppUpdateAvailability
 import app.opah.tv.data.update.AppUpdateCheckResult
+import app.opah.tv.data.update.AppUpdateErrorCode
+import app.opah.tv.data.update.AppUpdateException
 import app.opah.tv.data.update.AppRelease
 import app.opah.tv.domain.StreamUriFactory
 import app.opah.tv.playback.PlaybackKind
@@ -825,7 +828,7 @@ class Phase0ViewModel private constructor(
             it.copy(
                 appUpdate = it.appUpdate.copy(
                     checking = true,
-                    statusMessage = getApplication<Application>().getString(R.string.native_update_checking_for_update),
+                    statusMessage = localizedAppContext().getString(R.string.native_update_checking_for_update),
                     errorMessage = null,
                 ),
             )
@@ -834,7 +837,7 @@ class Phase0ViewModel private constructor(
             try {
                 val result = appUpdateRepository.check(forceRefresh)
                 _state.update { current ->
-                    current.copy(appUpdate = current.appUpdate.afterSuccessfulCheck(result, getApplication<Application>()))
+                    current.copy(appUpdate = current.appUpdate.afterSuccessfulCheck(result, localizedAppContext()))
                 }
             } catch (error: Throwable) {
                 if (error is CancellationException) throw error
@@ -842,13 +845,32 @@ class Phase0ViewModel private constructor(
                 _state.update { current ->
                     current.copy(
                         appUpdate = current.appUpdate.afterFailedCheck(
-                            "Opah couldn't check for an update. Try again later.",
+                            localizedAppContext().getString(R.string.native_update_check_failed),
                         ),
                     )
                 }
             }
         }
     }
+
+    /**
+     * Build 31: strings resolved through the raw Application context come
+     * out in the SYSTEM locale, not the user's in-app language — so "Check
+     * complete • Opah is up to date" stayed English while every
+     * Activity-resolved string was Chinese. Root cause: the Application's
+     * base context is wrapped in OpahApplication.attachBaseContext, where
+     * the saved language preference is read from DataStore before the
+     * Application is fully attached, so that read falls back to SYSTEM;
+     * MainActivity's later wrap succeeds, which is why only
+     * ViewModel-built strings (via getApplication()) were affected.
+     * Re-wrapping here re-reads the saved preference now that the app is
+     * running, so these strings resolve in the user's chosen language.
+     * (The same latent issue affects the other getApplication().getString
+     * uses in this file — review/clip messages — but those are out of
+     * scope for this fix; they should be moved to this helper next.)
+     */
+    private fun localizedAppContext(): Context =
+        LocaleHelper.wrapContextWithSavedPreference(getApplication())
 
     private fun scheduleAutomaticUpdateCheckIfNeeded(settings: AppSettings) {
         val update = _state.value.appUpdate
@@ -900,13 +922,23 @@ class Phase0ViewModel private constructor(
                 .onFailure { error ->
                     if (error is CancellationException) throw error
                     logger.warning("App update download or verification failed", error)
+                    // Build 31: never surface AppUpdateException.message —
+                    // it is a hardcoded English string built in the update
+                    // client with no Context. Map the error code to a
+                    // localized string resolved in the user's language (see
+                    // localizedAppContext()).
+                    val appContext = localizedAppContext()
+                    val failureMessage = when ((error as? AppUpdateException)?.code) {
+                        AppUpdateErrorCode.DOWNLOAD_FAILED, AppUpdateErrorCode.CONNECTION ->
+                            appContext.getString(R.string.native_update_download_failed)
+                        else -> appContext.getString(R.string.native_update_verify_failed)
+                    }
                     _state.update {
                         it.copy(
                             appUpdate = it.appUpdate.copy(
                                 downloading = false,
                                 preparedApkPath = null,
-                                errorMessage = (error as? app.opah.tv.data.update.AppUpdateException)?.message
-                                    ?: getApplication<Application>().getString(R.string.native_update_verify_failed),
+                                errorMessage = failureMessage,
                             ),
                         )
                     }

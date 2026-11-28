@@ -212,6 +212,10 @@ internal class NativeHomeAssistantSetup(
         if (embedded) {
             root.setBackgroundColor(Color.TRANSPARENT)
             root.setPadding(activity.dp(2), 0, activity.dp(2), activity.dp(2))
+            // Build 31: lets the settings surface recognise this form so
+            // Left/Back inside it can return focus to the Home Assistant
+            // category row instead of going to Frigate.
+            root.tag = "ha:setup"
         }
         connection.loadState()
         val saved = runCatching { readSavedSession() }.getOrNull()
@@ -230,6 +234,7 @@ internal class NativeHomeAssistantSetup(
         if (!setupOnly && manageNotificationPause != null) form.addView(button(activity.getString(R.string.ha_setup_pause_all)) { manageNotificationPause.invoke() })
         if (!setupOnly) form.addView(label(activity.getString(R.string.ha_setup_messages_hint), 12f))
         if (!embedded) root.addView(button(activity.getString(R.string.ha_setup_done)) { dialog?.dismiss() })
+        if (embedded) applyEmbeddedGlassTextColors(form)
         root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) = Unit
             override fun onViewDetachedFromWindow(v: View) {
@@ -240,7 +245,16 @@ internal class NativeHomeAssistantSetup(
         resize(login = false)
         scope.launch { connection.state.collect { if (browser == null) render() } }
         render()
-        if (saved == null) address.requestFocus() else enabled.requestFocus()
+        // Build 31: only auto-focus a field when this form is a standalone
+        // dialog opened for entry. Embedded in the Connections page, the
+        // form used to steal focus into the Server address box the moment
+        // the Home Assistant category was shown (Down from Frigate landed
+        // in the edit box, and the category row could not be reached) —
+        // so embedded, leave focus on the category row; Right into the
+        // form focuses its first field explicitly instead.
+        if (!embedded) {
+            if (saved == null) address.requestFocus() else enabled.requestFocus()
+        }
     }
 
     fun close() {
@@ -259,6 +273,28 @@ internal class NativeHomeAssistantSetup(
     }
 
     private fun allowed() = !closed && canManage()
+
+    /**
+     * Build 31: embedded in the Connections page the form sits on the
+     * translucent liquid-glass detail panel, where dark palette text reads
+     * as black labels (e.g. 服务器地址) — so embedded text uses the glass
+     * tokens instead. The standalone dialog keeps palette text for its
+     * opaque panel. This runs here, not in the label()/field()/button()
+     * helpers, which run at construction before `embedded` is known.
+     */
+    private fun applyEmbeddedGlassTextColors(view: View) {
+        when (view) {
+            is EditText -> {
+                view.setTextColor(NativeTheme.palette.glassText)
+                view.setHintTextColor(NativeTheme.palette.glassSecondaryText)
+            }
+            is Button -> view.setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
+            is TextView -> view.setTextColor(NativeTheme.palette.glassText)
+        }
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) applyEmbeddedGlassTextColors(view.getChildAt(index))
+        }
+    }
     val signingIn: Boolean get() = browser != null || !connection.hasSession() && connection.state.value.phase == HomeAssistantConnectionPhase.CONNECTING
     fun leaveSetupStep() {
         signInJob?.cancel(); signInJob = null
@@ -329,6 +365,11 @@ internal class NativeHomeAssistantSetup(
         formScroll.visibility = View.GONE
         status.text = activity.getString(R.string.ha_setup_sign_in_page)
         val web = try { WebView(activity).apply {
+            // Build 31: lets the settings surface tell the sign-in browser
+            // apart from the form, so Back while signing in still reaches
+            // the controller (end sign-in) instead of returning to the
+            // category row.
+            tag = "ha:browser"
             setBackgroundColor(Color.WHITE)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true

@@ -51,6 +51,7 @@
         android:layout_height="match_parent"
         android:layout_marginStart="88dp"
         android:background="#73000000"
+        android:elevation="5dp"
         android:importantForAccessibility="no"
         android:visibility="gone" />
 

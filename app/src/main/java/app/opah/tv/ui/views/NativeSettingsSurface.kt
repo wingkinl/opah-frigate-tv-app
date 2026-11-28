@@ -403,6 +403,17 @@ internal class NativeSettingsSurface(
             when {
                 focused != null && categoryList.isAncestorOf(focused) -> {
                     when (event.keyCode) {
+                        KeyEvent.KEYCODE_DPAD_LEFT -> {
+                            // Build 31: do NOT let the event fall through to
+                            // the RecyclerView — it treats directional keys
+                            // as scroll input and can swallow Left, so the
+                            // root layout would never see it and the nav rail
+                            // would never open over Settings. Reporting it
+                            // unhandled lets the root open the rail. Category
+                            // rows are plain actions with no Left behaviour
+                            // of their own, so nothing is skipped.
+                            return false
+                        }
                         KeyEvent.KEYCODE_DPAD_RIGHT -> {
                             val categoryKey = focused.tag as? String ?: return true
                             if (categoryKey != selectedCategoryKey) {
@@ -539,21 +550,60 @@ internal class NativeSettingsSurface(
                     rememberedDetailKey = tag ?: rememberedDetailKey
                     val inAppearance = tag?.startsWith("appearance:") == true
                     val isTrack = tag?.startsWith("appearance:track:") == true
-                    if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && inAppearance && !isTrack) {
-                        // Zone navigation: Left anywhere in the Appearance
-                        // editor returns focus to the section it was entered
-                        // from. Before build 30 only the SYSTEM mode swatch
-                        // did this; every other control fell through to the
-                        // framework's geometric focus search, which lands on
-                        // whichever category row sits at the same height —
-                        // e.g. 服务器 (SYSTEM) from a mid-page control.
-                        // Colour tracks are the exception: like ADJUSTMENT
-                        // rows in the standard pane, they use Left/Right to
-                        // adjust, so their own onKeyDown keeps the press.
-                        // Other custom detail content (About, guided setup,
-                        // Home Assistant setup) keeps its own handling.
-                        focusSelectedCategory(null)
-                        return true
+                    if (inAppearance && !isTrack &&
+                        (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT)
+                    ) {
+                        // Build 31: the theme-mode and wallpaper choices are
+                        // horizontal rows — Left/Right must move to the
+                        // adjacent choice IN THE SAME ROW (e.g. from
+                        // 电影感/Cinematic, Left -> 关/Off, Right -> 月夜/
+                        // Moonlit), not exit the pane. Only at the row's
+                        // edge does Left return to the section bar; Right
+                        // on the last choice stays put. Colour tracks keep
+                        // their own Left/Right adjustment (see isTrack).
+                        if (tag?.startsWith("appearance:mode:") == true ||
+                            tag?.startsWith("appearance:wallpaper:") == true
+                        ) {
+                            val forward = event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
+                            if (focusHorizontalAppearanceChoice(focused, forward)) return true
+                            if (!forward) focusSelectedCategory(null)
+                            return true
+                        }
+                        if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                            // Zone navigation: Left anywhere else in the
+                            // Appearance editor returns focus to the section
+                            // it was entered from. Before build 30 only the
+                            // SYSTEM mode swatch did this; every other
+                            // control fell through to the framework's
+                            // geometric focus search, which lands on
+                            // whichever category row sits at the same height —
+                            // e.g. 服务器 (SYSTEM) from a mid-page control.
+                            // Colour tracks are the exception: like ADJUSTMENT
+                            // rows in the standard pane, they use Left/Right to
+                            // adjust, so their own onKeyDown keeps the press.
+                            // Other custom detail content (About, guided setup,
+                            // Home Assistant setup) keeps its own handling.
+                            focusSelectedCategory(null)
+                            return true
+                        }
+                    }
+                    // Build 31: the Home Assistant setup form (Connections)
+                    // has its own back flow in the controller, but Left/Back
+                    // while inside the form must return focus to the Home
+                    // Assistant category row — not jump to Frigate (Back
+                    // through navigation history) or get stuck. The
+                    // sign-in WebView is the exception: while it is open,
+                    // Back must still reach the controller so it can end
+                    // the sign-in instead.
+                    if (currentDetailContent?.tag == "ha:setup" &&
+                        (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || event.keyCode == KeyEvent.KEYCODE_BACK)
+                    ) {
+                        val browserOpen = (currentDetailContent as? ViewGroup)
+                            ?.findViewWithTag<View>("ha:browser") != null
+                        if (!browserOpen) {
+                            focusSelectedCategory(null)
+                            return true
+                        }
                     }
                 }
             }
@@ -588,6 +638,21 @@ internal class NativeSettingsSurface(
             }
         }
         detailHost.invalidate()
+    }
+
+    private fun focusHorizontalAppearanceChoice(focused: View, forward: Boolean): Boolean {
+        val row = focused.parent as? ViewGroup ?: return false
+        val currentIndex = row.indexOfChild(focused)
+        if (currentIndex < 0) return false
+        val positions = if (forward) {
+            (currentIndex + 1) until row.childCount
+        } else {
+            currentIndex - 1 downTo 0
+        }
+        val target = positions
+            .map(row::getChildAt)
+            .firstOrNull { it.isFocusable && it.isEnabled && it.isVisible }
+        return target?.requestFocus() == true
     }
 
     private fun focusHorizontalDetailTab(focused: View, forward: Boolean): Boolean {
@@ -737,7 +802,7 @@ internal class NativeSettingsSurface(
  * category and detail columns is always an explicit left/right action, which
  * prevents a list boundary from unexpectedly sending focus across the page.
  */
-private class NativeSettingsColumn(context: android.content.Context) : RecyclerView(context) {
+internal class NativeSettingsColumn(context: android.content.Context) : RecyclerView(context) {
     var focusUpTarget: View? = null
     private var preserveScrollOnFocus = false
 

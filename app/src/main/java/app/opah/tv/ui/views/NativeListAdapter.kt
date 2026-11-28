@@ -30,7 +30,14 @@ internal fun RecyclerView.focusRow(position: Int): Boolean {
     val itemId = adapter?.takeIf { it.hasStableIds() }?.getItemId(position)
     post {
         if (position < (adapter?.itemCount ?: 0) && (itemId == null || adapter?.getItemId(position) == itemId)) {
-            findViewHolderForAdapterPosition(position)?.itemView?.requestFocus()
+            val target = findViewHolderForAdapterPosition(position)?.itemView ?: return@post
+            // Build 31: the posted requestFocus() used to trigger the layout
+            // manager's onRequestChildFocus, which scrolled a second time
+            // after scrollToPosition() — the double-scroll jitter seen when
+            // scrolling back up the section list. Focus without scrolling:
+            // scrollToPosition() already put the row in view, so there must
+            // be only one scroll.
+            if (this is NativeSettingsColumn) focusWithoutScrolling(target) else target.requestFocus()
         }
     }
     return true
@@ -115,7 +122,7 @@ internal class NativeListAdapter(
     }
 
     fun isFocusableRow(item: NativeRowModel): Boolean = item.focusable ||
-        (focusInformationRows && item.enabled && item.kind in READING_ROW_KINDS)
+        (focusInformationRows && item.enabled && item.kind in FOCUSABLE_READING_ROW_KINDS)
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         return when (viewType) {
@@ -271,7 +278,14 @@ internal class NativeListAdapter(
                             TextView(itemView.context).apply {
                                 text = metric.value
                                 textSize = 25f
-                                setTextColor(NativeTheme.palette.text)
+                                // Build 31: glass tokens, not palette.text —
+                                // the dashboard row sits on the translucent
+                                // liquid-glass detail panel (its opaque
+                                // panel background is overwritten by the
+                                // scroll-region background for reading rows),
+                                // where dark palette text read as black
+                                // labels (e.g. the "1天" uptime).
+                                setTextColor(NativeTheme.palette.glassText)
                                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                                 maxLines = 2
                             },
@@ -280,7 +294,7 @@ internal class NativeListAdapter(
                             TextView(itemView.context).apply {
                                 text = metric.label
                                 textSize = 13f
-                                setTextColor(NativeTheme.palette.secondaryText)
+                                setTextColor(NativeTheme.palette.glassSecondaryText)
                                 showColorIndicator(metric.color)
                             },
                         )
@@ -472,14 +486,10 @@ internal class NativeListAdapter(
                 affordance.setPadding(0, 0, 0, 0)
                 affordance.setOnClickListener(null)
                 affordance.onFocusChangeListener = null
-                if (item.kind == NativeRowKind.TOGGLE) {
-                    affordance.background = GradientDrawable().apply {
-                        cornerRadius = itemView.context.dp(14).toFloat()
-                        setColor(if (item.selected) palette.panelSelected else palette.panel)
-                        setStroke(itemView.context.dp(1), if (item.selected) palette.focus else palette.divider)
-                    }
-                    affordance.setPadding(itemView.context.dp(10), itemView.context.dp(4), itemView.context.dp(10), itemView.context.dp(4))
-                }
+                // Build 31: no rounded box around the on/off text. The
+                // affordance is text only now; its colour already follows
+                // the row's focus state via applyLabelColors() (dark on the
+                // white focus plate, near-white otherwise).
             }
             val requestedThumbnail = item.thumbnail?.cacheKey
             if (thumbnail.tag != requestedThumbnail) thumbnail.setImageDrawable(null)
@@ -622,6 +632,22 @@ internal class NativeListAdapter(
     private companion object {
         val READING_ROW_KINDS = setOf(
             NativeRowKind.INFORMATION, NativeRowKind.VISUAL, NativeRowKind.DASHBOARD, NativeRowKind.SECTION,
+        )
+        /**
+         * Build 31: read-only INFORMATION rows are NOT focusable, even in
+         * panes that focus reading rows. They show a bare focus stroke
+         * (the scroll-region background) instead of the white plate, and
+         * tapping one does nothing — so focus must skip them and land on
+         * the first actionable item instead (e.g. on Connections/Frigate,
+         * Right used to land on the 服务器 info row and show only a black
+         * frame). VISUAL/DASHBOARD/SECTION stay as before; DASHBOARD and
+         * SECTION are built with enabled=false, so in practice only VISUAL
+         * (meter) rows take focus through this branch. Panes with no
+         * focusable rows at all fall back to focusing the detail list
+         * itself, which stays scrollable (see NativeSettingsSurface).
+         */
+        val FOCUSABLE_READING_ROW_KINDS = setOf(
+            NativeRowKind.VISUAL, NativeRowKind.DASHBOARD, NativeRowKind.SECTION,
         )
     }
 }

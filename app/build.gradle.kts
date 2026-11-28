@@ -74,6 +74,15 @@ android {
         // CI run number (0 for local builds); the in-app updater compares it
         // against the latest release's run number for same-version rebuilds.
         buildConfigField("int", "GITHUB_RUN_NUMBER", githubRunNumber.toString())
+        // Build date in the user's timezone (Asia/Shanghai; the CI runner is
+        // UTC). The GitHub Release is published by the same workflow run
+        // minutes after the build, so the build date IS the release date
+        // shown next to the installed version in Settings/Update.
+        buildConfigField(
+            "String",
+            "BUILD_DATE",
+            "\"" + java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")).toString() + "\"",
+        )
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

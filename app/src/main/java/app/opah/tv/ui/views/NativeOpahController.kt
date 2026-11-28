@@ -2544,7 +2544,12 @@ internal class NativeOpahController(
                 info(
                     "update:version",
                     activity.getString(R.string.native_installed_version),
-                    displayedVersionName(),
+                    // Build 31: show the release date next to the installed
+                    // version. The build date IS the release date: the
+                    // GitHub Release is published by the same workflow run
+                    // minutes after the build (BuildConfig.BUILD_DATE, in
+                    // Asia/Shanghai). Local builds show their local date.
+                    installedVersionDetail(),
                     if (update.updateAvailable) activity.getString(R.string.native_update_ready) else activity.getString(R.string.native_current),
                 ),
             )
@@ -2615,7 +2620,6 @@ internal class NativeOpahController(
             activity = activity,
             initialState = uiState,
             onMode = viewModel::updateAppearance,
-            onColors = viewModel::updateCustomTheme,
             onReducedMotion = viewModel::updateReducedMotion,
             onHighContrast = viewModel::updateHighContrast,
             onSubtleRoundedCorners = viewModel::updateSubtleRoundedCorners,
@@ -5092,6 +5096,23 @@ internal class NativeOpahController(
     private fun displayedVersionName(): String =
         if (BuildConfig.DOCUMENTATION_MODE) BuildConfig.VERSION_NAME.removeSuffix("-documentation")
         else BuildConfig.VERSION_NAME
+
+    /** Installed version with its release (build) date, e.g. "0.7.5 (build 30) • Released 2026-11-28". */
+    private fun installedVersionDetail(): String =
+        if (BuildConfig.GITHUB_RUN_NUMBER > 0) {
+            activity.getString(
+                R.string.native_update_installed_detail_build,
+                displayedVersionName(),
+                BuildConfig.GITHUB_RUN_NUMBER,
+                BuildConfig.BUILD_DATE,
+            )
+        } else {
+            activity.getString(
+                R.string.native_update_installed_detail,
+                displayedVersionName(),
+                BuildConfig.BUILD_DATE,
+            )
+        }
 
     private fun ensurePlaybackCompatibilityChoicesLoaded(state: Phase0UiState) {
         val profile = state.activeProfile ?: return

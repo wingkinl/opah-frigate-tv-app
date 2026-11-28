@@ -1641,7 +1641,7 @@ internal fun UpdateSettingsScreen(
             title = appUpdateStatusTitle(update),
             subtitle = stringResource(R.string.settings_nothing_downloads_or_installs_automatically),
         ) {
-            ReadOnlyValue(stringResource(R.string.settings_installed), installedAppVersionLabel())
+            ReadOnlyValue(stringResource(R.string.settings_installed), installedAppVersionDetail())
             update.latestVersion?.let { ReadOnlyValue(stringResource(R.string.native_available_3), it) }
             update.statusMessage?.let { ScreenMessage(it, isError = false) }
             update.errorMessage?.let { ScreenMessage(it, isError = true) }
@@ -1803,6 +1803,24 @@ private const val MAX_RELEASE_NOTE_DISPLAY_LENGTH = 16_000
 internal fun installedAppVersionLabel(versionName: String = BuildConfig.VERSION_NAME): String =
     AppVersion.parse(versionName)?.canonical ?: versionName
 
+/** Installed version with its release (build) date — the build date IS the
+ * release date, since the GitHub Release is published by the same workflow
+ * run minutes after the build (BuildConfig.BUILD_DATE, Asia/Shanghai). */
+@Composable
+internal fun installedAppVersionDetail(versionName: String = BuildConfig.VERSION_NAME): String {
+    val version = installedAppVersionLabel(versionName)
+    return if (BuildConfig.GITHUB_RUN_NUMBER > 0) {
+        stringResource(
+            R.string.native_update_installed_detail_build,
+            version,
+            BuildConfig.GITHUB_RUN_NUMBER,
+            BuildConfig.BUILD_DATE,
+        )
+    } else {
+        stringResource(R.string.native_update_installed_detail, version, BuildConfig.BUILD_DATE)
+    }
+}
+
 @Composable
 internal fun appUpdateStatusTitle(update: AppUpdateUiState): String = when {
     update.updateAvailable -> stringResource(R.string.settings_update_available)
@@ -1830,21 +1848,15 @@ internal fun AppearanceSettingsScreen(
     ) {
         SettingsSection(stringResource(R.string.settings_theme), stringResource(R.string.settings_use_the_device_setting_or_choose_light_or_dark)) {
             ChoiceRow(
-                values = AppearanceMode.entries,
+                // Build 31: only System / Light / Dark are offered; the
+                // custom-colour section below was removed with them.
+                values = listOf(AppearanceMode.SYSTEM, AppearanceMode.LIGHT, AppearanceMode.DARK),
                 selected = state.settings.appearanceMode,
                 label = { it.name.lowercase().replaceFirstChar(Char::uppercase) },
                 keyPrefix = "settings:appearance",
                 onSelect = onAppearance,
                 externalFocusRequester = initialFocusRequester,
             )
-        }
-        if (state.settings.appearanceMode == AppearanceMode.CUSTOM) {
-            SettingsSection(
-                stringResource(R.string.settings_color_style),
-                stringResource(R.string.settings_start_with_a_style_then_use_left_and_right_to_ma),
-            ) {
-                ThemeColorEditor(state.settings.customThemeColors, onCustomTheme)
-            }
         }
         // ChoiceRow's label is a plain (T) -> String lambda, so resolve the
         // option labels here in the composable body first.
