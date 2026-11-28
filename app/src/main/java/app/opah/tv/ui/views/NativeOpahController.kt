@@ -170,6 +170,12 @@ internal class NativeOpahController(
     private val navigationItems: LinearLayout = root.findViewById(R.id.native_nav_items)
     private val navViews = linkedMapOf<NativeDestination, TextView>()
     private val focusMemory = mutableMapOf<String, String>()
+    // Detail rows last pushed to the settings pane. A settings update can
+    // orphan the focused detail row (it becomes disabled or is removed, e.g.
+    // the Download row once the update is ready); the remembered rows let
+    // showSettingsPane tell that apart from the user deliberately moving
+    // back to the category list with Left.
+    private var lastSettingsDetailRows: List<NativeRowModel> = emptyList()
     private var homeBookmark: NativeHomeBookmark? = null
     private var settingsPosition: NativeSettingsPosition? = null
     private var connectionsPosition: NativeSettingsPosition? = null
@@ -2538,8 +2544,14 @@ internal class NativeOpahController(
                     "update:check",
                     if (update.checking) "Checking for updates" else "Check again",
                     "Stay on this page while Opah checks",
-                    enabled = !update.checking,
-                ) { viewModel.checkForUpdates(forceRefresh = true) },
+                ) {
+                    // The row deliberately stays enabled while a check runs.
+                    // Disabling the focused row makes Android drop focus from
+                    // it, and the framework's fallback lands on the first
+                    // category row (Appearance) instead of staying in the
+                    // detail pane, so a repeat tap is ignored instead.
+                    if (!update.checking) viewModel.checkForUpdates(forceRefresh = true)
+                },
             )
             update.statusMessage?.let { message ->
                 add(
@@ -2796,9 +2808,19 @@ internal class NativeOpahController(
                 )
             }
             add(section("playback:opening", "When video opens", "These choices apply next time video opens"))
+            // The toggle is shown whenever this server can offer automatic
+            // recovery, without waiting for the snapshot version. The version
+            // is still enforced where the fallback is actually used (the
+            // playback planner and the authenticated-live preparation both
+            // require a known Frigate 0.18.2+), so showing the toggle early
+            // cannot enable an unsupported fallback. Gating visibility on the
+            // snapshot hid the toggle exactly when it was needed most: until
+            // background enrichment finishes, the snapshot reports version
+            // "Loading" with no stream metadata, so on a device where the
+            // connection is already struggling (e.g. the emulator, where
+            // RTSP cannot work) the user could never turn the fallback on.
             if (state.savedProfile != null && state.savedProfile == state.activeProfile &&
-                app.opah.tv.data.automaticLiveRecoveryBinding(state.savedProfile) != null &&
-                state.snapshot?.frigateVersion?.let { app.opah.tv.playback.supportsAuthorizedHttpsLive(it) } == true) {
+                app.opah.tv.data.automaticLiveRecoveryBinding(state.savedProfile) != null) {
                 add(toggle("playback:automatic-connection", "Try another connection automatically",
                     state.automaticLiveRecovery.enabledFor(state.savedProfile),
                     description = "For this server · When supported, try another connection before using a smaller stream") {
@@ -4486,9 +4508,21 @@ internal class NativeOpahController(
             detailContent = detailContent,
         )
         if (activeSurfaceKey == "settings:pane" && activeSettings != null) {
-            activeSettings?.update(paneState)
+            val surface = activeSettings
+            // If this update itself orphans the focused detail row, the
+            // framework drops focus onto the first category row and the
+            // surface's own restore declines to take it back (it bails out
+            // once the category list has focus). Put it back in the detail
+            // pane once the new list has landed.
+            val orphanedDetailKey = orphanedSettingsDetailFocus(rows)
+            surface?.update(paneState)
+            lastSettingsDetailRows = rows
+            if (orphanedDetailKey != null && surface != null) {
+                restoreOrphanedSettingsDetailFocus(surface, orphanedDetailKey)
+            }
             return
         }
+        lastSettingsDetailRows = rows
         clearActiveSurface()
         setContentInsets(fullScreen = false)
         activeSurfaceKey = "settings:pane"
@@ -4506,6 +4540,64 @@ internal class NativeOpahController(
         activeSettings = surface
         contentHost.removeAllViews()
         contentHost.addView(surface, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    }
+
+    /**
+     * The key of the detail row that held focus before this settings update,
+     * if the update itself makes that row unfocusable or removes it. Returns
+     * null when focus was already in the category list (an explicit Left
+     * move, which must never be undone), when focus was on a tab or custom
+     * detail content rather than a detail row, or when the focused row
+     * survives the update unchanged.
+     */
+    private fun orphanedSettingsDetailFocus(newRows: List<NativeRowModel>): String? {
+        val focusedKey = contentHost.findFocus()?.tag as? String ?: return null
+        if (focusedKey.startsWith("settings:category:")) return null
+        if (lastSettingsDetailRows.none { it.key == focusedKey }) return null
+        val replacement = newRows.firstOrNull { it.key == focusedKey }
+        if (replacement != null && isSettingsDetailFocusable(replacement)) return null
+        return focusedKey
+    }
+
+    /** Mirrors the detail list's focusability: rows plus readable rows. */
+    private fun isSettingsDetailFocusable(row: NativeRowModel): Boolean =
+        row.focusable || (row.enabled && row.kind in setOf(
+            NativeRowKind.INFORMATION,
+            NativeRowKind.VISUAL,
+            NativeRowKind.DASHBOARD,
+            NativeRowKind.SECTION,
+        ))
+
+    /**
+     * Returns focus to the detail pane after a settings update orphaned it.
+     * Only fires while focus is still sitting on a category row (i.e. the
+     * update really did steal it); if the user has since moved focus
+     * somewhere sensible, or left this settings page, nothing happens. The
+     * delay lets the list's async diff land first, with one retry if the
+     * replacement row is not focusable yet.
+     */
+    private fun restoreOrphanedSettingsDetailFocus(
+        surface: NativeSettingsSurface,
+        orphanedKey: String,
+        attempt: Int = 0,
+    ) {
+        val expectedRoute = route
+        contentHost.postDelayed({
+            if (activeSettings !== surface || route != expectedRoute) return@postDelayed
+            val focusedKey = contentHost.findFocus()?.tag as? String
+            if (focusedKey == null || !focusedKey.startsWith("settings:category:")) return@postDelayed
+            val currentRows = lastSettingsDetailRows
+            val targetKey = currentRows.firstOrNull { it.key == orphanedKey }
+                ?.takeIf(::isSettingsDetailFocusable)?.key
+                ?: currentRows.firstOrNull(::isSettingsDetailFocusable)?.key
+                ?: return@postDelayed
+            val target = contentHost.findViewWithTag<View>(targetKey)
+            if (target?.isFocusable == true && target.isEnabled) {
+                target.requestFocus()
+            } else if (attempt == 0) {
+                restoreOrphanedSettingsDetailFocus(surface, orphanedKey, attempt = 1)
+            }
+        }, if (attempt == 0) 150L else 250L)
     }
 
     private fun requestRememberedOrFirstFocus(rows: List<NativeRowModel>) {

@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_live_video_size_unsupported">此视频流过大，电视无法播放</string>
+    <string name="native_live_badge">直播</string>
+    <string name="tv_alert_interaction_hint">按“下”查看操作 · 按“返回”关闭</string>
+    <string name="app_name">Opah</string>
+    <string name="native_frigate_connection">Frigate 连接</string>
+    <string name="native_connection_privacy_help">请输入打开 Frigate 用的地址 · 服务器信息仅保存在本台电视上</string>
+    <string name="native_unauthenticated_port_warning">无账号 · 此连接拥有 Frigate 的全部访问权限 · 仅在受信任的私人网络中使用</string>
+    <string name="native_playback_starting">正在启动视频</string>
+    <string name="native_playback_start_failed">无法启动视频</string>
+    <string name="native_live_start_failed">无法启动直播</string>
+    <string name="native_playback_loading">正在加载视频</string>
+    <string name="native_playback_finished">播放已结束</string>
+    <string name="native_playback_failed">无法播放视频</string>
+    <string name="native_playback_seek_help">按左/右键快进或快退 10 秒</string>
+    <string name="native_playback_seek_unavailable">此录像暂不支持快进/快退</string>
+    <string name="native_playback_progress">%1$s / %2$s</string>
+    <string name="native_picture_in_picture_unavailable">画中画不可用</string>
+    <string name="native_live_video_route">直播视频地址</string>
+    <string name="native_live_video_route_help">直播视频通常使用 Frigate 地址 · 仅当网络需要其他主机或 RTSP 端口时才更改</string>
+    <string name="native_separate_live_video_help">仅当直播视频需要连接与上方 Frigate 地址不同的主机或端口时使用</string>
+    <string name="native_default_rtsp_port" translatable="false">8554</string>
+    <string name="native_time_picker_selected_time">%1$d:%2$02d %3$s</string>
+    <string name="native_time_picker_hour">小时     %1$d     ‹  ›</string>
+    <string name="native_time_picker_minute">分钟     %1$02d     ‹  ›</string>
+    <string name="native_time_picker_time_of_day">时段     %1$s     ‹  ›</string>
+    <string name="native_time_picker_help">选择一行，然后按左键或右键精确调整</string>
+    <string name="native_reading_help">按上/下键阅读 · 按“选择”继续</string>
+    <string name="native_pin_length_help">请输入 4 到 8 位数字</string>
+    <string name="native_activity_title">动态</string>
+    <string name="native_motion_choose_camera">1  选择摄像头</string>
+    <string name="native_motion_choose_area">2  在画面上选择区域</string>
+    <string name="native_motion_selected_area">已选：%1$s</string>
+    <string name="native_motion_find">查找动态</string>
+    <string name="native_motion_cancel_search">取消搜索</string>
+    <string name="native_motion_results_title">已找到动态</string>
+    <plurals name="native_motion_results_count">
+        <item quantity="one">已找到动态  %1$d</item>
+        <item quantity="other">已找到动态  %1$d</item>
+    </plurals>
+    <plurals name="native_camera_selection_count">
+        <item quantity="one">请选择 2 到 4 个摄像头 · 已选 %1$d 个</item>
+        <item quantity="other">请选择 2 到 4 个摄像头 · 已选 %1$d 个</item>
+    </plurals>
+    <string name="native_state_on">开</string>
+    <string name="native_state_off">关</string>
+    <string name="native_reduce_motion_state">减少动态效果   %1$s</string>
+    <string name="native_high_contrast_state">高对比度   %1$s</string>
+    <string name="native_extra_rounding_state">更大圆角   %1$s</string>
+    <string name="native_reduce_transparency_state">减少透明效果   %1$s</string>
+    <string name="ha_action_title">Home Assistant 请求</string>
+    <string name="ha_action_selected">已选请求：%1$s</string>
+    <string name="ha_action_pin">请输入 Opah PIN 以授权此请求</string>
+    <string name="ha_action_confirm">此按钮的功能由 Home Assistant 决定</string>
+    <string name="ha_action_pin_empty">○ ○ ○ ○</string>
+    <string name="ha_action_clear">清除</string>
+    <string name="ha_action_delete">删除</string>
+    <string name="ha_action_send">发送请求</string>
+    <string name="ha_action_cancel">取消</string>
+    <string name="ha_action_pin_failed">PIN 验证失败，请检查 PIN 或稍后再试</string>
+    <string name="ha_action_sending">正在发送请求</string>
+    <string name="native_live_missing_setup">摄像头未提供建立此连接所需的设置信息</string>
+    <string name="native_live_missing_video_setup">摄像头未提供建立此连接所需的视频设置信息</string>
+    <string name="native_live_access_changed">访问权限已变更，播放已停止</string>
+    <string name="native_https_title">直播视频</string>
+    <string name="native_https_connecting">正在连接摄像头</string>
+    <string name="native_https_unavailable">此摄像头没有其他可用连接</string>
+    <string name="native_local_live_unavailable">此连接仅在受信任的本地网络中可用</string>
+    <string name="native_https_timeout">摄像头未能及时开始或继续播放</string>
+    <string name="native_https_cleanup_failed">请先关闭并重新打开 Opah，再播放其他视频</string>
+    <string name="native_https_busy">另一个视频仍在关闭中</string>
+    <string name="native_https_failed">无法播放此摄像头</string>
+</resources>

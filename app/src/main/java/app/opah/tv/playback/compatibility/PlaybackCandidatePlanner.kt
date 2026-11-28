@@ -216,6 +216,16 @@ class PlaybackCandidatePlanner {
         ) return current.copy(alternativeConnection = true, origin = CandidateOrigin.SAFE_FALLBACK,
             knownGoodRecordGeneration = null)
 
+        // NAT symptom: the RTSP handshake succeeds but no RTP media arrives, so the first
+        // frame never appears. Offer the plain-TCP alternative connection (MSE) the same way
+        // as the missing-RTSP-setup branch; the Frigate 0.18.2+ version gate is still
+        // enforced downstream, so this only offers MSE as a candidate.
+        if (!current.alternativeConnection && failure.category == FailureCategory.FIRST_FRAME_TIMEOUT &&
+            current.sourceScope in plan.automaticAlternativeSources &&
+            attempted.none { it.alternativeConnection && it.routeId == current.routeId && it.streamId == current.streamId }
+        ) return current.copy(alternativeConnection = true, origin = CandidateOrigin.SAFE_FALLBACK,
+            knownGoodRecordGeneration = null)
+
         return plan.candidates
             .withIndex()
             .asSequence()
