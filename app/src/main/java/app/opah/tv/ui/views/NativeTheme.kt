@@ -10,6 +10,7 @@ import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
 import android.util.TypedValue
 import android.view.View
@@ -287,23 +288,69 @@ internal fun Context.nativeGlassOverlayBackground(): Drawable = GradientDrawable
 }
 
 /**
- * Liquid-glass chrome for the player bottom bar and the event rail: a very
- * translucent fill with a bright top sheen, a thin light border and a large
- * radius. True backdrop blur is unavailable on API 30 (the Shield runs
- * Android 11), so the glass look comes from translucency + border +
- * highlight, not real blur. Text over it needs a shadow to stay readable
- * over bright video.
+ * Liquid-glass chrome for the live player: a layered drawable that reads as
+ * Apple's Liquid Glass without real backdrop blur (unavailable on API 30 —
+ * the Shield runs Android 11), so the effect comes from translucency +
+ * light, not blur. The layers, bottom to top:
+ * - a gradient border, bright and luminous along the top edge and fading to
+ *   a faint rim at the bottom (the light-catching rim of the glass);
+ * - a vertical fill gradient, luminous at the top and settling to a deeper
+ *   tint at the bottom, so the panel reads as curved glass while the video
+ *   behind stays visible through the clear mid;
+ * - a specular sheen that catches the top edge and fades out partway down;
+ * - a faint inner glow refracted along the bottom edge.
+ * The border is a 1dp ring of the gradient layer showing through an inset
+ * fill. Text over it needs a shadow to stay readable over bright video.
+ * A true drop shadow is not possible inside the drawable bounds (it would
+ * need View elevation, which would change Z-order); the bright rim and the
+ * deeper base give the lift instead.
  */
-internal fun Context.nativeLiquidGlassBackground(): Drawable = GradientDrawable(
-    GradientDrawable.Orientation.TOP_BOTTOM,
-    intArrayOf(
-        0x40FFFFFF, // top sheen: white at ~25%
-        0x2B141C27, // mid: dark overlay tone at ~17%
-        0x4D141C27, // bottom: dark overlay tone at ~30%
-    ),
-).apply {
-    cornerRadius = dp(24).toFloat()
-    setStroke(dp(1), 0x66FFFFFF)
+internal fun Context.nativeLiquidGlassBackground(): Drawable {
+    val radius = dp(24).toFloat()
+    val border = GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(
+            0xE6FFFFFF.toInt(), // top rim: white at ~90%
+            0x80FFFFFF.toInt(), // white at ~50%
+            0x47FFFFFF, // white at ~28%
+            0x2EFFFFFF, // bottom rim: white at ~18%
+        ),
+    ).apply { cornerRadius = radius }
+    val fill = GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(
+            0x59FFFFFF, // top: white at ~35%, luminous
+            0x24141C27, // upper mid: dark overlay tone at ~14%, clear
+            0x33141C27, // lower mid: dark overlay tone at ~20%
+            0x52141C27, // bottom: dark overlay tone at ~32%, deeper base
+        ),
+    ).apply { cornerRadius = radius }
+    val specular = GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(
+            0xA6FFFFFF.toInt(), // top edge: white at ~65%, the specular rim
+            0x4DFFFFFF, // white at ~30%
+            0x0AFFFFFF, // white at ~4%
+            0x00FFFFFF, // transparent
+        ),
+    ).apply { cornerRadius = radius }
+    val bottomGlow = GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(
+            0x00FFFFFF, // transparent
+            0x00FFFFFF, // transparent
+            0x00FFFFFF, // transparent
+            0x26FFFFFF, // bottom edge: white at ~15%, refracted light
+        ),
+    ).apply { cornerRadius = radius }
+    return LayerDrawable(arrayOf<Drawable>(border, fill, specular, bottomGlow)).apply {
+        // Inset the fill and the highlights by the 1dp border width, so the
+        // gradient border layer shows through as a luminous rim.
+        val inset = dp(1)
+        setLayerInset(1, inset, inset, inset, inset)
+        setLayerInset(2, inset, inset, inset, inset)
+        setLayerInset(3, inset, inset, inset, inset)
+    }
 }
 
 /** Bottom scrim for hero tiles: title text stays readable over bright video. */

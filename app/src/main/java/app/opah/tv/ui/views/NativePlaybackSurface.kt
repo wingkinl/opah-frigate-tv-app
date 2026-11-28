@@ -277,6 +277,9 @@ internal class NativePlaybackSurface(
         setTypeface(typeface, android.graphics.Typeface.BOLD)
         setTextColor(Color.WHITE)
         gravity = Gravity.END
+        // The glass is far more translucent than the old overlay, so the
+        // clock needs the same shadow the title and status use.
+        setShadowLayer(5f, 0f, 2f, Color.BLACK)
     }
     private val progress = TextView(activity).apply {
         setTextColor(0xFFD7E1EE.toInt())
@@ -382,7 +385,10 @@ internal class NativePlaybackSurface(
         setTextColor(0xFFE6F0FB.toInt())
         // TV-readable: 16sp body text, wide enough for route and error lines.
         textSize = 16f
-        background = activity.nativeGlassOverlayBackground()
+        background = activity.nativeLiquidGlassBackground()
+        // The glass is far more translucent than the old overlay, so the
+        // text needs the same shadow the title and status use.
+        setShadowLayer(5f, 0f, 2f, Color.BLACK)
         setPadding(activity.dp(14), activity.dp(10), activity.dp(14), activity.dp(10))
         maxWidth = activity.dp(760)
         visibility = View.GONE
@@ -593,7 +599,7 @@ internal class NativePlaybackSurface(
                     NativePlaybackOverlayColumn(activity, minimumDp = 220, maximumDp = 680).apply {
                         orientation = LinearLayout.VERTICAL
                         setPadding(activity.dp(18), activity.dp(12), activity.dp(18), activity.dp(12))
-                        background = activity.nativeGlassOverlayBackground()
+                        background = activity.nativeLiquidGlassBackground()
                         addView(
                             LinearLayout(activity).apply {
                                 orientation = LinearLayout.HORIZONTAL
@@ -615,7 +621,7 @@ internal class NativePlaybackSurface(
                 addView(View(activity), LinearLayout.LayoutParams(0, 0, 1f))
                 addView(
                     LinearLayout(activity).apply {
-                        background = activity.nativeGlassOverlayBackground()
+                        background = activity.nativeLiquidGlassBackground()
                         setPadding(activity.dp(18), activity.dp(12), activity.dp(18), activity.dp(12))
                         addView(clockView)
                     },
@@ -627,7 +633,7 @@ internal class NativePlaybackSurface(
                 tag = "playback:heading"
                 orientation = LinearLayout.VERTICAL
                 setPadding(activity.dp(18), activity.dp(12), activity.dp(18), activity.dp(12))
-                background = activity.nativeGlassOverlayBackground()
+                background = activity.nativeLiquidGlassBackground()
                 addView(title)
                 addView(status)
             }
@@ -861,7 +867,7 @@ internal class NativePlaybackSurface(
                     gravity = Gravity.CENTER
                     isFocusable = true
                     isClickable = true
-                    background = activity.nativeGlassPanelBackground()
+                    background = activity.nativeLiquidGlassBackground()
                     foreground = activity.nativeFocusRingForeground()
                     setPadding(activity.dp(6), activity.dp(6), activity.dp(6), activity.dp(6))
                     contentDescription = "${item.label}, ${item.timeLabel}"
@@ -875,7 +881,7 @@ internal class NativePlaybackSurface(
                     val thumb = ImageView(activity).apply {
                         layoutParams = LinearLayout.LayoutParams(activity.dp(144), activity.dp(81))
                         scaleType = ImageView.ScaleType.CENTER_CROP
-                        background = activity.nativeGlassPanelBackground()
+                        background = activity.nativeLiquidGlassBackground()
                         clipToOutline = true
                     }
                     addView(thumb)
