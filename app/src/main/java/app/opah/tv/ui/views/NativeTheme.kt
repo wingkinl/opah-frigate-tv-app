@@ -287,22 +287,61 @@ internal fun Context.nativeGlassOverlayBackground(): Drawable = GradientDrawable
 }
 
 /**
- * Liquid-glass chrome for the player bottom bar and the event rail: a very
- * translucent dark fill, a thin light border and a large radius — no white
- * highlight on top. True backdrop blur is unavailable on API 30 (the Shield
- * runs Android 11), so the glass look comes from translucency + border, not
- * real blur. Text over it needs a shadow to stay readable over bright video.
+ * Liquid-glass chrome for the player bottom bar and the event rail, and for
+ * the Settings panels: a translucent dark fill, a thin light border and a
+ * large radius — no white highlight on top. True backdrop blur is unavailable
+ * on API 30 (the Shield runs Android 11), so the glass look comes from
+ * translucency + border, not real blur.
+ *
+ * Build 24 used a 17%/30% fill, which is far too transparent over a bright
+ * wallpaper: near-white text on it falls well below 4.5:1 contrast. Following
+ * aerial-tv (fallback glass 0xE6 ≈ 90% dark; panels sit on a frosted bitmap
+ * dimmed to half brightness), the fill is now ~55% top/mid and ~65% bottom,
+ * so the wallpaper still shows faintly through the panel but text reads.
+ * Reduced transparency / high contrast make it fully opaque, like
+ * nativeGlassPanelBackground — build 24 ignored those flags here.
  */
-internal fun Context.nativeLiquidGlassBackground(): Drawable = GradientDrawable(
-    GradientDrawable.Orientation.TOP_BOTTOM,
+internal fun Context.nativeLiquidGlassBackground(): Drawable {
+    if (NativeTheme.reducedTransparency || NativeTheme.highContrast) {
+        return GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(0xFF202733.toInt(), 0xFF141C27.toInt()),
+        ).apply {
+            cornerRadius = dp(24).toFloat()
+            setStroke(dp(1), 0x40FFFFFF)
+        }
+    }
+    return GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(
+            0x8C141C27, // top: dark overlay tone at ~55% (NO white)
+            0x8C141C27, // mid: dark overlay tone at ~55%
+            0xA6141C27, // bottom: dark overlay tone at ~65%
+        ),
+    ).apply {
+        cornerRadius = dp(24).toFloat()
+        setStroke(dp(1), 0x40FFFFFF)
+    }
+}
+
+/**
+ * The nav rail's background: a dark translucent glass that is the same in
+ * every appearance mode. It must NOT follow the palette: in the light palette
+ * panel is Color.WHITE, so nativeGlassPanelBackground() made the whole left
+ * bar white whenever Appearance was Light (or System resolving to light) —
+ * the white left bar the user reported in build 24. The rail's icons and
+ * labels are forced near-white to match (see NativeOpahController.styleRoot
+ * and updateNavigationAppearance).
+ */
+internal fun Context.nativeDarkRailBackground(): Drawable = GradientDrawable(
+    GradientDrawable.Orientation.TL_BR,
     intArrayOf(
-        0x2B141C27, // top: dark overlay tone at ~17% (NO white)
-        0x2B141C27, // mid: dark overlay tone at ~17%
-        0x4D141C27, // bottom: dark overlay tone at ~30%
+        ColorUtils.setAlphaComponent(0xFF141C27.toInt(), 230),
+        ColorUtils.setAlphaComponent(0xFF0A0E14.toInt(), 230),
     ),
 ).apply {
-    cornerRadius = dp(24).toFloat()
-    setStroke(dp(1), 0x66FFFFFF)
+    cornerRadius = dp(if (NativeTheme.subtleRoundedCorners) 24 else 20).toFloat()
+    setStroke(dp(1), ColorUtils.setAlphaComponent(Color.WHITE, 42))
 }
 
 /**
@@ -388,9 +427,13 @@ internal fun Context.nativeNavigationIcon(
     iconRes: Int,
     badgeText: String = "",
     centerDot: Boolean = false,
+    /** Rail icons are near-white even in the light palette: the rail is
+     * always dark glass (nativeDarkRailBackground), so palette text (dark in
+     * light mode) would be unreadable on it. */
+    tint: Int = NativeTheme.palette.text,
 ): Drawable {
     val icon = requireNotNull(getDrawable(iconRes)).mutate().apply {
-        setTint(NativeTheme.palette.text)
+        setTint(tint)
     }
     return if (badgeText.isBlank() && !centerDot) {
         icon

@@ -1351,6 +1351,10 @@ Audio decoders: %2$s</string>
     <string name="native_video_only">Video only</string>
     <string name="native_view_options">View options</string>
     <string name="native_wait_for_privacy_settings_to_load_or_reopen_opah">Wait for privacy settings to load, or reopen Opah</string>
+    <string name="native_wallpaper">Wallpaper</string>
+    <string name="native_wallpaper_cinematic">Cinematic</string>
+    <string name="native_wallpaper_dusk">Dusk</string>
+    <string name="native_wallpaper_moonlit">Moonlit</string>
     <string name="native_watch">Watch</string>
     <string name="native_watch_cameras_and_recordings_from_your_frigate_s">Watch cameras and recordings from your Frigate server</string>
     <string name="native_what_the_check_does">What the check does</string>

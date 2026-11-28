@@ -18,6 +18,17 @@
         android:scaleType="centerCrop"
         android:src="@drawable/app_wallpaper" />
 
+    <!-- Dim over the wallpaper (see native_wallpaper_dim.xml): aerial-style
+         home shading so text reads over the picture. Drawn above the
+         wallpaper ImageView, below the content host and nav rail; hidden
+         together with the wallpaper when the Wallpaper setting is Off. -->
+    <View
+        android:id="@+id/native_wallpaper_dim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/native_wallpaper_dim"
+        android:importantForAccessibility="no" />
+
     <FrameLayout
         android:id="@+id/native_content_host"
         android:layout_width="match_parent"

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dim over the wallpaper ImageView, following aerial-tv's home shading
+     (wallpaper/Images.kt): a vertical black gradient, heavier at the bottom
+     so white text reads, plus a left-edge gradient so the nav rail and
+     headers sit on a darker strip. This layer belongs to the wallpaper, not
+     the root background: it is GONE together with the wallpaper when the
+     Wallpaper setting is Off. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#1F000000"
+                android:centerColor="#0A000000"
+                android:endColor="#80000000"
+                android:type="linear" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="0"
+                android:startColor="#33000000"
+                android:centerColor="#00000000"
+                android:endColor="#00000000"
+                android:type="linear" />
+        </shape>
+    </item>
+</layer-list>

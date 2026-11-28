@@ -12,6 +12,7 @@ import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.GridLayout
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -19,6 +20,7 @@ import androidx.activity.ComponentActivity
 import androidx.core.view.isVisible
 import app.opah.tv.R
 import app.opah.tv.data.model.AppearanceMode
+import app.opah.tv.data.model.WallpaperMode
 import app.opah.tv.data.model.CustomThemeColors
 import app.opah.tv.data.model.HslColor
 import app.opah.tv.data.model.ThemeColorPolicy
@@ -30,6 +32,7 @@ internal data class NativeAppearanceUiState(
     val highContrast: Boolean,
     val subtleRoundedCorners: Boolean,
     val reducedTransparency: Boolean = false,
+    val wallpaperMode: WallpaperMode = WallpaperMode.CINEMATIC,
 )
 
 internal data class NativeAppearancePosition(val focusedKey: String?, val scrollY: Int)
@@ -50,10 +53,12 @@ internal class NativeAppearanceSurface(
     private val onSubtleRoundedCorners: (Boolean) -> Unit,
     private val onFocused: (String, View) -> Unit,
     private val onReducedTransparency: (Boolean) -> Unit = {},
+    private val onWallpaper: (WallpaperMode) -> Unit = {},
 ) : LinearLayout(activity) {
     private val labels = mutableListOf<TextView>()
     private val preview = NativeThemePreviewView(activity)
     private val modeChoices = linkedMapOf<AppearanceMode, NativeThemeSwatchView>()
+    private val wallpaperChoices = linkedMapOf<WallpaperMode, NativeWallpaperChoiceView>()
     private val presetChoices = linkedMapOf<String, NativeThemeSwatchView>()
     private val accentHue = track("accent-hue") { direction -> adjustAccentHue(direction) }
     private val accentStrength = track("accent-strength") { direction -> adjustAccentStrength(direction) }
@@ -118,6 +123,25 @@ internal class NativeAppearanceSurface(
             topMargin = activity.dp(8)
             bottomMargin = activity.dp(8)
         })
+        content.addView(label(activity.getString(R.string.native_wallpaper), 16f, bold = true))
+        content.addView(LinearLayout(activity).apply {
+            orientation = HORIZONTAL
+            WallpaperMode.entries.forEach { mode ->
+                val choice = NativeWallpaperChoiceView(activity).apply {
+                    tag = "appearance:wallpaper:" + mode.name
+                    isFocusable = true
+                    isClickable = true
+                    setOnClickListener { onWallpaper(mode) }
+                    onFocusChangeListener = OnFocusChangeListener { view, focused ->
+                        (view as NativeWallpaperChoiceView).refreshChoice()
+                        view.invalidate()
+                        if (focused) onFocused(tag as String, view)
+                    }
+                }
+                wallpaperChoices[mode] = choice
+                addView(choice, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = activity.dp(5) })
+            }
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = activity.dp(5) })
         content.addView(label(activity.getString(R.string.native_appearance_comfort_clarity), 16f, bold = true))
         content.addView(GridLayout(activity).apply {
             columnCount = 2
@@ -172,6 +196,9 @@ internal class NativeAppearanceSurface(
             val sample = modeSample(mode, colors)
             view.show(modeLabel(mode), sample.backgroundArgb, sample.accentArgb, state.mode == mode)
         }
+        wallpaperChoices.forEach { (mode, view) ->
+            view.show(wallpaperLabel(mode), wallpaperThumbRes(mode), state.wallpaperMode == mode)
+        }
         presets.forEach { preset ->
             val safe = ThemeColorPolicy.sanitize(preset.colors)
             presetChoices[preset.name]?.show(
@@ -223,6 +250,7 @@ internal class NativeAppearanceSurface(
         }
         modeChoices.values.forEach { it.refreshTheme() }
         presetChoices.values.forEach { it.refreshTheme() }
+        wallpaperChoices.values.forEach { it.refreshChoice() }
         listOf(accentHue, accentStrength, accentBrightness, backgroundHue, backgroundStrength, backgroundBrightness).forEach {
             it.refreshTheme()
         }
@@ -317,6 +345,22 @@ internal class NativeAppearanceSurface(
         AppearanceMode.CUSTOM -> activity.getString(R.string.native_custom)
     }
 
+    private fun wallpaperLabel(mode: WallpaperMode): String = when (mode) {
+        WallpaperMode.OFF -> activity.getString(R.string.native_state_off)
+        WallpaperMode.CINEMATIC -> activity.getString(R.string.native_wallpaper_cinematic)
+        WallpaperMode.MOONLIT -> activity.getString(R.string.native_wallpaper_moonlit)
+        WallpaperMode.DUSK -> activity.getString(R.string.native_wallpaper_dusk)
+    }
+
+    /** Bundled wallpaper thumbnails; OFF has no picture, so it shows a plain
+     * dark tile instead. */
+    private fun wallpaperThumbRes(mode: WallpaperMode): Int? = when (mode) {
+        WallpaperMode.OFF -> null
+        WallpaperMode.CINEMATIC -> R.drawable.app_wallpaper
+        WallpaperMode.MOONLIT -> R.drawable.app_wallpaper_moonlit
+        WallpaperMode.DUSK -> R.drawable.app_wallpaper_dusk
+    }
+
     /** Preset names are display labels; the map keys and view tags stay English. */
     private fun presetLabel(name: String): String = when (name) {
         "Coral" -> activity.getString(R.string.native_coral)
@@ -347,6 +391,73 @@ internal class NativeAppearanceSurface(
 
     private fun lightnessColors(base: HslColor): IntArray = IntArray(11) { index ->
         ThemeColorPolicy.hslToArgb(base.copy(lightness = (index * 9 + 5).coerceAtMost(95)))
+    }
+}
+
+/**
+ * A wallpaper choice: a thumbnail of the bundled picture (or a plain dark
+ * tile for Off) above its name. Selected-state language follows aerial-tv
+ * and the user's settings screenshot: a focused choice is a near-white plate
+ * with near-black text (the focus signal), a selected-but-unfocused choice is
+ * a stronger grey fill with a checkmark, and the rest are a quiet grey fill.
+ * The orange focus ring is kept as well, so Opah's focus language is
+ * unchanged elsewhere.
+ */
+private class NativeWallpaperChoiceView(context: Context) : LinearLayout(context) {
+    private val thumb = ImageView(context).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    private val labelView = TextView(context).apply {
+        textSize = 13f
+        setTypeface(typeface, Typeface.BOLD)
+        maxLines = 2
+        gravity = Gravity.CENTER
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    init {
+        orientation = VERTICAL
+        setPadding(context.dp(7), context.dp(7), context.dp(7), context.dp(7))
+        minimumHeight = context.dp(64)
+        addView(thumb, LayoutParams(LayoutParams.MATCH_PARENT, context.dp(40)).apply { bottomMargin = context.dp(5) })
+        addView(labelView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+    }
+
+    fun show(label: String, thumbRes: Int?, selected: Boolean) {
+        isSelected = selected
+        labelView.text = if (selected) "✓ $label" else label
+        thumb.setBackgroundColor(0xFF0A0E14.toInt())
+        if (thumbRes != null) thumb.setImageResource(thumbRes) else thumb.setImageDrawable(null)
+        contentDescription = if (selected) context.getString(R.string.home_camera_selected, label) else context.getString(R.string.home_camera_not_selected, label)
+        refreshChoice()
+    }
+
+    fun refreshChoice() {
+        val selected = isSelected
+        val focused = isFocused
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(
+                when {
+                    focused -> 0xFFF5F5F7.toInt() // aerial Focus: near-white plate
+                    selected -> 0x52787880.toInt() // aerial FillStrong: 32% grey
+                    else -> 0x2E787880.toInt() // aerial Fill: 18% grey
+                },
+            )
+            cornerRadius = context.dp(12).toFloat()
+            if (focused) setStroke(context.dp(3), NativeTheme.palette.focus)
+            else if (selected) setStroke(context.dp(1), NativeTheme.palette.divider)
+        }
+        labelView.setTextColor(if (focused) 0xFF1D1D1F.toInt() else NativeTheme.palette.text)
+    }
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        info.className = "android.widget.RadioButton"
+        info.isCheckable = true
+        @Suppress("DEPRECATION")
+        info.isChecked = isSelected
     }
 }
 

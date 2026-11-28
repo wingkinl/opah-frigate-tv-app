@@ -427,6 +427,7 @@ data class StreamSelection(
 data class AppSettings(
     val streamPreference: StreamPreference = StreamPreference.AUTOMATIC,
     val autoHidePlayerControls: Boolean = true,
+    val wallpaperMode: WallpaperMode = WallpaperMode.CINEMATIC,
     val preferRtpTcp: Boolean = true,
     val startLiveMuted: Boolean = false,
     val diagnosticsEnabled: Boolean = true,
@@ -473,6 +474,16 @@ enum class AppearanceMode {
     DARK,
     LIGHT,
     CUSTOM,
+}
+
+/** Which wallpaper shows behind the app, if any. Default CINEMATIC keeps the
+ * build-24 behaviour (the bundled cinematic wallpaper on); OFF restores the
+ * pre-wallpaper dark canvas exactly. */
+enum class WallpaperMode {
+    OFF,
+    CINEMATIC,
+    MOONLIT,
+    DUSK,
 }
 
 enum class LanguagePreference {

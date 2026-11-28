@@ -93,7 +93,10 @@ internal class NativeHomeSurface(
     private val onOptions: (NativeHomeTile) -> Unit,
     private val imageLoadedAtMillis: (String) -> Long? = { null },
 ) : LinearLayout(activity) {
-    private val subtitleView = text(16f, secondary = true)
+    private val subtitleView = text(16f, secondary = true).apply {
+        // Bare-wallpaper text: aerial's small-text shadow (black 50%, blur 8).
+        setShadowLayer(8f, 0f, 2f, Color.argb(128, 0, 0, 0))
+    }
     private val filterButtons = linkedMapOf<String, TextView>()
     /** Top-bar icon buttons for the quick actions (Activity, Highlights, Mode, …). */
     private val quickIconRow = LinearLayout(activity).apply {
@@ -111,8 +114,14 @@ internal class NativeHomeSurface(
         setTypeface(typeface, Typeface.BOLD)
         setTextColor(NativeTheme.palette.text)
         gravity = Gravity.END
+        // Bare-wallpaper text: aerial's large-clock shadow (black 28%,
+        // offset 0/2, blur 18) so the time reads over a bright picture.
+        setShadowLayer(18f, 0f, 2f, Color.argb(71, 0, 0, 0))
     }
-    private val dateView = text(14f, secondary = true).apply { gravity = Gravity.END }
+    private val dateView = text(14f, secondary = true).apply {
+        gravity = Gravity.END
+        setShadowLayer(8f, 0f, 0f, Color.argb(128, 0, 0, 0))
+    }
     // Stage 1 hero: one large tile for the most recent alert camera, with a
     // LIVE badge and a big title over a scrim. Height is a share of the
     // viewport so hero + rail + header always fit without scrolling.
@@ -275,7 +284,13 @@ internal class NativeHomeSurface(
                 gravity = Gravity.CENTER_VERTICAL
                 addView(LinearLayout(activity).apply {
                     orientation = VERTICAL
-                    addView(text(30f, bold = true).apply { text = activity.getString(R.string.native_cameras) })
+                    addView(text(30f, bold = true).apply {
+                        text = activity.getString(R.string.native_cameras)
+                        // Bare-wallpaper text: aerial's tile-name shadow
+                        // (black 60%, blur 8) so the heading reads over a
+                        // bright picture.
+                        setShadowLayer(8f, 0f, 2f, Color.argb(153, 0, 0, 0))
+                    })
                     addView(subtitleView)
                 }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
                 addView(LinearLayout(activity).apply {

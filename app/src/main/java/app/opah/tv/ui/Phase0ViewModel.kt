@@ -31,6 +31,7 @@ import app.opah.tv.data.model.Camera
 import app.opah.tv.data.model.CameraPtzInfo
 import app.opah.tv.data.model.AppSettings
 import app.opah.tv.data.model.AppearanceMode
+import app.opah.tv.data.model.WallpaperMode
 import app.opah.tv.data.model.LanguagePreference
 import app.opah.tv.data.model.BatchExportItem
 import app.opah.tv.data.model.BatchExportRequest
@@ -3413,6 +3414,8 @@ class Phase0ViewModel private constructor(
     }
 
     fun updateAppearance(mode: AppearanceMode) = updateSettings { it.copy(appearanceMode = mode) }
+
+    fun updateWallpaperMode(mode: WallpaperMode) = updateSettings { it.copy(wallpaperMode = mode) }
 
     fun updateLanguagePreference(preference: LanguagePreference) =
         updateSettings { it.copy(languagePreference = preference) }

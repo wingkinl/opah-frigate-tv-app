@@ -58,6 +58,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.opah.tv.BuildConfig
 import app.opah.tv.data.model.AppearanceMode
+import app.opah.tv.data.model.WallpaperMode
 import app.opah.tv.data.model.CustomThemeColors
 import app.opah.tv.data.model.StreamPreference
 import app.opah.tv.data.model.AppSettings
@@ -1818,6 +1819,7 @@ internal fun AppearanceSettingsScreen(
     onCustomTheme: (CustomThemeColors) -> Unit,
     onReducedMotion: (Boolean) -> Unit,
     onHighContrast: (Boolean) -> Unit,
+    onWallpaper: (WallpaperMode) -> Unit,
     onBack: () -> Unit,
     initialFocusRequester: FocusRequester,
 ) {
@@ -1843,6 +1845,28 @@ internal fun AppearanceSettingsScreen(
             ) {
                 ThemeColorEditor(state.settings.customThemeColors, onCustomTheme)
             }
+        }
+        // ChoiceRow's label is a plain (T) -> String lambda, so resolve the
+        // option labels here in the composable body first.
+        val wallpaperOffLabel = stringResource(R.string.native_state_off)
+        val wallpaperCinematicLabel = stringResource(R.string.native_wallpaper_cinematic)
+        val wallpaperMoonlitLabel = stringResource(R.string.native_wallpaper_moonlit)
+        val wallpaperDuskLabel = stringResource(R.string.native_wallpaper_dusk)
+        SettingsSection(stringResource(R.string.native_wallpaper)) {
+            ChoiceRow(
+                values = WallpaperMode.entries,
+                selected = state.settings.wallpaperMode,
+                label = { mode ->
+                    when (mode) {
+                        WallpaperMode.OFF -> wallpaperOffLabel
+                        WallpaperMode.CINEMATIC -> wallpaperCinematicLabel
+                        WallpaperMode.MOONLIT -> wallpaperMoonlitLabel
+                        WallpaperMode.DUSK -> wallpaperDuskLabel
+                    }
+                },
+                keyPrefix = "settings:wallpaper",
+                onSelect = onWallpaper,
+            )
         }
         SettingsSection(stringResource(R.string.native_accessibility), stringResource(R.string.settings_adjust_motion_and_visual_contrast)) {
             SettingToggle(stringResource(R.string.native_reduce_motion), state.settings.reducedMotion, onReducedMotion)

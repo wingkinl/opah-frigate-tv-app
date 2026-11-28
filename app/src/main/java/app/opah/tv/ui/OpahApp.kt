@@ -991,6 +991,7 @@ fun OpahApp(
                                     onCustomTheme = viewModel::updateCustomTheme,
                                     onReducedMotion = viewModel::updateReducedMotion,
                                     onHighContrast = viewModel::updateHighContrast,
+                                    onWallpaper = viewModel::updateWallpaperMode,
                                     onBack = {
                                         settingsReturnPageName = SettingsPage.APPEARANCE.name
                                         settingsPageName = SettingsPage.MAIN.name

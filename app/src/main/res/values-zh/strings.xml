@@ -1351,6 +1351,10 @@
     <string name="native_video_only">仅视频</string>
     <string name="native_view_options">视图选项</string>
     <string name="native_wait_for_privacy_settings_to_load_or_reopen_opah">请等待隐私设置加载完成，或重新打开 Opah</string>
+    <string name="native_wallpaper">壁纸</string>
+    <string name="native_wallpaper_cinematic">电影感</string>
+    <string name="native_wallpaper_dusk">暮色</string>
+    <string name="native_wallpaper_moonlit">月夜</string>
     <string name="native_watch">观看</string>
     <string name="native_watch_cameras_and_recordings_from_your_frigate_s">观看 Frigate 服务器上的摄像头和录像</string>
     <string name="native_what_the_check_does">检查的作用</string>

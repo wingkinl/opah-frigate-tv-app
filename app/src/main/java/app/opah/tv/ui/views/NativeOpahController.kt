@@ -47,6 +47,7 @@ import app.opah.tv.data.model.AppearanceMode
 import app.opah.tv.data.model.Camera
 import app.opah.tv.data.model.CustomThemeColors
 import app.opah.tv.data.model.ThemeColorPolicy
+import app.opah.tv.data.model.WallpaperMode
 import app.opah.tv.data.model.FrigateFeature
 import app.opah.tv.data.model.FrigateCapabilityAvailability
 import app.opah.tv.data.model.LanguagePreference
@@ -171,6 +172,9 @@ internal class NativeOpahController(
     private val contentHost: FrameLayout = root.findViewById(R.id.native_content_host)
     private val navigationRail: LinearLayout = root.findViewById(R.id.native_nav_rail)
     private val navigationItems: LinearLayout = root.findViewById(R.id.native_nav_items)
+    private val wallpaperView: ImageView = root.findViewById(R.id.native_wallpaper)
+    private val wallpaperDimView: View = root.findViewById(R.id.native_wallpaper_dim)
+    private var appliedWallpaperMode: WallpaperMode? = null
     private val navViews = linkedMapOf<NativeDestination, TextView>()
     private val focusMemory = mutableMapOf<String, String>()
     // Detail rows last pushed to the settings pane. A settings update can
@@ -452,6 +456,7 @@ internal class NativeOpahController(
             styleRoot()
         }
         currentState = state
+        applyWallpaperMode(state.settings.wallpaperMode)
         scheduleLiveActionMessageClear(state)
         resumeProtectedActionIfReady(state)
         if (!state.tvAlertPrivacyGateOpen) {
@@ -2604,6 +2609,7 @@ internal class NativeOpahController(
             highContrast = state.settings.highContrast,
             subtleRoundedCorners = state.settings.subtleRoundedCorners,
             reducedTransparency = state.settings.reducedTransparency,
+            wallpaperMode = state.settings.wallpaperMode,
         )
         val surface = activeAppearance ?: NativeAppearanceSurface(
             activity = activity,
@@ -2614,6 +2620,7 @@ internal class NativeOpahController(
             onHighContrast = viewModel::updateHighContrast,
             onSubtleRoundedCorners = viewModel::updateSubtleRoundedCorners,
             onReducedTransparency = viewModel::updateReducedTransparency,
+            onWallpaper = viewModel::updateWallpaperMode,
             onFocused = { key, view ->
                 focusMemory[route.focusMemoryKey] = key
                 root.rememberContentFocus(view)
@@ -4782,15 +4789,51 @@ internal class NativeOpahController(
 
     private fun styleRoot() {
         root.background = activity.nativeCanvasBackground()
-        navigationRail.background = activity.nativeGlassPanelBackground()
+        // The rail is always dark glass, in every appearance mode: the light
+        // palette's white panel made the whole left bar white in build 24.
+        // Its labels and icons are near-white to match (palette text is dark
+        // in light mode and would vanish on the dark rail).
+        navigationRail.background = activity.nativeDarkRailBackground()
         navigationAppearanceKey = null
+        applyWallpaperMode(currentState.settings.wallpaperMode)
         navViews.values.forEach { view ->
-            view.setTextColor(NativeTheme.palette.text)
-            view.background = activity.nativeFlatFocusableBackground()
+            view.setTextColor(0xFFF7F8FC.toInt())
+            // Dark in every mode, like the rail itself: the flat background's
+            // focused fill is palette.panelSelected, which is light in light
+            // mode and would leave white text on a pale fill.
+            view.background = activity.nativeFlatOverlayFocusableBackground()
         }
         navigationItems.findViewWithTag<TextView>("native:exit")?.let { exit ->
-            exit.setTextColor(NativeTheme.palette.text)
-            exit.background = activity.nativeFlatFocusableBackground()
+            exit.setTextColor(0xFFF7F8FC.toInt())
+            exit.background = activity.nativeFlatOverlayFocusableBackground()
+        }
+    }
+
+    /**
+     * Drives the wallpaper layer from settings. OFF hides both the image and
+     * its dim, so the opaque canvas gradient underneath is the whole
+     * background again — exactly the pre-wallpaper look. Any other mode shows
+     * the matching bundled drawable with the dim over it. Idempotent: render()
+     * calls this on every state update, but nothing is touched unless the
+     * mode actually changed.
+     */
+    private fun applyWallpaperMode(mode: WallpaperMode) {
+        if (appliedWallpaperMode == mode) return
+        appliedWallpaperMode = mode
+        if (mode == WallpaperMode.OFF) {
+            wallpaperView.visibility = View.GONE
+            wallpaperDimView.visibility = View.GONE
+        } else {
+            wallpaperView.setImageResource(
+                when (mode) {
+                    WallpaperMode.CINEMATIC -> R.drawable.app_wallpaper
+                    WallpaperMode.MOONLIT -> R.drawable.app_wallpaper_moonlit
+                    WallpaperMode.DUSK -> R.drawable.app_wallpaper_dusk
+                    WallpaperMode.OFF -> R.drawable.app_wallpaper
+                },
+            )
+            wallpaperView.visibility = View.VISIBLE
+            wallpaperDimView.visibility = View.VISIBLE
         }
     }
 
@@ -4885,6 +4928,7 @@ internal class NativeOpahController(
                 iconRes = destination.iconRes,
                 badgeText = countLabel.takeIf { destination == NativeDestination.ACTIVITY }.orEmpty(),
                 centerDot = destination == NativeDestination.SETTINGS && currentState.appUpdate.updateAvailable,
+                tint = 0xFFF7F8FC.toInt(),
             )
             if (open) {
                 view.foreground = null
@@ -4918,7 +4962,10 @@ internal class NativeOpahController(
             if (open) {
                 exit.foreground = null
                 exit.setCompoundDrawablesRelativeWithIntrinsicBounds(
-                    activity.nativeNavigationIcon(R.drawable.ic_chevron_left),
+                    activity.nativeNavigationIcon(
+                        R.drawable.ic_chevron_left,
+                        tint = 0xFFF7F8FC.toInt(),
+                    ),
                     null,
                     null,
                     null,
@@ -4926,7 +4973,10 @@ internal class NativeOpahController(
             } else {
                 exit.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, null, null)
                 exit.foregroundGravity = Gravity.CENTER
-                exit.foreground = activity.nativeNavigationIcon(R.drawable.ic_chevron_left)
+                exit.foreground = activity.nativeNavigationIcon(
+                    R.drawable.ic_chevron_left,
+                    tint = 0xFFF7F8FC.toInt(),
+                )
             }
             exit.compoundDrawablePadding = activity.dp(if (open) 12 else 0)
             exit.setPadding(
