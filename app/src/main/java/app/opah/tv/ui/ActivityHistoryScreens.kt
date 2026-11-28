@@ -60,6 +60,7 @@ import app.opah.tv.data.model.SearchEvent
 import app.opah.tv.data.model.RecordingHourSummary
 import app.opah.tv.playback.PlaybackRequest
 import app.opah.tv.data.model.isSafeLiteralLicensePlateFilter
+import app.opah.tv.R
 import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date

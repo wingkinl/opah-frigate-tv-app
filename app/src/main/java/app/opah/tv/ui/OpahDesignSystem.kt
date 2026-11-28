@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import app.opah.tv.R
 
 internal object OpahDesignTokens {
     val ScreenHorizontalMargin = 48.dp

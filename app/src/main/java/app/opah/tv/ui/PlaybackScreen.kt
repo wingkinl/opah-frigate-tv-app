@@ -1705,9 +1705,11 @@ private fun PlaybackControls(
         onSeekPositionChanged?.invoke(positionMs)
         Unit
     }
+    val pauseVideoLabel = stringResource(R.string.playback_controls_pause_video)
+    val playVideoLabel = stringResource(R.string.playback_controls_play_video)
     var focusedControlLabel by remember {
         mutableStateOf(
-            if (telemetry.playWhenReady) stringResource(R.string.playback_controls_pause_video) else stringResource(R.string.playback_controls_play_video)
+            if (telemetry.playWhenReady) pauseVideoLabel else playVideoLabel
         )
     }
     LaunchedEffect(activityRecordingSaved) {

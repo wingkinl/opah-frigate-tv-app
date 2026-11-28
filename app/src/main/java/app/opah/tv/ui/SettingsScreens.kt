@@ -1909,14 +1909,19 @@ internal fun PlaybackSettingsScreen(
         onBack = onBack,
     ) {
         SettingsSection(stringResource(R.string.native_default_live_video), stringResource(R.string.native_automatic_works_best_for_most_people)) {
+            // ChoiceRow's label is a plain (T) -> String lambda, so resolve
+            // the option labels here in the composable body first.
+            val automaticLabel = stringResource(R.string.native_automatic)
+            val bestQualityLabel = stringResource(R.string.native_best_quality)
+            val lowBandwidthLabel = stringResource(R.string.native_low_bandwidth)
             ChoiceRow(
                 values = StreamPreference.entries,
                 selected = state.settings.streamPreference,
                 label = {
                     when (it) {
-                        StreamPreference.AUTOMATIC -> stringResource(R.string.native_automatic)
-                        StreamPreference.MAIN -> stringResource(R.string.native_best_quality)
-                        StreamPreference.LOW_BANDWIDTH -> stringResource(R.string.native_low_bandwidth)
+                        StreamPreference.AUTOMATIC -> automaticLabel
+                        StreamPreference.MAIN -> bestQualityLabel
+                        StreamPreference.LOW_BANDWIDTH -> lowBandwidthLabel
                     }
                 },
                 keyPrefix = "settings:stream",
@@ -2399,10 +2404,16 @@ private fun SettingsDetailColumn(
     title: String,
     subtitle: String,
     onBack: () -> Unit,
-    content: SettingsDetailScope.() -> Unit,
+    // The content lambda resolves strings (stringResource) and calls
+    // @Composable helpers (e.g. appUpdateStatusTitle), so it must run in a
+    // @Composable scope. It is invoked directly below instead of via
+    // apply(), which only accepts a plain lambda.
+    content: @Composable SettingsDetailScope.() -> Unit,
 ) {
     BackHandler(onBack = onBack)
-    val entries = SettingsDetailScope().apply(content).entries
+    val scope = SettingsDetailScope()
+    scope.content()
+    val entries = scope.entries
     Column(
         modifier = Modifier.fillMaxSize(),
     ) {

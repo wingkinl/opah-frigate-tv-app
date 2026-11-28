@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ensureActive
 import app.opah.tv.OpahApplication
+import app.opah.tv.R
 import app.opah.tv.BuildConfig
 import app.opah.tv.data.ConnectionProfileFactory
 import app.opah.tv.data.CameraImage
@@ -2475,7 +2476,7 @@ class Phase0ViewModel private constructor(
                     queueIndex = 0,
                     queueActive = true,
                     queueCompleted = false,
-                    queueTitle = application.getString(R.string.review_queue_highlights),
+                    queueTitle = getApplication<Application>().getString(R.string.review_queue_highlights),
                     selectedItemId = null,
                     errorMessage = null,
                 ),
@@ -4097,7 +4098,7 @@ class Phase0ViewModel private constructor(
                     queueIndex = 0,
                     queueActive = true,
                     queueCompleted = false,
-                    queueTitle = application.getString(R.string.review_queue_new_activity),
+                    queueTitle = getApplication<Application>().getString(R.string.review_queue_new_activity),
                 ),
             )
         }
@@ -4263,7 +4264,7 @@ class Phase0ViewModel private constructor(
             _state.update {
                 it.copy(
                     review = it.review.afterClipSaved(item.id).copy(
-                        savedClipMessage = application.getString(R.string.review_saved_in_frigate),
+                        savedClipMessage = getApplication<Application>().getString(R.string.review_saved_in_frigate),
                     ),
                 )
             }
@@ -4305,7 +4306,7 @@ class Phase0ViewModel private constructor(
                     _state.update { state ->
                         state.copy(
                             review = state.review.afterClipSaved(item.id).copy(
-                                savedClipMessage = application.getString(R.string.review_saved_in_frigate),
+                                savedClipMessage = getApplication<Application>().getString(R.string.review_saved_in_frigate),
                             ),
                             exports = ExportsUiState(),
                         )
@@ -4358,7 +4359,7 @@ class Phase0ViewModel private constructor(
             _state.update {
                 it.copy(
                     review = it.review.afterClipSaved(item.id, ReviewAction.SAVE_ALL_ANGLES).copy(
-                        savedClipMessage = application.getString(R.string.review_save_saving, selected.size),
+                        savedClipMessage = getApplication<Application>().getString(R.string.review_save_saving, selected.size),
                     ),
                 )
             }
@@ -4424,10 +4425,10 @@ class Phase0ViewModel private constructor(
                 val failedCount = outcome.retryCameraNames.size
                 val unconfirmedCount = outcome.unconfirmedCameraNames.size
                 val feedback = when {
-                    unconfirmedCount > 0 -> application.getString(R.string.review_save_unconfirmed, unconfirmedCount)
-                    failedCount > 0 && savedCount > 0 -> application.getString(R.string.review_save_partial, savedCount, failedCount)
-                    failedCount > 0 -> application.getString(R.string.review_save_failed)
-                    else -> application.getString(R.string.review_save_saving, savedCount)
+                    unconfirmedCount > 0 -> getApplication<Application>().getString(R.string.review_save_unconfirmed, unconfirmedCount)
+                    failedCount > 0 && savedCount > 0 -> getApplication<Application>().getString(R.string.review_save_partial, savedCount, failedCount)
+                    failedCount > 0 -> getApplication<Application>().getString(R.string.review_save_failed)
+                    else -> getApplication<Application>().getString(R.string.review_save_saving, savedCount)
                 }
                 _state.update { state ->
                     state.copy(

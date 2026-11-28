@@ -172,6 +172,7 @@ internal fun aboutOpahText(context: Context, versionName: String, connectedServe
 @Composable
 internal fun StartupLoadingScreen(message: String) {
     val spinnerColor = MaterialTheme.colorScheme.primary
+    val loadingContentDescription = stringResource(R.string.home_loading)
     val transition = rememberInfiniteTransition(label = "startup loading")
     val rotation by transition.animateFloat(
         initialValue = 0f,
@@ -203,7 +204,7 @@ internal fun StartupLoadingScreen(message: String) {
             Canvas(
                 modifier = Modifier
                     .size(48.dp)
-                    .clearAndSetSemantics { contentDescription = stringResource(R.string.home_loading) },
+                    .clearAndSetSemantics { contentDescription = loadingContentDescription },
             ) {
                 drawArc(
                     color = spinnerColor,
@@ -2113,6 +2114,7 @@ private fun PtzControlsDialog(
     var directControlFocused by remember(camera.name) { mutableStateOf(false) }
     var movingCommand by remember(camera.name) { mutableStateOf<PtzCommand?>(null) }
     val connected = state.connection.status == PtzConnectionStatus.CONNECTED
+    val ptzInstructions = stringResource(R.string.home_ptz_instructions)
     fun stopMovement() {
         if (movingCommand != null) {
             movingCommand = null
@@ -2179,7 +2181,7 @@ private fun PtzControlsDialog(
                     }
                 }
                 .semantics {
-                    contentDescription = stringResource(R.string.home_ptz_instructions)
+                    contentDescription = ptzInstructions
                 }
                 .focusable(enabled = connected && info.canMove)
                 .padding(40.dp),

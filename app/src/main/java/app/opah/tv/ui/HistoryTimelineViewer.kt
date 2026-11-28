@@ -68,6 +68,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import app.opah.tv.BuildConfig
 import app.opah.tv.OpahApplication
+import app.opah.tv.R
 import app.opah.tv.data.model.Camera
 import app.opah.tv.data.model.MotionSearchResult
 import app.opah.tv.data.model.ReviewItem
@@ -563,12 +564,12 @@ private fun HistoryDetailsOverlay(
                         selected = scale == option,
                         accessibilityLabel = stringResource(
                             R.string.activity_timeline_scale_option,
-                            option.label,
+                            stringResource(option.labelRes),
                         ),
                         externalFocusRequester = initialFocusRequester.takeIf { scale == option },
                         style = FocusableSurfaceStyle.SEGMENTED_TAB,
                     ) {
-                        Text(option.label, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
+                        Text(stringResource(option.labelRes), modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
                     }
                 }
             }

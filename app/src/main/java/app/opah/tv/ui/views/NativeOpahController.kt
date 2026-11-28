@@ -26,6 +26,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.net.toUri
 import androidx.core.view.doOnPreDraw
@@ -2623,6 +2624,7 @@ internal class NativeOpahController(
     }
 
     @Suppress("unused")
+    @Composable
     private fun showAppearanceSettingsLegacy(state: Phase0UiState) {
         val rows = buildList {
             add(
