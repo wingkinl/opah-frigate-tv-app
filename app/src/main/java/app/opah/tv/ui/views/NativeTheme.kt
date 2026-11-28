@@ -288,49 +288,63 @@ internal fun Context.nativeGlassOverlayBackground(): Drawable = GradientDrawable
 }
 
 /**
- * Liquid-glass chrome for the live player: a layered drawable that reads as
- * Apple's Liquid Glass without real backdrop blur (unavailable on API 30 —
- * the Shield runs Android 11), so the effect comes from translucency +
- * light, not blur. The layers, bottom to top:
- * - a gradient border, bright and luminous along the top edge and fading to
- *   a faint rim at the bottom (the light-catching rim of the glass);
- * - a vertical fill gradient, luminous at the top and settling to a deeper
- *   tint at the bottom, so the panel reads as curved glass while the video
- *   behind stays visible through the clear mid;
- * - a specular sheen that catches the top edge and fades out partway down;
- * - a faint inner glow refracted along the bottom edge.
+ * Liquid-glass chrome for the live player, following aerial-tv's material
+ * (app/orchard/tv/ui/components/LiquidGlass.kt, Theme.kt): a quiet, dark,
+ * dense surface that reads as glass, not a white-topped button. No real
+ * backdrop blur (unavailable on API 30 — the Shield runs Android 11), and
+ * unlike aerial-tv there is no frosted still picture to show through the
+ * panel (the backdrop here is live video), so the effect comes from a dark
+ * smoke fill plus a faint lit edge, not from a bright top.
+ *
+ * Aerial-tv's tokens, and how they map here:
+ * - Glass fill is dark and dense: Palette.Glass is 0xE6202022 (a near-opaque
+ *   dark grey), and its see-through smoke over moving film is rgb(62,63,69)
+ *   at ~74% alpha — the film shows at about a fifth of its contrast. So
+ *   the fill is a dark overlay tone at ~85-90% alpha, near-uniform, slightly
+ *   deeper at the bottom. There is NO white in the fill at the top.
+ * - The top sheen is only ~10% white and gone by ~45% down (aerial-tv's
+ *   filmSheen / glassEdge sheen). The old 65% sheen is what read as a white
+ *   bar on the buttons.
+ * - The rim is a hairline, not a bright ring: aerial-tv's Hairline is 10%
+ *   white, and its glassEdge rim is a diagonal stroke that is bright only
+ *   at the top-left corner (~55%) and fades to ~6-10% along the sides,
+ *   catching again faintly at the far corner (~30%). Here the border is a
+ *   diagonal (TL_BR) gradient with the same shape, scaled down a little for
+ *   a 1dp ring: ~30% at the top-left corner, ~10%/8% along the sides,
+ *   ~20% at the far corner.
+ * - A faint inner glow (~8%) refracted along the bottom edge.
  * The border is a 1dp ring of the gradient layer showing through an inset
  * fill. Text over it needs a shadow to stay readable over bright video.
  * A true drop shadow is not possible inside the drawable bounds (it would
- * need View elevation, which would change Z-order); the bright rim and the
- * deeper base give the lift instead.
+ * need View elevation, which would change Z-order); the rim and the deeper
+ * base give the lift instead.
  */
 internal fun Context.nativeLiquidGlassBackground(): Drawable {
     val radius = dp(24).toFloat()
     val border = GradientDrawable(
-        GradientDrawable.Orientation.TOP_BOTTOM,
+        GradientDrawable.Orientation.TL_BR,
         intArrayOf(
-            0xE6FFFFFF.toInt(), // top rim: white at ~90%
-            0x80FFFFFF.toInt(), // white at ~50%
-            0x47FFFFFF, // white at ~28%
-            0x2EFFFFFF, // bottom rim: white at ~18%
+            0x4DFFFFFF, // top-left corner: white at ~30%, the light catch
+            0x1AFFFFFF, // white at ~10%, the hairline
+            0x14FFFFFF, // white at ~8%
+            0x33FFFFFF, // far corner: white at ~20%, the second catch
         ),
     ).apply { cornerRadius = radius }
     val fill = GradientDrawable(
         GradientDrawable.Orientation.TOP_BOTTOM,
         intArrayOf(
-            0x59FFFFFF, // top: white at ~35%, luminous
-            0x24141C27, // upper mid: dark overlay tone at ~14%, clear
-            0x33141C27, // lower mid: dark overlay tone at ~20%
-            0x52141C27, // bottom: dark overlay tone at ~32%, deeper base
+            0xD9141C27.toInt(), // top: dark overlay tone at ~85%, no white
+            0xDE141C27.toInt(), // upper mid: dark overlay tone at ~87%
+            0xE3141C27.toInt(), // lower mid: dark overlay tone at ~89%
+            0xE6141C27.toInt(), // bottom: dark overlay tone at ~90%, deeper base
         ),
     ).apply { cornerRadius = radius }
     val specular = GradientDrawable(
         GradientDrawable.Orientation.TOP_BOTTOM,
         intArrayOf(
-            0xA6FFFFFF.toInt(), // top edge: white at ~65%, the specular rim
-            0x4DFFFFFF, // white at ~30%
-            0x0AFFFFFF, // white at ~4%
+            0x1AFFFFFF, // top edge: white at ~10%, gone by ~45% down
+            0x08FFFFFF, // white at ~3%
+            0x00FFFFFF, // transparent
             0x00FFFFFF, // transparent
         ),
     ).apply { cornerRadius = radius }
@@ -340,12 +354,12 @@ internal fun Context.nativeLiquidGlassBackground(): Drawable {
             0x00FFFFFF, // transparent
             0x00FFFFFF, // transparent
             0x00FFFFFF, // transparent
-            0x26FFFFFF, // bottom edge: white at ~15%, refracted light
+            0x14FFFFFF, // bottom edge: white at ~8%, refracted light
         ),
     ).apply { cornerRadius = radius }
     return LayerDrawable(arrayOf<Drawable>(border, fill, specular, bottomGlow)).apply {
         // Inset the fill and the highlights by the 1dp border width, so the
-        // gradient border layer shows through as a luminous rim.
+        // gradient border layer shows through as a hairline rim.
         val inset = dp(1)
         setLayerInset(1, inset, inset, inset, inset)
         setLayerInset(2, inset, inset, inset, inset)
