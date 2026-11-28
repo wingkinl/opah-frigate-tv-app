@@ -106,60 +106,60 @@ internal class NativeHomeAssistantSetup(
     }.apply { isFillViewport = false; addView(form) }
     private val address = field("Server address", "https://homeassistant.example", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
     private val deviceName = field("TV name", "Opah ${Build.MODEL}".take(64), InputType.TYPE_CLASS_TEXT)
-    private val status = label("Connect Home Assistant to send messages to this TV", 14f)
-    private val signIn = button("Sign in") { beginSignIn() }
-    private val enabled = button("Receive notifications") { enableOrDisable() }
-    private val details = button("Show message details: Off") {
+    private val status = label(activity.getString(R.string.ha_setup_connect_intro), 14f)
+    private val signIn = button(activity.getString(R.string.ha_setup_sign_in)) { beginSignIn() }
+    private val enabled = button(activity.getString(R.string.ha_setup_receive_notifications)) { enableOrDisable() }
+    private val details = button(activity.getString(R.string.ha_setup_details_off)) {
         if (!allowed()) return@button
         scope.launch {
             try { connection.setShowDetails(!connection.showDetails()); render() }
-            catch (_: Exception) { status.text = "Opah could not save this setting" }
+            catch (_: Exception) { status.text = activity.getString(R.string.ha_setup_could_not_save) }
         }
     }
-    private val disconnect = button("Disconnect") {
+    private val disconnect = button(activity.getString(R.string.ha_setup_disconnect)) {
         if (!allowed()) return@button
         confirmDisconnect {
             if (allowed()) scope.launch {
                 try { connection.disconnect(); HomeAssistantForegroundService.stop(activity); render() }
-                catch (_: Exception) { status.text = "Opah could not disconnect — please try again" }
+                catch (_: Exception) { status.text = activity.getString(R.string.ha_setup_could_not_disconnect) }
             }
         }
     }
-    private val pictures = button("Show pictures: Off") {
+    private val pictures = button(activity.getString(R.string.ha_setup_pictures_off)) {
         if (!allowed()) return@button
         scope.launch {
             try { connection.setRichNotifications(images = !connection.showImages()); render() }
-            catch (_: Exception) { status.text = "Opah could not save this setting" }
+            catch (_: Exception) { status.text = activity.getString(R.string.ha_setup_could_not_save) }
         }
     }
-    private val actions = button("Allow automation buttons: Off") {
+    private val actions = button(activity.getString(R.string.ha_setup_actions_off)) {
         if (!allowed()) return@button
         fun save(value: Boolean) { scope.launch {
             if (!allowed() || value && !canEnableActions()) return@launch
             try { connection.setRichNotifications(actions = value); render() }
-            catch (_: Exception) { status.text = "Opah could not save this setting" }
+            catch (_: Exception) { status.text = activity.getString(R.string.ha_setup_could_not_save) }
         } }
         if (connection.allowActions()) save(false)
-        else if (!canEnableActions()) status.text = "Set a PIN and lock Home Assistant actions in Settings > Privacy"
-        else android.app.AlertDialog.Builder(activity).setTitle("Allow automation buttons?")
-            .setMessage("Buttons can change your home and temporarily take remote control\nEach request needs your Opah PIN authorization")
-            .setNegativeButton("Keep off", null).setPositiveButton("Allow buttons") { _, _ -> save(true) }.show()
+        else if (!canEnableActions()) status.text = activity.getString(R.string.ha_setup_pin_required)
+        else android.app.AlertDialog.Builder(activity).setTitle(activity.getString(R.string.ha_setup_allow_buttons_title))
+            .setMessage(activity.getString(R.string.ha_setup_allow_buttons_message))
+            .setNegativeButton(activity.getString(R.string.ha_setup_keep_off), null).setPositiveButton(activity.getString(R.string.ha_setup_allow_buttons)) { _, _ -> save(true) }.show()
     }
-    private val popups = button("Allow TV pop-ups") {
+    private val popups = button(activity.getString(R.string.ha_setup_allow_popups)) {
         if (!allowed()) return@button
         runCatching { activity.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${activity.packageName}".toUri())) }
-            .onFailure { status.text = "Open Android settings and allow Opah to appear over other apps" }
+            .onFailure { status.text = activity.getString(R.string.ha_setup_open_android_settings) }
     }
-    private val notificationPermission = button("Allow notifications") {
+    private val notificationPermission = button(activity.getString(R.string.ha_setup_allow_notifications)) {
         if (!allowed()) return@button
         requestNotifications(enableAfter = false)
     }
-    private val popupDuration = button("TV pop-up duration") {
+    private val popupDuration = button(activity.getString(R.string.ha_setup_popup_duration)) {
         if (allowed()) changePopupDuration?.invoke { if (!closed) render() }
     }
-    private val insecureNotice = label("Your sign-in would travel without encryption\nContinue only on a private network you trust", 13f).apply { visibility = View.GONE }
-    private val continueInsecure = button("Continue on this private network") { beginSignIn(allowHttp = true) }.apply { visibility = View.GONE }
-    private val cancelInsecure = button("Cancel") { showInsecureConfirmation(false); signIn.requestFocus() }.apply { visibility = View.GONE }
+    private val insecureNotice = label(activity.getString(R.string.ha_setup_insecure_notice), 13f).apply { visibility = View.GONE }
+    private val continueInsecure = button(activity.getString(R.string.ha_setup_continue_private)) { beginSignIn(allowHttp = true) }.apply { visibility = View.GONE }
+    private val cancelInsecure = button(activity.getString(R.string.ha_action_cancel)) { showInsecureConfirmation(false); signIn.requestFocus() }.apply { visibility = View.GONE }
     private var browser: WebView? = null
     private var signInJob: kotlinx.coroutines.Job? = null
     private var attempt: HomeAssistantSignIn? = null
@@ -167,7 +167,7 @@ internal class NativeHomeAssistantSetup(
     private var closed = false
     private val lifecycleObserver = LifecycleEventObserver { _, event ->
         if (event == Lifecycle.Event.ON_STOP) {
-            if (dialog != null) dialog.dismiss() else if (browser != null) endLogin("Sign-in cancelled")
+            if (dialog != null) dialog.dismiss() else if (browser != null) endLogin(activity.getString(R.string.ha_setup_sign_in_cancelled))
         } else if (event == Lifecycle.Event.ON_START && !closed) {
             connection.loadState()
             render()
@@ -179,7 +179,7 @@ internal class NativeHomeAssistantSetup(
             enableAfterPermission = false
             if (granted && enable && !connection.enabled()) enableOrDisable()
             else if (granted) render()
-            else status.text = "Allow notifications in Android settings to receive messages"
+            else status.text = activity.getString(R.string.ha_setup_allow_notifications_android)
         }
     }
 
@@ -189,7 +189,7 @@ internal class NativeHomeAssistantSetup(
         dialog.setContentView(root)
         dialog.setOnKeyListener { _, keyCode, event ->
             if (keyCode == KeyEvent.KEYCODE_BACK && browser != null) {
-                if (event.action == KeyEvent.ACTION_UP) endLogin("Sign-in cancelled")
+                if (event.action == KeyEvent.ACTION_UP) endLogin(activity.getString(R.string.ha_setup_sign_in_cancelled))
                 true
             } else false
         }
@@ -219,16 +219,16 @@ internal class NativeHomeAssistantSetup(
         if (!embedded) root.addView(label("Home Assistant", 22f))
         root.addView(formScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             if (embedded) 0 else ViewGroup.LayoutParams.WRAP_CONTENT, if (embedded) 1f else 0f))
-        form.addView(label("Server address", 13f)); form.addView(address)
-        form.addView(label("TV name", 13f)); form.addView(deviceName)
+        form.addView(label(activity.getString(R.string.ha_setup_server_address), 13f)); form.addView(address)
+        form.addView(label(activity.getString(R.string.ha_setup_tv_name), 13f)); form.addView(deviceName)
         form.addView(status)
         form.addView(signIn); form.addView(insecureNotice); form.addView(continueInsecure); form.addView(cancelInsecure)
         form.addView(enabled); form.addView(details); form.addView(pictures); form.addView(actions)
-        if (!setupOnly) form.addView(label("Pictures and button labels need Show message details\nPictures also follow Opah privacy settings", 12f))
+        if (!setupOnly) form.addView(label(activity.getString(R.string.ha_setup_pictures_hint), 12f))
         form.addView(notificationPermission); form.addView(popups); form.addView(popupDuration); form.addView(disconnect)
-        if (!setupOnly && manageNotificationPause != null) form.addView(button("Pause all TV notifications") { manageNotificationPause.invoke() })
-        if (!setupOnly) form.addView(label("Messages arrive while this TV is connected\nChoose this TV in your Home Assistant automations", 12f))
-        if (!embedded) root.addView(button("Done") { dialog?.dismiss() })
+        if (!setupOnly && manageNotificationPause != null) form.addView(button(activity.getString(R.string.ha_setup_pause_all)) { manageNotificationPause.invoke() })
+        if (!setupOnly) form.addView(label(activity.getString(R.string.ha_setup_messages_hint), 12f))
+        if (!embedded) root.addView(button(activity.getString(R.string.ha_setup_done)) { dialog?.dismiss() })
         root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) = Unit
             override fun onViewDetachedFromWindow(v: View) {
@@ -253,7 +253,7 @@ internal class NativeHomeAssistantSetup(
 
     fun handleBack(): Boolean {
         if (browser == null) return false
-        endLogin("Sign-in cancelled")
+        endLogin(activity.getString(R.string.ha_setup_sign_in_cancelled))
         return true
     }
 
@@ -261,7 +261,7 @@ internal class NativeHomeAssistantSetup(
     val signingIn: Boolean get() = browser != null || !connection.hasSession() && connection.state.value.phase == HomeAssistantConnectionPhase.CONNECTING
     fun leaveSetupStep() {
         signInJob?.cancel(); signInJob = null
-        if (browser != null) endLogin("Sign-in cancelled")
+        if (browser != null) endLogin(activity.getString(R.string.ha_setup_sign_in_cancelled))
     }
 
     private fun render() {
@@ -280,7 +280,7 @@ internal class NativeHomeAssistantSetup(
         notificationPermission.visibility = if (configured && !notificationsAllowed()) View.VISIBLE else View.GONE
         popupDuration.visibility = if (configured && changePopupDuration != null) View.VISIBLE else View.GONE
         val seconds = TvAlertOverlaySettingsStore(activity).load().displayDurationSeconds
-        popupDuration.text = if (seconds == 0) "TV pop-ups: Off" else "TV pop-up duration: $seconds seconds"
+        popupDuration.text = if (seconds == 0) activity.getString(R.string.ha_setup_popups_off) else activity.getString(R.string.ha_setup_popup_duration_seconds, seconds)
         val busy = !configured && state.phase == HomeAssistantConnectionPhase.CONNECTING
         signIn.isEnabled = !busy && allowed()
         enabled.isEnabled = !busy && allowed()
@@ -292,19 +292,19 @@ internal class NativeHomeAssistantSetup(
         popupDuration.isEnabled = !busy && allowed()
         notificationPermission.isEnabled = !busy && allowed()
         if (setupOnly) listOf(enabled, details, pictures, actions, disconnect, popups, popupDuration, notificationPermission).forEach { it.visibility = View.GONE }
-        enabled.text = if (state.enabled) "Receive notifications: On" else "Receive notifications: Off"
-        details.text = if (connection.showDetails()) "Show message details: On" else "Show message details: Off"
-        pictures.text = if (connection.showImages()) "Show pictures: On" else "Show pictures: Off"
-        actions.text = if (connection.allowActions()) "Allow automation buttons: On" else "Allow automation buttons: Off"
-        status.text = if (!configured && !signInAvailable) "Home Assistant sign-in is unavailable on this TV\nCheck that Android System WebView is enabled in TV settings"
+        enabled.text = if (state.enabled) activity.getString(R.string.ha_setup_receive_on) else activity.getString(R.string.ha_setup_receive_off)
+        details.text = if (connection.showDetails()) activity.getString(R.string.ha_setup_details_on) else activity.getString(R.string.ha_setup_details_off)
+        pictures.text = if (connection.showImages()) activity.getString(R.string.ha_setup_pictures_on) else activity.getString(R.string.ha_setup_pictures_off)
+        actions.text = if (connection.allowActions()) activity.getString(R.string.ha_setup_actions_on) else activity.getString(R.string.ha_setup_actions_off)
+        status.text = if (!configured && !signInAvailable) activity.getString(R.string.ha_setup_sign_in_unavailable)
         else state.message ?: when (state.phase) {
-            HomeAssistantConnectionPhase.DISCONNECTED -> "Connect Home Assistant to send messages to this TV"
-            HomeAssistantConnectionPhase.READY -> if (state.enabled) "Starting notifications" else if (setupOnly) "Signed in — continue to choose notifications" else "Signed in — turn on notifications to receive messages"
-            HomeAssistantConnectionPhase.CONNECTING -> "Connecting to Home Assistant"
-            HomeAssistantConnectionPhase.CONNECTED -> "Connected — Home Assistant can send messages to this TV"
-            HomeAssistantConnectionPhase.RETRYING -> "Reconnecting to Home Assistant"
-            HomeAssistantConnectionPhase.SIGN_IN_REQUIRED -> if (setupOnly) "Open Home Assistant in Connections to reconnect" else "Disconnect and sign in again"
-            HomeAssistantConnectionPhase.ERROR -> "Home Assistant needs attention"
+            HomeAssistantConnectionPhase.DISCONNECTED -> activity.getString(R.string.ha_setup_connect_intro)
+            HomeAssistantConnectionPhase.READY -> if (state.enabled) activity.getString(R.string.ha_setup_starting) else if (setupOnly) activity.getString(R.string.ha_setup_signed_in_continue) else activity.getString(R.string.ha_setup_signed_in_turn_on)
+            HomeAssistantConnectionPhase.CONNECTING -> activity.getString(R.string.ha_setup_connecting)
+            HomeAssistantConnectionPhase.CONNECTED -> activity.getString(R.string.ha_setup_connected)
+            HomeAssistantConnectionPhase.RETRYING -> activity.getString(R.string.ha_setup_reconnecting)
+            HomeAssistantConnectionPhase.SIGN_IN_REQUIRED -> if (setupOnly) activity.getString(R.string.ha_setup_reconnect_in_connections) else activity.getString(R.string.ha_setup_disconnect_sign_in_again)
+            HomeAssistantConnectionPhase.ERROR -> activity.getString(R.string.ha_setup_needs_attention)
         }
     }
 
@@ -313,7 +313,7 @@ internal class NativeHomeAssistantSetup(
         if (!allowed() || !signInAvailable) return
         val pending = try {
             val name = deviceName.text.toString().safeNotificationText(64).replace('\n', ' ').takeIf(String::isNotBlank)
-                ?: run { status.text = "Enter a name for this TV"; return }
+                ?: run { status.text = activity.getString(R.string.ha_setup_enter_tv_name); return }
             val server = homeAssistantBaseUrl(address.text.toString())
             if (server.scheme == "http" && !allowHttp) {
                 showInsecureConfirmation(true)
@@ -326,7 +326,7 @@ internal class NativeHomeAssistantSetup(
         attempt = pending
         callbackTaken = false
         formScroll.visibility = View.GONE
-        status.text = "Sign in on the Home Assistant page"
+        status.text = activity.getString(R.string.ha_setup_sign_in_page)
         val web = try { WebView(activity).apply {
             setBackgroundColor(Color.WHITE)
             settings.javaScriptEnabled = true
@@ -345,7 +345,7 @@ internal class NativeHomeAssistantSetup(
                         return true
                     }
                     if (!pending.allowsLoginNavigation(url)) {
-                        if (request.isForMainFrame) endLogin("This sign-in method could not be opened on the TV")
+                        if (request.isForMainFrame) endLogin(activity.getString(R.string.ha_setup_sign_in_method_unavailable))
                         return true
                     }
                     return false
@@ -358,14 +358,14 @@ internal class NativeHomeAssistantSetup(
                 }
                 override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
                     handler.cancel()
-                    if (browser === view) endLogin("Check the Home Assistant HTTPS certificate before signing in")
+                    if (browser === view) endLogin(activity.getString(R.string.ha_setup_check_certificate))
                 }
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                    if (request.isForMainFrame && browser === view) endLogin("The Home Assistant sign-in page could not be loaded")
+                    if (request.isForMainFrame && browser === view) endLogin(activity.getString(R.string.ha_setup_sign_in_page_failed))
                 }
             }
         } } catch (_: RuntimeException) {
-            endLogin("Home Assistant sign-in could not be opened on this TV")
+            endLogin(activity.getString(R.string.ha_setup_sign_in_open_failed))
             return
         }
         browser = web
@@ -388,7 +388,7 @@ internal class NativeHomeAssistantSetup(
                 connection.connect(pending, code, HomeAssistantDevice(Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE, BuildConfig.VERSION_NAME), canManage)
                 render()
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { status.text = "Home Assistant could not finish connecting" }
+            catch (_: Exception) { status.text = activity.getString(R.string.ha_setup_finish_failed) }
         }
     }
 
@@ -423,7 +423,7 @@ internal class NativeHomeAssistantSetup(
                 return
             }
             if (!TvAlertOverlayPermission.isGranted(activity) && TvAlertOverlaySettingsStore(activity).load().displayDurationSeconds > 0) {
-                status.text = "Allow TV pop-ups first, then turn notifications on"
+                status.text = activity.getString(R.string.ha_setup_popups_first)
                 popups.requestFocus()
                 return
             }
@@ -440,7 +440,7 @@ internal class NativeHomeAssistantSetup(
                     } else HomeAssistantForegroundService.stop(activity)
                 }
                 render()
-            } catch (_: Exception) { status.text = "Opah could not change notifications" }
+            } catch (_: Exception) { status.text = activity.getString(R.string.ha_setup_could_not_change) }
         }
     }
 

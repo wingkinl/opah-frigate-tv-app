@@ -29,6 +29,7 @@ import app.opah.tv.data.model.Camera
 import app.opah.tv.data.model.CameraPtzInfo
 import app.opah.tv.data.model.AppSettings
 import app.opah.tv.data.model.AppearanceMode
+import app.opah.tv.data.model.LanguagePreference
 import app.opah.tv.data.model.BatchExportItem
 import app.opah.tv.data.model.BatchExportRequest
 import app.opah.tv.data.model.ConnectionProfile
@@ -2474,7 +2475,7 @@ class Phase0ViewModel private constructor(
                     queueIndex = 0,
                     queueActive = true,
                     queueCompleted = false,
-                    queueTitle = "Highlights",
+                    queueTitle = application.getString(R.string.review_queue_highlights),
                     selectedItemId = null,
                     errorMessage = null,
                 ),
@@ -3405,6 +3406,9 @@ class Phase0ViewModel private constructor(
 
     fun updateAppearance(mode: AppearanceMode) = updateSettings { it.copy(appearanceMode = mode) }
 
+    fun updateLanguagePreference(preference: LanguagePreference) =
+        updateSettings { it.copy(languagePreference = preference) }
+
     fun updateCustomTheme(colors: CustomThemeColors) = updateSettings {
         it.copy(
             appearanceMode = AppearanceMode.CUSTOM,
@@ -4093,7 +4097,7 @@ class Phase0ViewModel private constructor(
                     queueIndex = 0,
                     queueActive = true,
                     queueCompleted = false,
-                    queueTitle = "New activity",
+                    queueTitle = application.getString(R.string.review_queue_new_activity),
                 ),
             )
         }
@@ -4258,7 +4262,9 @@ class Phase0ViewModel private constructor(
         if (BuildConfig.DOCUMENTATION_MODE) {
             _state.update {
                 it.copy(
-                    review = it.review.afterClipSaved(item.id),
+                    review = it.review.afterClipSaved(item.id).copy(
+                        savedClipMessage = application.getString(R.string.review_saved_in_frigate),
+                    ),
                 )
             }
             return
@@ -4298,7 +4304,9 @@ class Phase0ViewModel private constructor(
                     if (!revalidateReviewWrite(requestId, profile, grants)) return@onSuccess
                     _state.update { state ->
                         state.copy(
-                            review = state.review.afterClipSaved(item.id),
+                            review = state.review.afterClipSaved(item.id).copy(
+                                savedClipMessage = application.getString(R.string.review_saved_in_frigate),
+                            ),
                             exports = ExportsUiState(),
                         )
                     }
@@ -4350,7 +4358,7 @@ class Phase0ViewModel private constructor(
             _state.update {
                 it.copy(
                     review = it.review.afterClipSaved(item.id, ReviewAction.SAVE_ALL_ANGLES).copy(
-                        savedClipMessage = "${selected.size} camera angles are being saved",
+                        savedClipMessage = application.getString(R.string.review_save_saving, selected.size),
                     ),
                 )
             }
@@ -4416,10 +4424,10 @@ class Phase0ViewModel private constructor(
                 val failedCount = outcome.retryCameraNames.size
                 val unconfirmedCount = outcome.unconfirmedCameraNames.size
                 val feedback = when {
-                    unconfirmedCount > 0 -> "$unconfirmedCount camera angles weren’t confirmed · Check Clips before trying them again"
-                    failedCount > 0 && savedCount > 0 -> "$savedCount angles are saving · $failedCount could not be started"
-                    failedCount > 0 -> "Couldn’t save these camera angles"
-                    else -> "$savedCount camera angles are being saved"
+                    unconfirmedCount > 0 -> application.getString(R.string.review_save_unconfirmed, unconfirmedCount)
+                    failedCount > 0 && savedCount > 0 -> application.getString(R.string.review_save_partial, savedCount, failedCount)
+                    failedCount > 0 -> application.getString(R.string.review_save_failed)
+                    else -> application.getString(R.string.review_save_saving, savedCount)
                 }
                 _state.update { state ->
                     state.copy(

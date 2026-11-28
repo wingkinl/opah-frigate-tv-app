@@ -1,5 +1,9 @@
 package app.opah.tv.ui
 
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import app.opah.tv.R
 import app.opah.tv.data.model.ReviewItem
 import app.opah.tv.data.model.ReviewCounts
 import app.opah.tv.data.model.ReviewSearchQuery
@@ -7,13 +11,17 @@ import app.opah.tv.data.model.ReviewSeverity
 import app.opah.tv.data.model.BatchExportResult
 
 enum class ReviewTimeRange(
-    val displayName: String,
+    @StringRes val displayNameRes: Int,
     val seconds: Double,
 ) {
-    LAST_DAY("24 hours", 24 * 60 * 60.0),
-    LAST_THREE_DAYS("3 days", 3 * 24 * 60 * 60.0),
-    LAST_WEEK("7 days", 7 * 24 * 60 * 60.0),
+    LAST_DAY(R.string.review_range_24h, 24 * 60 * 60.0),
+    LAST_THREE_DAYS(R.string.review_range_3d, 3 * 24 * 60 * 60.0),
+    LAST_WEEK(R.string.review_range_7d, 7 * 24 * 60 * 60.0),
 }
+
+/** Localised label for pickers and summaries. */
+@Composable
+fun ReviewTimeRange.displayName(): String = stringResource(displayNameRes)
 
 data class ReviewFilters(
     val severity: ReviewSeverity? = ReviewSeverity.ALERT,
@@ -25,13 +33,17 @@ data class ReviewFilters(
 )
 
 enum class ReviewStatusFilter(
-    val displayName: String,
+    @StringRes val displayNameRes: Int,
     val apiValue: Boolean?,
 ) {
-    ALL("All", null),
-    NOT_REVIEWED("Not reviewed", false),
-    REVIEWED("Reviewed", true),
+    ALL(R.string.review_all, null),
+    NOT_REVIEWED(R.string.review_status_not_reviewed, false),
+    REVIEWED(R.string.review_badge_reviewed, true),
 }
+
+/** Localised label for pickers and summaries. */
+@Composable
+fun ReviewStatusFilter.displayName(): String = stringResource(displayNameRes)
 
 internal fun ReviewFilters.clearDetails(): ReviewFilters = ReviewFilters(severity = severity)
 
@@ -99,7 +111,7 @@ data class ReviewBrowserState(
 )
 
 data class NextActivityControlState(
-    val label: String,
+    @StringRes val labelRes: Int,
     val enabled: Boolean,
 )
 
@@ -151,10 +163,10 @@ internal fun nextActivityControlState(
 ): NextActivityControlState? {
     if (!hasContext) return null
     return when {
-        loading -> NextActivityControlState("Opening next activity", enabled = false)
-        hasNextActivity -> NextActivityControlState("Next activity", enabled = true)
-        queueContext -> NextActivityControlState("Caught up", enabled = false)
-        else -> NextActivityControlState("No next activity", enabled = false)
+        loading -> NextActivityControlState(R.string.review_next_activity_opening, enabled = false)
+        hasNextActivity -> NextActivityControlState(R.string.review_next_activity, enabled = true)
+        queueContext -> NextActivityControlState(R.string.review_next_activity_caught_up, enabled = false)
+        else -> NextActivityControlState(R.string.review_next_activity_none, enabled = false)
     }
 }
 
@@ -197,7 +209,7 @@ internal fun ReviewBrowserState.afterClipSaved(itemId: String, action: ReviewAct
     savingClipItemId = null,
     savedClipItemIds = savedClipItemIds + itemId,
     savedClipItemId = itemId,
-    savedClipMessage = "Recording saved in Frigate",
+    // savedClipMessage is set by the caller (Phase0ViewModel) with a localised string.
     actionError = actionError?.takeUnless { it.itemId == itemId && it.action == action },
 )
 

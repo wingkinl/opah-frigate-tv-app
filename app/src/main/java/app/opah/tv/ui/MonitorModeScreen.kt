@@ -1,5 +1,6 @@
 package app.opah.tv.ui
 
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
@@ -37,6 +38,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -85,6 +87,7 @@ internal fun MonitorModeScreen(
         visibleCameras.firstOrNull { it.name == cameraId }
     }
     val localView = LocalView.current
+    val resources = LocalContext.current.resources
     val lifecycleOwner = LocalLifecycleOwner.current
     val currentOnBack by rememberUpdatedState(onBack)
     val focusRequester = remember { FocusRequester() }
@@ -178,7 +181,7 @@ internal fun MonitorModeScreen(
                 refreshBitmap = refreshBitmap,
             )
             else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No cameras are available in this View", color = Color.White)
+                Text(stringResource(R.string.monitor_no_cameras), color = Color.White)
             }
         }
 
@@ -193,7 +196,7 @@ internal fun MonitorModeScreen(
             ) {
                 Text(state.title, color = Color.White, fontWeight = FontWeight.Bold)
                 Text(
-                    monitorStatus(state, promotedCamera, patrolCamera),
+                    monitorStatus(state, promotedCamera, patrolCamera, resources),
                     color = Color.White.copy(alpha = 0.74f),
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -211,7 +214,7 @@ internal fun MonitorModeScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     MonitorPreset.entries.forEach { preset ->
                         MonitorControl(
-                            label = preset.displayLabel(),
+                            label = preset.displayLabel(resources),
                             selected = state.preset == preset,
                             onClick = { onPreset(preset) },
                         )
@@ -219,16 +222,20 @@ internal fun MonitorModeScreen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     MonitorControl(
-                        label = if (state.keepScreenAwake) "Screen awake" else "Allow sleep",
+                        label = if (state.keepScreenAwake) stringResource(R.string.monitor_screen_awake) else stringResource(R.string.monitor_allow_sleep),
                         selected = state.keepScreenAwake,
                         onClick = { onKeepScreenAwake(!state.keepScreenAwake) },
                     )
                     MonitorControl(
-                        label = if (state.audioEnabled) "Audio on" else "Muted",
+                        label = if (state.audioEnabled) stringResource(R.string.monitor_audio_on) else stringResource(R.string.monitor_muted),
                         selected = state.audioEnabled,
                         onClick = { onAudioEnabled(!state.audioEnabled) },
                     )
-                    listOf(null to "No timer", 30 to "30 min", 60 to "1 hour").forEach { (minutes, label) ->
+                    listOf(
+                        null to stringResource(R.string.monitor_no_timer),
+                        30 to stringResource(R.string.monitor_30_min),
+                        60 to stringResource(R.string.monitor_1_hour),
+                    ).forEach { (minutes, label) ->
                         MonitorControl(
                             label = label,
                             selected = state.exitAfterMinutes == minutes,
@@ -256,7 +263,7 @@ private fun MonitorSnapshotGrid(
             restoreFocusKey = null,
             onFocusRestored = {},
             onClick = { onManualCamera(camera.name) },
-            accessibilityLabel = "Open ${camera.displayName}",
+            accessibilityLabel = stringResource(R.string.monitor_open_camera, camera.displayName),
             modifier = modifier,
         ) {
             MonitorSnapshot(
@@ -432,19 +439,20 @@ private fun monitorStatus(
     state: MonitorModeUiState,
     promotedCamera: Camera?,
     patrolCamera: Camera?,
+    resources: Resources,
 ): String = state.statusMessage ?: when {
-    state.arbitration.phase == MonitorPhase.RECOVERING -> "Reconnecting"
-    promotedCamera != null -> "Watching ${promotedCamera.displayName}"
-    patrolCamera != null -> "Patrolling ${patrolCamera.displayName}"
-    state.preset == MonitorPreset.FIXED -> "Fixed View"
-    else -> "Watching for activity"
+    state.arbitration.phase == MonitorPhase.RECOVERING -> resources.getString(R.string.monitor_status_reconnecting)
+    promotedCamera != null -> resources.getString(R.string.monitor_status_watching, promotedCamera.displayName)
+    patrolCamera != null -> resources.getString(R.string.monitor_status_patrolling, patrolCamera.displayName)
+    state.preset == MonitorPreset.FIXED -> resources.getString(R.string.monitor_status_fixed_view)
+    else -> resources.getString(R.string.monitor_status_watching_activity)
 }
 
-private fun MonitorPreset.displayLabel(): String = when (this) {
-    MonitorPreset.FIXED -> "Fixed"
-    MonitorPreset.CALM -> "Calm"
-    MonitorPreset.ACTIVE -> "Active"
-    MonitorPreset.PATROL -> "Patrol"
+private fun MonitorPreset.displayLabel(resources: Resources): String = when (this) {
+    MonitorPreset.FIXED -> resources.getString(R.string.monitor_preset_fixed)
+    MonitorPreset.CALM -> resources.getString(R.string.monitor_preset_calm)
+    MonitorPreset.ACTIVE -> resources.getString(R.string.monitor_preset_active)
+    MonitorPreset.PATROL -> resources.getString(R.string.monitor_preset_patrol)
 }
 
 private const val MONITOR_CONTROLS_TIMEOUT_MILLIS = 6_000L

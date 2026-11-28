@@ -1,6 +1,8 @@
 package app.opah.tv.ui
 
+import android.content.Context
 import android.graphics.Bitmap
+import androidx.annotation.StringRes
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -66,6 +68,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -75,6 +78,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -121,11 +126,11 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 
-internal enum class InformationTab(val label: String) {
-    CONNECTION("Connection"),
-    CONFIG("Config"),
-    PERFORMANCE("Performance"),
-    STORAGE("Storage"),
+internal enum class InformationTab(@StringRes val labelRes: Int) {
+    CONNECTION(R.string.home_tab_connection),
+    CONFIG(R.string.home_tab_config),
+    PERFORMANCE(R.string.home_tab_performance),
+    STORAGE(R.string.home_tab_storage),
 }
 
 internal fun informationTabInitialFocusRequester(
@@ -145,33 +150,23 @@ private const val MAX_CAMERA_GROUP_SIZE = 4
 private val CAMERA_GROUP_CARD_WIDTH = 230.dp
 
 internal const val OPAH_REPOSITORY_URL = "https://github.com/VibeCodingAntagonist/opah-frigate-tv-app"
-internal const val OPAH_INDEPENDENCE_NOTICE =
-    "Opah is an independent community project and is not affiliated with, sponsored by, " +
-        "endorsed by, or supported by Frigate, Inc."
-internal const val OPAH_TRADEMARK_NOTICE =
-    "Frigate and Frigate NVR are trademarks of Frigate, Inc. Opah uses those names only to " +
-        "explain what the app works with."
-internal const val OPAH_PRIVACY_NOTICE =
-    "Opah has no ads and does not track how you use the app. Your saved sign-in is encrypted " +
-        "on this device."
 
-internal fun aboutOpahText(versionName: String, connectedServerVersion: String?): String = buildString {
-    append("Opah $versionName is an independent community TV app for viewing cameras and activity ")
-    append("from the Frigate server you choose. ")
-    appendLine(OPAH_PRIVACY_NOTICE)
+internal fun aboutOpahText(context: Context, versionName: String, connectedServerVersion: String?): String = buildString {
+    append(context.getString(R.string.about_opah_intro, versionName))
+    appendLine(context.getString(R.string.about_opah_privacy_notice))
     appendLine()
-    append(OPAH_INDEPENDENCE_NOTICE)
+    append(context.getString(R.string.about_opah_independence_notice))
     append(' ')
-    appendLine(OPAH_TRADEMARK_NOTICE)
+    appendLine(context.getString(R.string.about_opah_trademark_notice))
     appendLine()
     if (connectedServerVersion == null) {
-        append("This TV is not currently connected to a Frigate server. ")
+        append(context.getString(R.string.about_opah_not_connected))
     } else {
-        append("This TV is connected to Frigate $connectedServerVersion. ")
+        append(context.getString(R.string.about_opah_connected, connectedServerVersion))
     }
-    append("Source code, documentation, and support are available through the project link below. ")
-    append("Opah is licensed under the Apache License 2.0 and is provided as-is, without warranty. ")
-    append("Copyright © 2026 Opah contributors")
+    append(context.getString(R.string.about_opah_source_link))
+    append(context.getString(R.string.about_opah_license))
+    append(context.getString(R.string.about_opah_copyright))
 }
 
 @Composable
@@ -208,7 +203,7 @@ internal fun StartupLoadingScreen(message: String) {
             Canvas(
                 modifier = Modifier
                     .size(48.dp)
-                    .clearAndSetSemantics { contentDescription = "Loading" },
+                    .clearAndSetSemantics { contentDescription = stringResource(R.string.home_loading) },
             ) {
                 drawArc(
                     color = spinnerColor,
@@ -219,12 +214,12 @@ internal fun StartupLoadingScreen(message: String) {
                 )
             }
             Text(
-                text = message.ifBlank { "Loading Opah…" },
+                text = message.takeIf { it.isNotBlank() } ?: stringResource(R.string.home_loading_opah),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = "Please wait",
+                text = stringResource(R.string.home_please_wait),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -260,12 +255,12 @@ internal fun StartupRecoveryScreen(
                 modifier = Modifier.size(104.dp),
             )
             Text(
-                text = "Can't reach Frigate",
+                text = stringResource(R.string.home_cant_reach_frigate),
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = "Your saved sign-in is still on this TV. Check the server or network, then try again.",
+                text = stringResource(R.string.home_cant_reach_frigate_help),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyLarge,
             )
@@ -274,8 +269,8 @@ internal fun StartupRecoveryScreen(
                 Button(
                     onClick = onRetry,
                     modifier = Modifier.focusRequester(retryFocusRequester),
-                ) { Text("Retry") }
-                Button(onClick = onConnectionSettings) { Text("Connection settings") }
+                ) { Text(stringResource(R.string.home_retry)) }
+                Button(onClick = onConnectionSettings) { Text(stringResource(R.string.home_connection_settings)) }
             }
         }
     }
@@ -372,11 +367,11 @@ internal fun ConnectionSetupScreen(
                 }
             }
             Text(
-                text = "Security cameras, built for your TV",
+                text = stringResource(R.string.home_setup_tagline),
                 style = MaterialTheme.typography.headlineSmall,
             )
             Text(
-                text = "Connect directly to your Frigate server. Your password is encrypted on this device after the first successful sign-in.",
+                text = stringResource(R.string.home_setup_intro),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyLarge,
             )
@@ -390,11 +385,11 @@ internal fun ConnectionSetupScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                Text("Connect to Frigate", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.home_connect_to_frigate), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             }
             item {
                 ProductionTvInput(
-                    label = "Frigate address",
+                    label = stringResource(R.string.home_frigate_address),
                     value = serverUrl,
                     onValueChange = { serverUrl = it },
                     placeholder = "https://frigate.example:8971",
@@ -409,17 +404,17 @@ internal fun ConnectionSetupScreen(
             if (username.isBlank()) {
                 item {
                     ScreenMessage(
-                        message = "No account • this connection has full Frigate access • use it only on a trusted private network",
+                        message = stringResource(R.string.native_unauthenticated_port_warning),
                         isError = false,
                     )
                 }
             }
             item {
                 ProductionTvInput(
-                    label = "Username • optional — leave blank if your Frigate server or proxy has no login",
+                    label = stringResource(R.string.home_username_optional),
                     value = username,
                     onValueChange = { username = it },
-                    placeholder = "Frigate user",
+                    placeholder = stringResource(R.string.home_username_hint),
                     enabled = !state.loading,
                     inputKey = SETUP_USERNAME_INPUT,
                     focusCoordinator = inputFocusCoordinator,
@@ -429,10 +424,10 @@ internal fun ConnectionSetupScreen(
             }
             item {
                 ProductionTvInput(
-                    label = "Password • optional — leave blank if your Frigate server or proxy has no login",
+                    label = stringResource(R.string.home_password_optional),
                     value = password,
                     onValueChange = { password = it },
-                    placeholder = "Saved securely after Connect",
+                    placeholder = stringResource(R.string.home_password_saved_hint),
                     enabled = !state.loading,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardType = KeyboardType.Password,
@@ -447,23 +442,23 @@ internal fun ConnectionSetupScreen(
             if (serverUrl.trim().startsWith("http://", ignoreCase = true)) {
                 item {
                     ScreenMessage(
-                        message = "HTTP exposes the Frigate session on the local network. HTTPS is recommended.",
+                        message = stringResource(R.string.home_http_warning),
                         isError = false,
                     )
                 }
             }
             item {
                 Button(onClick = { advanced = !advanced }, enabled = !state.loading) {
-                    Text(if (advanced) "Hide RTSP routing" else "RTSP routing")
+                    Text(if (advanced) stringResource(R.string.home_hide_rtsp_routing) else stringResource(R.string.home_rtsp_routing))
                 }
             }
             if (advanced) {
                 item {
                     ProductionTvInput(
-                        label = "RTSP host override (optional)",
+                        label = stringResource(R.string.home_rtsp_host_override),
                         value = rtspHost,
                         onValueChange = { rtspHost = it },
-                        placeholder = "Defaults to the Frigate API host",
+                        placeholder = stringResource(R.string.home_rtsp_host_default_hint),
                         enabled = !state.loading,
                         inputKey = SETUP_RTSP_HOST_INPUT,
                         focusCoordinator = inputFocusCoordinator,
@@ -473,7 +468,7 @@ internal fun ConnectionSetupScreen(
                 }
                 item {
                     ProductionTvInput(
-                        label = "RTSP port",
+                        label = stringResource(R.string.home_rtsp_port),
                         value = rtspPort,
                         onValueChange = { rtspPort = it.filter(Char::isDigit) },
                         placeholder = "8554",
@@ -493,13 +488,13 @@ internal fun ConnectionSetupScreen(
                         onClick = { onTestConnection(serverUrl, username, password, rtspHost, rtspPort) },
                         enabled = !state.loading,
                         modifier = Modifier.focusRequester(testConnectionFocusRequester),
-                    ) { Text("Test connection") }
+                    ) { Text(stringResource(R.string.home_test_connection)) }
                     Button(
                         onClick = { onConnect(serverUrl, username, password, rtspHost, rtspPort) },
                         enabled = !state.loading,
-                    ) { Text("Connect") }
+                    ) { Text(stringResource(R.string.home_connect)) }
                     if (saved != null) {
-                        Button(onClick = onForget, enabled = !state.loading) { Text("Forget server") }
+                        Button(onClick = onForget, enabled = !state.loading) { Text(stringResource(R.string.home_forget_server)) }
                     }
                 }
             }
@@ -513,7 +508,7 @@ internal fun ConnectionSetupScreen(
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         ScreenMessage(message, isError = true)
-                        Button(onClick = onDismissError) { Text("Dismiss") }
+                        Button(onClick = onDismissError) { Text(stringResource(R.string.home_dismiss)) }
                     }
                 }
             }
@@ -534,22 +529,22 @@ internal fun ConnectionSetupScreen(
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text("Leave setup?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.home_leave_setup), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(
-                    "Your password will be cleared. Stay here if you want to finish connecting.",
+                    stringResource(R.string.home_leave_setup_message),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(
                         onClick = { showExitConfirmation = false },
                         modifier = Modifier.focusRequester(keepEditingFocusRequester),
-                    ) { Text("Keep editing") }
+                    ) { Text(stringResource(R.string.home_keep_editing)) }
                     Button(
                         onClick = {
                             password = ""
                             onExitRequested()
                         },
-                    ) { Text("Leave Opah") }
+                    ) { Text(stringResource(R.string.home_leave_opah)) }
                 }
             }
         }
@@ -582,7 +577,7 @@ private fun HomeHeroPreview(
         onFocusRestored = onFocusRestored,
         onClick = { onPlayCamera(previewCamera, focusKey) },
         onLongClick = { onOpenActions(previewCamera.name) },
-        accessibilityLabel = "Watch ${previewCamera.displayName}",
+        accessibilityLabel = stringResource(R.string.home_watch_camera, previewCamera.displayName),
         externalFocusRequester = initialCameraFocusRequester,
         onFocused = {
             previewUpdate.job?.cancel()
@@ -663,13 +658,18 @@ internal fun HomeScreen(
         view.cameraNames.all { cameraName -> snapshot.cameras.any { it.name == cameraName } }
     }
     val frigateViews = availableHomeCameraGroups(snapshot.cameraGroups, snapshot.cameras)
+    val camerasCountFormat = stringResource(R.string.home_cameras_count)
+    val frigateGroupCamerasFormat = stringResource(R.string.home_frigate_group_cameras)
+    val frigateGroupCamerasChooseFormat = stringResource(R.string.home_frigate_group_cameras_choose)
+    val allCamerasTitle = stringResource(R.string.home_all_cameras_title)
+    val birdseyeLabel = stringResource(R.string.home_birdseye)
     val views = buildList {
         savedViews.forEach { view ->
             add(
                 HomeViewChoice(
                     key = "saved:${view.id}",
                     title = view.name,
-                    detail = "${view.cameraNames.size} cameras",
+                    detail = String.format(Locale.getDefault(), camerasCountFormat, view.cameraNames.size),
                     cameraNames = view.cameraNames,
                 ),
             )
@@ -680,16 +680,16 @@ internal fun HomeScreen(
                     key = "group:${group.name}",
                     title = group.displayName,
                     detail = if (group.cameraNames.size <= MAX_CAMERA_GROUP_SIZE) {
-                        "Frigate group • ${group.cameraNames.size} cameras"
+                        String.format(Locale.getDefault(), frigateGroupCamerasFormat, group.cameraNames.size)
                     } else {
-                        "Frigate group • ${group.cameraNames.size} cameras • Choose up to four"
+                        String.format(Locale.getDefault(), frigateGroupCamerasChooseFormat, group.cameraNames.size)
                     },
                     cameraNames = group.cameraNames,
                 ),
             )
         }
         if (snapshot.birdseye.enabled) {
-            add(HomeViewChoice("birdseye", "All Cameras", "Birdseye", emptyList(), birdseye = true))
+            add(HomeViewChoice("birdseye", allCamerasTitle, birdseyeLabel, emptyList(), birdseye = true))
         }
     }.let { choices -> orderedHomeViews(choices, state.settings.favoriteViewIds) }
     val hasViews = views.isNotEmpty()
@@ -789,7 +789,7 @@ internal fun HomeScreen(
                     ScreenMessage(message, isError = true, modifier = Modifier.weight(1f))
                     SecondaryAction(
                         focusKey = "home:mode-dismiss",
-                        label = "Dismiss",
+                        label = stringResource(R.string.home_dismiss),
                         onClick = onClearModeMessage,
                     )
                 }
@@ -802,7 +802,7 @@ internal fun HomeScreen(
                     if (state.modes.undoAvailable) {
                         SecondaryAction(
                             focusKey = "home:mode-undo",
-                            label = "Undo",
+                            label = stringResource(R.string.home_undo),
                             onClick = onUndoMode,
                             enabled = !state.modes.switching,
                         )
@@ -847,7 +847,7 @@ internal fun HomeScreen(
                     ) {
                         PrimaryAction(
                             focusKey = "home:briefing-play",
-                            label = "Play highlights",
+                            label = stringResource(R.string.home_play_highlights),
                             onClick = onPlayBriefing,
                             enabled = !state.briefing.loading,
                             externalFocusRequester = briefingFocusRequester,
@@ -855,14 +855,14 @@ internal fun HomeScreen(
                         )
                         SecondaryAction(
                             focusKey = "home:briefing-review",
-                            label = "Open Activity",
+                            label = stringResource(R.string.home_open_activity),
                             onClick = onReviewBriefing,
                             enabled = !state.briefing.loading,
                             onFocused = { onFocusKeyChanged("home:briefing-review") },
                         )
                         SecondaryAction(
                             focusKey = "home:briefing-dismiss",
-                            label = if (state.briefing.loading) "Saving" else "Dismiss",
+                            label = if (state.briefing.loading) stringResource(R.string.home_briefing_saving) else stringResource(R.string.home_dismiss),
                             onClick = onDismissBriefing,
                             enabled = !state.briefing.loading,
                             onFocused = { onFocusKeyChanged("home:briefing-dismiss") },
@@ -921,10 +921,10 @@ internal fun HomeScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Text("No cameras are shown on Home", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.home_no_cameras), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     PrimaryAction(
                         focusKey = "home:restore-cameras",
-                        label = "Restore cameras",
+                        label = stringResource(R.string.home_restore_cameras),
                         onClick = onRestoreHomeDefaults,
                     )
                 }
@@ -936,10 +936,10 @@ internal fun HomeScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Cameras", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.home_cameras), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 SecondaryAction(
                     focusKey = "home:cameras:view-all",
-                    label = "View all",
+                    label = stringResource(R.string.home_view_all),
                     onClick = { onOpenCameras("home:cameras:view-all") },
                     onFocused = { onFocusKeyChanged("home:cameras:view-all") },
                 )
@@ -967,7 +967,7 @@ internal fun HomeScreen(
                             onClick = { onPlayCamera(camera, focusKey) },
                             onLongClick = { cameraActionsName = camera.name },
                             selected = previewState.cameraName.value == camera.name,
-                            accessibilityLabel = "Watch ${camera.displayName}",
+                            accessibilityLabel = stringResource(R.string.home_watch_camera, camera.displayName),
                             externalFocusRequester = firstCameraFocusRequester.takeIf { index == 0 },
                             onFocused = {
                                 previewUpdate.pendingCameraName = camera.name
@@ -1011,12 +1011,12 @@ internal fun HomeScreen(
             item(key = "home-views-title") {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
-                        "Views and camera groups",
+                        stringResource(R.string.home_views_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        "Start Monitor Mode to keep a View open and follow important activity",
+                        stringResource(R.string.home_views_subtitle),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -1067,7 +1067,7 @@ internal fun HomeScreen(
                             )
                             if (!view.birdseye) {
                                 CameraAction(
-                                    label = "Start Monitor Mode",
+                                    label = stringResource(R.string.home_start_monitor_mode),
                                     focusKey = "$key:monitor",
                                     restoreFocusKey = restoreFocusKey,
                                     onFocusRestored = onFocusRestored,
@@ -1082,7 +1082,7 @@ internal fun HomeScreen(
                                             )
                                         }
                                     },
-                                    accessibilityLabel = "Start Monitor Mode with ${view.title}",
+                                    accessibilityLabel = stringResource(R.string.home_start_monitor_with, view.title),
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
@@ -1098,10 +1098,10 @@ internal fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("New alerts", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.home_new_alerts), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     SecondaryAction(
                         focusKey = "home:open-alerts",
-                        label = "View all",
+                        label = stringResource(R.string.home_view_all),
                         onClick = onOpenReview,
                     )
                 }
@@ -1121,7 +1121,7 @@ internal fun HomeScreen(
         }
         if (recentActivity.isNotEmpty()) {
             item {
-                Text("Recent activity", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.home_recent_activity), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
             item {
                 ReviewRow(
@@ -1137,7 +1137,7 @@ internal fun HomeScreen(
             }
         }
         if (shouldShowHomeRecentActivityEmptyState(state.recentActivityLoaded, alerts.size + recentActivity.size)) {
-            item { ScreenMessage("No recent activity yet", isError = false) }
+            item { ScreenMessage(stringResource(R.string.home_no_recent_activity), isError = false) }
         }
         }
     }
@@ -1193,7 +1193,7 @@ internal fun HomeScreen(
     viewActionsKey?.let { viewKey ->
         val favoriteIndex = state.settings.favoriteViewIds.indexOf(viewKey)
         HomeViewActionsDialog(
-            title = views.firstOrNull { it.key == viewKey }?.title ?: "View",
+            title = views.firstOrNull { it.key == viewKey }?.title ?: stringResource(R.string.home_view_fallback),
             favorite = favoriteIndex >= 0,
             canMoveEarlier = favoriteIndex > 0,
             canMoveLater = favoriteIndex >= 0 && favoriteIndex < state.settings.favoriteViewIds.lastIndex,
@@ -1244,8 +1244,9 @@ private fun ModeChooserDialog(
     Dialog(onDismissRequest = onDismiss) {
         DialogSurface(modifier = Modifier.width(520.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Choose a Mode", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("Modes change Frigate behavior", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.home_choose_mode), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.home_modes_change_behavior), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val defaultModeLabel = stringResource(R.string.home_mode_default)
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -1253,9 +1254,9 @@ private fun ModeChooserDialog(
                     item(key = "default") {
                         ChoiceRow(
                             focusKey = "home:mode:default",
-                            title = "Default",
+                            title = defaultModeLabel,
                             selected = activeMode == null,
-                            onClick = { onChoose(null, "Default") },
+                            onClick = { onChoose(null, defaultModeLabel) },
                         )
                     }
                     items(modes, key = FrigateMode::name) { mode ->
@@ -1282,18 +1283,18 @@ private fun ConfirmModeDialog(
     Dialog(onDismissRequest = onDismiss) {
         DialogSurface(modifier = Modifier.width(520.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("Switch to ${mode.displayName}?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("This changes the active Frigate Mode", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.home_switch_to_mode, mode.displayName), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.home_switch_mode_message), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PrimaryAction(
                         focusKey = "home:mode-confirm",
-                        label = if (switching) "Switching…" else "Switch Mode",
+                        label = if (switching) stringResource(R.string.home_switching) else stringResource(R.string.home_switch_mode),
                         onClick = onConfirm,
                         enabled = !switching,
                     )
                     SecondaryAction(
                         focusKey = "home:mode-cancel",
-                        label = "Cancel",
+                        label = stringResource(R.string.ha_action_cancel),
                         onClick = onDismiss,
                     )
                 }
@@ -1431,7 +1432,7 @@ private fun HomeModeAction(
         onFocusRestored = {},
         onClick = onClick,
         enabled = enabled,
-        accessibilityLabel = "Change Mode, current Mode $activeMode",
+        accessibilityLabel = stringResource(R.string.home_change_mode_current, activeMode),
         style = FocusableSurfaceStyle.SECONDARY_ACTION,
         modifier = modifier.size(48.dp),
     ) {
@@ -1463,10 +1464,10 @@ private fun HomeCameraActionsDialog(
         DialogSurface(modifier = Modifier.width(520.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(camera.displayName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("Home options", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.home_home_options), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SecondaryAction(
                     focusKey = "home:camera-actions:favorite",
-                    label = if (favorite) "Remove favorite" else "Pin as favorite",
+                    label = if (favorite) stringResource(R.string.home_remove_favorite) else stringResource(R.string.home_pin_favorite),
                     onClick = onToggleFavorite,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -1474,13 +1475,13 @@ private fun HomeCameraActionsDialog(
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         SecondaryAction(
                             focusKey = "home:camera-actions:earlier",
-                            label = "Move earlier",
+                            label = stringResource(R.string.home_move_earlier),
                             onClick = { onMove(-1) },
                             enabled = canMoveEarlier,
                         )
                         SecondaryAction(
                             focusKey = "home:camera-actions:later",
-                            label = "Move later",
+                            label = stringResource(R.string.home_move_later),
                             onClick = { onMove(1) },
                             enabled = canMoveLater,
                         )
@@ -1489,14 +1490,14 @@ private fun HomeCameraActionsDialog(
                 if (hasControls) {
                     SecondaryAction(
                         focusKey = "home:camera-actions:controls",
-                        label = "Camera controls",
+                        label = stringResource(R.string.home_camera_controls),
                         onClick = onControls,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 SecondaryAction(
                     focusKey = "home:camera-actions:hide",
-                    label = "Hide from Home",
+                    label = stringResource(R.string.home_hide_from_home),
                     onClick = onHide,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -1519,10 +1520,10 @@ private fun HomeViewActionsDialog(
         DialogSurface(modifier = Modifier.width(480.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("Home options", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.home_home_options), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SecondaryAction(
                     focusKey = "home:view-actions:favorite",
-                    label = if (favorite) "Remove favorite" else "Pin as favorite",
+                    label = if (favorite) stringResource(R.string.home_remove_favorite) else stringResource(R.string.home_pin_favorite),
                     onClick = onToggleFavorite,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -1530,13 +1531,13 @@ private fun HomeViewActionsDialog(
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         SecondaryAction(
                             focusKey = "home:view-actions:earlier",
-                            label = "Move earlier",
+                            label = stringResource(R.string.home_move_earlier),
                             onClick = { onMove(-1) },
                             enabled = canMoveEarlier,
                         )
                         SecondaryAction(
                             focusKey = "home:view-actions:later",
-                            label = "Move later",
+                            label = stringResource(R.string.home_move_later),
                             onClick = { onMove(1) },
                             enabled = canMoveLater,
                         )
@@ -1580,9 +1581,9 @@ internal fun CamerasScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column {
-                Text("Cameras", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.home_cameras), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 Text(
-                    text = "Watch one camera or several together",
+                    text = stringResource(R.string.home_watch_one_or_several),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -1590,12 +1591,12 @@ internal fun CamerasScreen(
         if (cameras.size >= MIN_CAMERA_GROUP_SIZE) {
             Column(modifier = Modifier.padding(horizontal = 24.dp)) {
                 Text(
-                    text = "Camera groups",
+                    text = stringResource(R.string.home_camera_groups),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "Watch cameras together or start Monitor Mode to follow important activity",
+                    text = stringResource(R.string.home_camera_groups_subtitle),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -1613,7 +1614,7 @@ internal fun CamerasScreen(
             )
         }
         Text(
-            text = "All cameras",
+            text = stringResource(R.string.home_all_cameras_section),
             modifier = Modifier.padding(start = 24.dp, top = 8.dp, end = 24.dp, bottom = 6.dp),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
@@ -1713,6 +1714,7 @@ private fun CameraGroupRow(
     val availableNames = cameras.mapTo(mutableSetOf(), Camera::name)
     val cameraLabels = cameras.associate { it.name to it.displayName }
     val availableSavedViews = savedViews.filter { view -> view.cameraNames.all { it in availableNames } }
+    val cameraGroupLabel = stringResource(R.string.home_camera_group)
     LazyRow(
         modifier = Modifier
             .fillMaxWidth()
@@ -1723,12 +1725,12 @@ private fun CameraGroupRow(
         item(key = "dual:create") {
             CameraGroupCard(
                 focusKey = "dual:create",
-                title = "Watch cameras together",
-                subtitle = "Choose two to four",
+                title = stringResource(R.string.home_watch_together),
+                subtitle = stringResource(R.string.home_choose_two_to_four),
                 restoreFocusKey = restoreFocusKey,
                 onFocusRestored = onFocusRestored,
                 onClick = {
-                    onChoose(CameraGroupChoice("Camera group", availableNames, "dual:create"))
+                    onChoose(CameraGroupChoice(cameraGroupLabel, availableNames, "dual:create"))
                 },
             )
         }
@@ -1747,23 +1749,23 @@ private fun CameraGroupRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     CameraAction(
-                        label = "Monitor Mode",
+                        label = stringResource(R.string.home_monitor_mode),
                         focusKey = "dual:monitor:${view.id}",
                         restoreFocusKey = restoreFocusKey,
                         onFocusRestored = onFocusRestored,
                         onClick = {
                             onMonitor(view.name, view.cameraNames, "dual:monitor:${view.id}")
                         },
-                        accessibilityLabel = "Start Monitor Mode with ${view.name}",
+                        accessibilityLabel = stringResource(R.string.home_start_monitor_with, view.name),
                         modifier = Modifier.weight(1f),
                     )
                     CameraAction(
-                        label = "Remove",
+                        label = stringResource(R.string.home_remove),
                         focusKey = "dual:remove:${view.id}",
                         restoreFocusKey = restoreFocusKey,
                         onFocusRestored = onFocusRestored,
                         onClick = { onDelete(view) },
-                        accessibilityLabel = "Remove ${view.name}",
+                        accessibilityLabel = stringResource(R.string.home_remove_view, view.name),
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -1779,7 +1781,7 @@ private fun CameraGroupRow(
                         subtitle = if (names.size <= MAX_CAMERA_GROUP_SIZE) {
                             names.joinToString(" • ") { cameraLabels[it] ?: it }
                         } else {
-                            "${names.size} cameras • Choose up to four"
+                            stringResource(R.string.home_cameras_choose_up_to_four, names.size)
                         },
                         restoreFocusKey = restoreFocusKey,
                         onFocusRestored = onFocusRestored,
@@ -1798,7 +1800,7 @@ private fun CameraGroupRow(
                         },
                     )
                     CameraAction(
-                        label = "Start Monitor Mode",
+                        label = stringResource(R.string.home_start_monitor_mode),
                         focusKey = "dual:monitor:${group.name}",
                         restoreFocusKey = restoreFocusKey,
                         onFocusRestored = onFocusRestored,
@@ -1819,7 +1821,7 @@ private fun CameraGroupRow(
                                 )
                             }
                         },
-                        accessibilityLabel = "Start Monitor Mode with ${group.displayName}",
+                        accessibilityLabel = stringResource(R.string.home_start_monitor_with, group.displayName),
                         modifier = Modifier.width(CAMERA_GROUP_CARD_WIDTH),
                     )
                 }
@@ -1887,7 +1889,7 @@ private fun CameraGroupChooserDialog(
         ) {
             Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(
-                text = "Choose two to four cameras • ${selected.size} selected",
+                text = pluralStringResource(R.plurals.native_camera_selection_count, selected.size, selected.size),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             LazyColumn(
@@ -1903,9 +1905,9 @@ private fun CameraGroupChooserDialog(
                         onClick = { selected = toggleCameraGroupSelection(selected, camera.name) },
                         selected = isSelected,
                         accessibilityLabel = if (isSelected) {
-                            "${camera.displayName}, selected"
+                            stringResource(R.string.home_camera_selected, camera.displayName)
                         } else {
-                            "${camera.displayName}, not selected"
+                            stringResource(R.string.home_camera_not_selected, camera.displayName)
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -1918,27 +1920,27 @@ private fun CameraGroupChooserDialog(
                         ) {
                             Text(camera.displayName, fontWeight = FontWeight.Bold)
                             if (isSelected) {
-                                Text("Selected", color = MaterialTheme.colorScheme.secondary)
+                                Text(stringResource(R.string.home_selected), color = MaterialTheme.colorScheme.secondary)
                             }
                         }
                     }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onDismiss) { Text("Cancel") }
+                Button(onClick = onDismiss) { Text(stringResource(R.string.ha_action_cancel)) }
                 Button(
                     onClick = { onWatch(selected) },
                     enabled = selected.size in MIN_CAMERA_GROUP_SIZE..MAX_CAMERA_GROUP_SIZE,
-                ) { Text("Watch") }
+                ) { Text(stringResource(R.string.home_watch)) }
                 Button(
                     onClick = { onMonitor(selected) },
                     enabled = selected.size in MIN_CAMERA_GROUP_SIZE..MAX_CAMERA_GROUP_SIZE,
-                ) { Text("Start Monitor Mode") }
+                ) { Text(stringResource(R.string.home_start_monitor_mode)) }
                 onSave?.let { save ->
                     Button(
                         onClick = { save(selected) },
                         enabled = selected.size in MIN_CAMERA_GROUP_SIZE..MAX_CAMERA_GROUP_SIZE,
-                    ) { Text("Save view") }
+                    ) { Text(stringResource(R.string.home_save_view)) }
                 }
             }
         }
@@ -1968,24 +1970,24 @@ private fun SaveCameraViewDialog(
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("Save camera view", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.home_save_camera_view), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Text(
                 selectedCameraNames.joinToString(" • ") { labels[it] ?: it },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             ProductionTvInput(
-                label = "View name",
+                label = stringResource(R.string.home_view_name),
                 value = name,
                 onValueChange = { name = it.take(40) },
-                placeholder = "For example, Outside",
+                placeholder = stringResource(R.string.home_view_name_hint),
                 enabled = true,
                 imeAction = ImeAction.Done,
                 requestInitialFocus = true,
                 inputKey = "dual:view-name",
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onDismiss) { Text("Cancel") }
-                Button(onClick = { onSave(name) }, enabled = name.isNotBlank()) { Text("Save") }
+                Button(onClick = onDismiss) { Text(stringResource(R.string.ha_action_cancel)) }
+                Button(onClick = { onSave(name) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.home_save)) }
             }
         }
     }
@@ -2005,11 +2007,11 @@ private fun DeleteCameraViewDialog(
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("Remove ${view.name}?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("The cameras will not be changed", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.home_remove_view_title, view.name), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.home_remove_view_message), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onDismiss) { Text("Keep") }
-                Button(onClick = onDelete) { Text("Remove") }
+                Button(onClick = onDismiss) { Text(stringResource(R.string.home_keep)) }
+                Button(onClick = onDelete) { Text(stringResource(R.string.home_remove)) }
             }
         }
     }
@@ -2052,12 +2054,12 @@ private fun CameraGrid(
                     )
                     if (ptzCameras[camera.name]?.hasControls == true) {
                         CameraAction(
-                            label = "Controls",
+                            label = stringResource(R.string.home_controls),
                             focusKey = "cameras:controls:${camera.name}",
                             restoreFocusKey = restoreFocusKey,
                             onFocusRestored = onFocusRestored,
                             onClick = { onOpenControls(camera) },
-                            accessibilityLabel = "Control ${camera.displayName}",
+                            accessibilityLabel = stringResource(R.string.home_control_camera, camera.displayName),
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -2177,8 +2179,7 @@ private fun PtzControlsDialog(
                     }
                 }
                 .semantics {
-                    contentDescription =
-                        "Camera control. Arrows move. Center stops. Press center again for zoom, focus, and presets. Back exits."
+                    contentDescription = stringResource(R.string.home_ptz_instructions)
                 }
                 .focusable(enabled = connected && info.canMove)
                 .padding(40.dp),
@@ -2204,7 +2205,7 @@ private fun PtzControlsDialog(
                             .clip(RoundedCornerShape(14.dp)),
                     )
                     Text(
-                        "Arrows move • Center stops • Back exits",
+                        stringResource(R.string.home_ptz_hint),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -2215,14 +2216,14 @@ private fun PtzControlsDialog(
                 ) {
                     when (state.connection.status) {
                         PtzConnectionStatus.CONNECTING, PtzConnectionStatus.DISCONNECTED -> {
-                            Text("Getting camera controls ready…")
-                            Button(onClick = onClose) { Text("Close") }
+                            Text(stringResource(R.string.home_getting_controls_ready))
+                            Button(onClick = onClose) { Text(stringResource(R.string.home_close)) }
                         }
                         PtzConnectionStatus.FAILED -> {
-                            Text(state.connection.message ?: "Camera controls could not connect")
+                            Text(state.connection.message ?: stringResource(R.string.home_ptz_connect_failed))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Button(onClick = onRetry) { Text("Try again") }
-                                Button(onClick = onClose) { Text("Close") }
+                                Button(onClick = onRetry) { Text(stringResource(R.string.home_try_again)) }
+                                Button(onClick = onClose) { Text(stringResource(R.string.home_close)) }
                             }
                         }
                         PtzConnectionStatus.CONNECTED -> {
@@ -2249,33 +2250,33 @@ private fun PtzConnectedControls(
     onCommand: (PtzCommand) -> Unit,
     onClose: () -> Unit,
 ) {
-    Text("Camera controls", fontWeight = FontWeight.Bold)
+    Text(stringResource(R.string.home_camera_controls), fontWeight = FontWeight.Bold)
     Button(
         onClick = { onCommand(PtzCommand.Stop) },
         modifier = Modifier.focusRequester(initialFocusRequester),
-    ) { Text("Stop") }
+    ) { Text(stringResource(R.string.home_stop)) }
     if (info.canMove) {
-        PtzHoldButton("Up", "↑", PtzCommand.MoveUp, onCommand)
+        PtzHoldButton(stringResource(R.string.home_ptz_up), "↑", PtzCommand.MoveUp, onCommand)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PtzHoldButton("Left", "←", PtzCommand.MoveLeft, onCommand)
-            PtzHoldButton("Right", "→", PtzCommand.MoveRight, onCommand)
+            PtzHoldButton(stringResource(R.string.home_ptz_left), "←", PtzCommand.MoveLeft, onCommand)
+            PtzHoldButton(stringResource(R.string.home_ptz_right), "→", PtzCommand.MoveRight, onCommand)
         }
-        PtzHoldButton("Down", "↓", PtzCommand.MoveDown, onCommand)
+        PtzHoldButton(stringResource(R.string.home_ptz_down), "↓", PtzCommand.MoveDown, onCommand)
     }
     if (info.canZoom) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PtzHoldButton("Zoom out", "Zoom −", PtzCommand.ZoomOut, onCommand)
-            PtzHoldButton("Zoom in", "Zoom +", PtzCommand.ZoomIn, onCommand)
+            PtzHoldButton(stringResource(R.string.home_ptz_zoom_out), stringResource(R.string.home_ptz_zoom_out_label), PtzCommand.ZoomOut, onCommand)
+            PtzHoldButton(stringResource(R.string.home_ptz_zoom_in), stringResource(R.string.home_ptz_zoom_in_label), PtzCommand.ZoomIn, onCommand)
         }
     }
     if (info.canFocus) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PtzHoldButton("Focus nearer", "Focus −", PtzCommand.FocusOut, onCommand)
-            PtzHoldButton("Focus farther", "Focus +", PtzCommand.FocusIn, onCommand)
+            PtzHoldButton(stringResource(R.string.home_ptz_focus_nearer), stringResource(R.string.home_ptz_focus_out_label), PtzCommand.FocusOut, onCommand)
+            PtzHoldButton(stringResource(R.string.home_ptz_focus_farther), stringResource(R.string.home_ptz_focus_in_label), PtzCommand.FocusIn, onCommand)
         }
     }
     if (info.presets.isNotEmpty()) {
-        Text("Saved positions", fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.home_saved_positions), fontWeight = FontWeight.Bold)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(info.presets, key = { "preset:$it" }) { preset ->
                 Button(onClick = { onCommand(PtzCommand.Preset(preset)) }) {
@@ -2285,7 +2286,7 @@ private fun PtzConnectedControls(
         }
     }
     errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    Button(onClick = onClose) { Text("Close") }
+    Button(onClick = onClose) { Text(stringResource(R.string.home_close)) }
 }
 
 @Composable
@@ -2357,7 +2358,7 @@ private fun CameraCard(
         restoreFocusKey = restoreFocusKey,
         onFocusRestored = onFocusRestored,
         onClick = onClick,
-        accessibilityLabel = "Watch ${camera.displayName}",
+        accessibilityLabel = stringResource(R.string.home_watch_camera, camera.displayName),
         externalFocusRequester = externalFocusRequester,
         onFocused = onFocused,
         modifier = modifier,
@@ -2380,7 +2381,7 @@ private fun CameraCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(camera.displayName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Watch", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.home_watch), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -2470,7 +2471,7 @@ private fun ReviewRow(
                     onFocused = onFocused,
                     onClick = { onPlay(item, focusKey) },
                     enabled = item.recordingAvailable != false,
-                    accessibilityLabel = "${item.severity.name.lowercase()} at ${item.camera.replace('_', ' ')}",
+                    accessibilityLabel = stringResource(R.string.home_review_accessibility, item.severity.name.lowercase(), item.camera.replace('_', ' ')),
                     modifier = Modifier.width(cardWidth),
                 ) {
                     Column {
@@ -2559,11 +2560,11 @@ internal fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text("Settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text("Playback defaults and this TV’s Frigate connection", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.home_settings), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.home_settings_subtitle), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
-            SettingsSection("Appearance", "Follow the TV, use a fixed theme, or create your own") {
+            SettingsSection(stringResource(R.string.home_appearance), stringResource(R.string.home_appearance_subtitle)) {
                 ChoiceRow(
                     values = AppearanceMode.entries,
                     selected = state.settings.appearanceMode,
@@ -2576,8 +2577,8 @@ internal fun SettingsScreen(
         if (customThemeVisible) {
             item {
                 SettingsSection(
-                    "Custom colors",
-                    "Adjust with the D-pad. Opah automatically protects text and focus contrast.",
+                    stringResource(R.string.home_custom_colors),
+                    stringResource(R.string.home_custom_colors_subtitle),
                 ) {
                     ThemeColorEditor(
                         colors = state.settings.customThemeColors,
@@ -2587,15 +2588,18 @@ internal fun SettingsScreen(
             }
         }
         item {
-            SettingsSection("Default live video", "Opah uses this choice whenever you open a camera") {
+            SettingsSection(stringResource(R.string.home_default_live_video), stringResource(R.string.home_default_live_video_subtitle)) {
+                val automaticLabel = stringResource(R.string.home_stream_automatic)
+                val mainLabel = stringResource(R.string.home_stream_main)
+                val lowBandwidthLabel = stringResource(R.string.home_stream_low_bandwidth)
                 ChoiceRow(
                     values = StreamPreference.entries,
                     selected = state.settings.streamPreference,
                     label = {
                         when (it) {
-                            StreamPreference.AUTOMATIC -> "Automatic"
-                            StreamPreference.MAIN -> "Main"
-                            StreamPreference.LOW_BANDWIDTH -> "Low bandwidth"
+                            StreamPreference.AUTOMATIC -> automaticLabel
+                            StreamPreference.MAIN -> mainLabel
+                            StreamPreference.LOW_BANDWIDTH -> lowBandwidthLabel
                         }
                     },
                     keyPrefix = "settings:stream",
@@ -2604,21 +2608,21 @@ internal fun SettingsScreen(
             }
         }
         item {
-            SettingsSection("Live playback", "Defaults apply the next time a stream opens") {
-                SettingToggle("Prefer RTP over TCP", state.settings.preferRtpTcp, onPreferRtpTcp)
-                SettingToggle("Start live video muted", state.settings.startLiveMuted, onStartMuted)
-                SettingToggle("Show playback Info control", state.settings.diagnosticsEnabled, onDiagnostics)
+            SettingsSection(stringResource(R.string.home_live_playback), stringResource(R.string.home_live_playback_subtitle)) {
+                SettingToggle(stringResource(R.string.home_prefer_rtp_tcp), state.settings.preferRtpTcp, onPreferRtpTcp)
+                SettingToggle(stringResource(R.string.home_start_muted), state.settings.startLiveMuted, onStartMuted)
+                SettingToggle(stringResource(R.string.home_show_info_control), state.settings.diagnosticsEnabled, onDiagnostics)
             }
         }
         item {
-            SettingsSection("Support", "Inspect the current connection, camera streams, and TV decoders") {
+            SettingsSection(stringResource(R.string.home_support), stringResource(R.string.home_support_subtitle)) {
                 FocusCard(
                     focusKey = "settings:diagnostics",
                     restoreFocusKey = null,
                     onFocusRestored = {},
                     onClick = onOpenDiagnostics,
                     selected = false,
-                    accessibilityLabel = "Open diagnostics",
+                    accessibilityLabel = stringResource(R.string.home_open_diagnostics),
                     externalFocusRequester = diagnosticsFocusRequester,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -2628,42 +2632,42 @@ internal fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column {
-                            Text("Diagnostics", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.home_diagnostics), fontWeight = FontWeight.Bold)
                             Text(
-                                "Connection, authorization, streams, and decoder details",
+                                stringResource(R.string.home_diagnostics_subtitle),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
-                        Text("Open", color = MaterialTheme.colorScheme.secondary)
+                        Text(stringResource(R.string.home_open), color = MaterialTheme.colorScheme.secondary)
                     }
                 }
             }
         }
         item {
-            SettingsSection("Frigate account", "API authentication and RTSP routing are managed separately") {
-                ReadOnlyValue("Server", profile.apiBaseUrl)
-                ReadOnlyValue("Username", profile.username)
+            SettingsSection(stringResource(R.string.home_frigate_account), stringResource(R.string.home_frigate_account_subtitle)) {
+                ReadOnlyValue(stringResource(R.string.home_server), profile.apiBaseUrl)
+                ReadOnlyValue(stringResource(R.string.home_username), profile.username)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = onSignOut) { Text("Sign out") }
-                    Button(onClick = onForgetServer) { Text("Forget server and password") }
+                    Button(onClick = onSignOut) { Text(stringResource(R.string.home_sign_out)) }
+                    Button(onClick = onForgetServer) { Text(stringResource(R.string.home_forget_server_password)) }
                 }
             }
         }
         item {
-            SettingsSection("RTSP routing", "Change the live-stream route without signing in again") {
+            SettingsSection(stringResource(R.string.home_rtsp_routing), stringResource(R.string.home_rtsp_routing_settings_subtitle)) {
                 ProductionTvInput(
-                    label = "RTSP host override (optional)",
+                    label = stringResource(R.string.home_rtsp_host_override),
                     value = rtspHost,
                     onValueChange = { rtspHost = it },
-                    placeholder = "Defaults to the Frigate API host",
+                    placeholder = stringResource(R.string.home_rtsp_host_default_hint),
                     enabled = true,
                     inputKey = SETTINGS_RTSP_HOST_INPUT,
                     focusCoordinator = inputFocusCoordinator,
                     nextInputKey = SETTINGS_RTSP_PORT_INPUT,
                 )
                 ProductionTvInput(
-                    label = "RTSP port",
+                    label = stringResource(R.string.home_rtsp_port),
                     value = rtspPort,
                     onValueChange = { rtspPort = it.filter(Char::isDigit) },
                     placeholder = "8554",
@@ -2678,7 +2682,7 @@ internal fun SettingsScreen(
                 Button(
                     onClick = { onUpdateRtspRoute(rtspHost, rtspPort) },
                     modifier = Modifier.focusRequester(saveRtspFocusRequester),
-                ) { Text("Save RTSP route") }
+                ) { Text(stringResource(R.string.home_save_rtsp_route)) }
             }
         }
     }
@@ -2703,13 +2707,13 @@ internal fun AboutScreen(
         }
     }
     FlatSettingsDetailColumn(
-        title = "About Opah",
-        subtitle = "Independent community TV app",
+        title = stringResource(R.string.home_about_opah),
+        subtitle = stringResource(R.string.home_about_subtitle),
         onBack = onBack,
     ) {
         item(key = "about:text") {
             Text(
-                aboutOpahText(installedAppVersionLabel(), connectedServerVersion),
+                aboutOpahText(LocalContext.current, installedAppVersionLabel(), connectedServerVersion),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -2717,7 +2721,7 @@ internal fun AboutScreen(
         item(key = "about:open-project") {
             FlatSettingsRow(
                 focusKey = "settings:about:open-project",
-                title = "Open project on GitHub",
+                title = stringResource(R.string.home_open_project_github),
                 value = null,
                 enabled = repositoryButtonArmed,
                 focusable = true,
@@ -2739,14 +2743,14 @@ internal fun DiagnosticsScreen(
     val snapshot = state.snapshot ?: return
     val device = state.device
     FlatSettingsDetailColumn(
-        title = "Device Info",
-        subtitle = "TV and decoder details for troubleshooting",
+        title = stringResource(R.string.home_device_info),
+        subtitle = stringResource(R.string.home_device_info_subtitle),
         onBack = onBack,
     ) {
         item(key = "diagnostics-refresh") {
             FlatSettingsRow(
                 focusKey = "settings:advanced:refresh",
-                title = if (state.loading) "Refreshing…" else "Refresh device data",
+                title = if (state.loading) stringResource(R.string.home_refreshing) else stringResource(R.string.home_refresh_device_data),
                 value = null,
                 enabled = !state.loading,
                 focusable = true,
@@ -2756,22 +2760,25 @@ internal fun DiagnosticsScreen(
         }
         item(key = "diagnostics-device") {
             SettingsSection(
-                "Device",
+                stringResource(R.string.home_device),
                 isFocusable = true,
             ) {
                 if (device == null) {
-                    Text("Device inspection is still loading", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.home_device_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    ReadOnlyValue("Model", "${device.manufacturer} ${device.model}")
-                    ReadOnlyValue("Android", "${device.androidRelease} (API ${device.apiLevel})")
+                    ReadOnlyValue(stringResource(R.string.home_model), "${device.manufacturer} ${device.model}")
+                    ReadOnlyValue(stringResource(R.string.home_android), "${device.androidRelease} (API ${device.apiLevel})")
+                    val hardwareDecoderLabel = stringResource(R.string.home_hardware_decoder)
+                    val softwareDecoderLabel = stringResource(R.string.home_software_decoder)
+                    val noDecoderLabel = stringResource(R.string.home_no_decoder)
                     device.codecs.forEach { codec ->
                         val decoders = codec.decoders.joinToString { decoder ->
                             buildString {
                                 append(decoder.name)
-                                if (decoder.hardwareAccelerated == true) append(" [hardware]")
-                                else if (decoder.softwareOnly == true) append(" [software]")
+                                if (decoder.hardwareAccelerated == true) append(hardwareDecoderLabel)
+                                else if (decoder.softwareOnly == true) append(softwareDecoderLabel)
                             }
-                        }.ifBlank { "No advertised decoder" }
+                        }.ifBlank { noDecoderLabel }
                         ReadOnlyValue(codec.label, decoders)
                     }
                 }
@@ -2779,7 +2786,7 @@ internal fun DiagnosticsScreen(
         }
         if (snapshot.warnings.isNotEmpty()) {
             item(key = "diagnostics-warnings") {
-                SettingsSection("Warnings", isFocusable = true) {
+                SettingsSection(stringResource(R.string.home_warnings), isFocusable = true) {
                     snapshot.warnings.forEach { warning -> ScreenMessage(warning, isError = false) }
                 }
             }
@@ -2814,15 +2821,15 @@ internal fun InformationScreen(
         if (tab != InformationTab.CONNECTION) onLoad()
     }
     FlatSettingsDetailColumn(
-        title = "Server",
-        subtitle = "Connection, configuration, performance, and recording space",
+        title = stringResource(R.string.home_server),
+        subtitle = stringResource(R.string.home_server_subtitle),
         onBack = onBack,
     ) {
         if (tab != InformationTab.CONNECTION) {
             item(key = "information-refresh") {
                 FlatSettingsRow(
                     focusKey = "settings:server:refresh",
-                    title = if (information.loading) "Refreshing…" else "Refresh server data",
+                    title = if (information.loading) stringResource(R.string.home_refreshing) else stringResource(R.string.home_refresh_server_data),
                     value = null,
                     enabled = !information.loading,
                     focusable = true,
@@ -2839,7 +2846,7 @@ internal fun InformationScreen(
                         onFocusRestored = {},
                         onClick = { tabName = item.name },
                         selected = item == tab,
-                        accessibilityLabel = item.label,
+                        accessibilityLabel = stringResource(item.labelRes),
                         modifier = Modifier.width(170.dp),
                         externalFocusRequester = informationTabInitialFocusRequester(
                             candidate = item,
@@ -2848,7 +2855,7 @@ internal fun InformationScreen(
                         ),
                     ) {
                         Text(
-                            item.label,
+                            stringResource(item.labelRes),
                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 11.dp),
                             fontWeight = if (item == tab) FontWeight.Bold else FontWeight.Normal,
                         )
@@ -2860,43 +2867,43 @@ internal fun InformationScreen(
             InformationTab.CONNECTION -> {
                 if (profile == null) {
                     item(key = "server-connection-unavailable") {
-                        SettingsSection("Connection", isFocusable = true) {
-                            ScreenMessage("No active server connection", isError = false)
+                        SettingsSection(stringResource(R.string.home_tab_connection), isFocusable = true) {
+                            ScreenMessage(stringResource(R.string.home_no_active_connection), isError = false)
                         }
                     }
                 } else {
                     item(key = "server-connection-account") {
-                        SettingsSection("Account", "The server and account Opah uses on this device") {
-                            ReadOnlyValue("Server", profile.apiBaseUrl)
-                            ReadOnlyValue("Account", profile.username)
+                        SettingsSection(stringResource(R.string.home_account), stringResource(R.string.home_account_subtitle)) {
+                            ReadOnlyValue(stringResource(R.string.home_server), profile.apiBaseUrl)
+                            ReadOnlyValue(stringResource(R.string.home_account), profile.username)
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 SecondaryAction(
                                     focusKey = "settings:server:connection:sign-out",
-                                    label = "Sign out",
+                                    label = stringResource(R.string.home_sign_out),
                                     onClick = onSignOut,
                                 )
                                 SecondaryAction(
                                     focusKey = "settings:server:connection:forget",
-                                    label = "Forget connection",
+                                    label = stringResource(R.string.home_forget_connection),
                                     onClick = onForgetServer,
                                 )
                             }
                         }
                     }
                     item(key = "server-connection-live-route") {
-                        SettingsSection("Live video route", "Only change this if live video cannot connect") {
+                        SettingsSection(stringResource(R.string.home_live_video_route), stringResource(R.string.home_live_video_route_subtitle)) {
                             ProductionTvInput(
-                                label = "Live video host (optional)",
+                                label = stringResource(R.string.home_live_video_host),
                                 value = liveHost,
                                 onValueChange = { liveHost = it },
-                                placeholder = "Use the same server",
+                                placeholder = stringResource(R.string.home_use_same_server),
                                 enabled = true,
                                 inputKey = "settings:server:live-host",
                                 focusCoordinator = inputFocusCoordinator,
                                 nextInputKey = "settings:server:live-port",
                             )
                             ProductionTvInput(
-                                label = "Live video port",
+                                label = stringResource(R.string.home_live_video_port),
                                 value = livePort,
                                 onValueChange = { livePort = it.filter(Char::isDigit) },
                                 placeholder = "8554",
@@ -2911,7 +2918,7 @@ internal fun InformationScreen(
                             Button(
                                 onClick = { onUpdateLiveRoute(liveHost, livePort) },
                                 modifier = Modifier.focusRequester(saveFocusRequester),
-                            ) { Text("Save live video route") }
+                            ) { Text(stringResource(R.string.home_save_live_video_route)) }
                         }
                     }
                 }
@@ -2921,8 +2928,8 @@ internal fun InformationScreen(
                 val configSnapshot = state.snapshot
                 if (configSnapshot == null) {
                     item(key = "server-config-unavailable") {
-                        SettingsSection("Config", isFocusable = true) {
-                            ScreenMessage("Server configuration is not available", isError = false)
+                        SettingsSection(stringResource(R.string.home_tab_config), isFocusable = true) {
+                            ScreenMessage(stringResource(R.string.home_server_config_unavailable), isError = false)
                         }
                     }
                 } else {
@@ -2975,7 +2982,7 @@ internal fun InformationScreen(
                         key = { _, camera -> camera.cameraName },
                     ) { index, camera -> CameraStorageRow(camera, index) }
                     if (storage.cameras.isEmpty()) {
-                        item { InformationFocusRow("No permitted cameras are reporting recording storage") }
+                        item { InformationFocusRow(stringResource(R.string.home_no_storage_cameras)) }
                     }
                 }
             }
@@ -2987,10 +2994,10 @@ internal fun InformationScreen(
 @Composable
 private fun ServerFrigateConfig(snapshot: DiscoverySnapshot) {
     SettingsSection("Frigate", isFocusable = true) {
-        ReadOnlyValue("Version", snapshot.frigateVersion)
-        ReadOnlyValue("Compatibility", snapshot.versionCompatibility.name.replace('_', ' '))
-        ReadOnlyValue("Role", snapshot.user.role)
-        ReadOnlyValue("Authorized cameras", snapshot.cameras.size.toString())
+        ReadOnlyValue(stringResource(R.string.home_version), snapshot.frigateVersion)
+        ReadOnlyValue(stringResource(R.string.home_compatibility), snapshot.versionCompatibility.name.replace('_', ' '))
+        ReadOnlyValue(stringResource(R.string.home_role), snapshot.user.role)
+        ReadOnlyValue(stringResource(R.string.home_authorized_cameras), snapshot.cameras.size.toString())
     }
 }
 
@@ -2999,23 +3006,23 @@ private fun ServerBirdseyeConfig(snapshot: DiscoverySnapshot) {
     val birdseye = snapshot.birdseye
     val birdseyeMetadata = birdseye.streamName?.let(snapshot.streamMetadata::get)
     SettingsSection(
-        "Birdseye",
-        "Frigate's server-composed multi-camera live view",
+        stringResource(R.string.home_birdseye),
+        stringResource(R.string.home_birdseye_subtitle),
         isFocusable = true,
     ) {
         ReadOnlyValue(
-            "Availability",
+            stringResource(R.string.home_birdseye_availability),
             when {
-                birdseye.playable -> "Ready"
-                !birdseye.enabled -> "Disabled in Frigate"
-                !birdseye.restreamConfigured -> "RTSP restream is not enabled"
-                birdseye.streamName == null -> "RTSP source was not discovered"
-                else -> "RTSP source is unavailable"
+                birdseye.playable -> stringResource(R.string.home_birdseye_ready)
+                !birdseye.enabled -> stringResource(R.string.home_birdseye_disabled)
+                !birdseye.restreamConfigured -> stringResource(R.string.home_birdseye_restream_disabled)
+                birdseye.streamName == null -> stringResource(R.string.home_birdseye_source_not_discovered)
+                else -> stringResource(R.string.home_birdseye_source_unavailable)
             },
         )
-        ReadOnlyValue("Birdseye enabled", if (birdseye.enabled) "Yes" else "No")
-        ReadOnlyValue("RTSP restream", if (birdseye.restreamConfigured) "Configured" else "Not configured")
-        ReadOnlyValue("Stream", birdseye.streamName ?: "Not discovered")
+        ReadOnlyValue(stringResource(R.string.home_birdseye_enabled), if (birdseye.enabled) stringResource(R.string.home_yes) else stringResource(R.string.home_no))
+        ReadOnlyValue(stringResource(R.string.home_rtsp_restream), if (birdseye.restreamConfigured) stringResource(R.string.home_configured) else stringResource(R.string.home_not_configured))
+        ReadOnlyValue(stringResource(R.string.home_stream_label), birdseye.streamName ?: stringResource(R.string.home_stream_not_discovered))
         birdseyeMetadata?.let { metadata ->
             val video = buildString {
                 append(metadata.videoCodec.displayName)
@@ -3023,14 +3030,14 @@ private fun ServerBirdseyeConfig(snapshot: DiscoverySnapshot) {
                     append(" ${metadata.width}×${metadata.height}")
                 }
             }
-            ReadOnlyValue("Server-reported video", video)
-            ReadOnlyValue("Server-reported audio", metadata.audioCodec.displayName)
+            ReadOnlyValue(stringResource(R.string.home_server_video), video)
+            ReadOnlyValue(stringResource(R.string.home_server_audio), metadata.audioCodec.displayName)
         }
         Text(
             if (birdseye.playable) {
-                "Home and Cameras use one composite decoder instead of opening every camera feed"
+                stringResource(R.string.home_birdseye_ready_note)
             } else {
-                "Normal camera viewing remains available while Birdseye is not ready"
+                stringResource(R.string.home_birdseye_not_ready_note)
             },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
@@ -3082,8 +3089,8 @@ internal fun SavedRecordingsScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Saved", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text("Recordings you chose to keep", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.home_saved), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.home_saved_subtitle), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         state.exports.errorMessage?.let { message ->
@@ -3091,9 +3098,9 @@ internal fun SavedRecordingsScreen(
         }
         when {
             state.exports.loading && state.exports.items.isEmpty() ->
-                item { ScreenMessage("Loading saved recordings…", isError = false) }
+                item { ScreenMessage(stringResource(R.string.home_loading_saved), isError = false) }
             state.exports.loadedOnce && state.exports.items.isEmpty() ->
-                item { ScreenMessage("There are no saved recordings", isError = false) }
+                item { ScreenMessage(stringResource(R.string.home_no_saved_recordings), isError = false) }
             else -> items(state.exports.items, key = RecordingExport::id) { export ->
                 val focusKey = "saved:recording:${export.id}"
                 SavedRecordingRow(
@@ -3134,7 +3141,7 @@ private fun SavedRecordingRow(
         restoreFocusKey = restoreFocusKey,
         onFocusRestored = onFocusRestored,
         onClick = onOpen,
-        accessibilityLabel = "$title, recording details",
+        accessibilityLabel = stringResource(R.string.home_recording_details_a11y, title),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -3157,7 +3164,7 @@ private fun SavedRecordingRow(
                 )
             }
             Text(
-                if (export.inProgress) "Saving…" else "Details",
+                if (export.inProgress) stringResource(R.string.home_saving) else stringResource(R.string.home_details),
                 color = MaterialTheme.colorScheme.secondary,
                 fontWeight = FontWeight.Bold,
             )
@@ -3190,7 +3197,7 @@ private fun SavedRecordingDetail(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("Recording details", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.home_recording_details), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text(export.name.replace('_', ' '), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Row(
@@ -3207,32 +3214,32 @@ private fun SavedRecordingDetail(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                SavedRecordingDetailLine("Camera", cameraLabel)
+                SavedRecordingDetailLine(stringResource(R.string.home_camera), cameraLabel)
                 SavedRecordingDetailLine(
-                    "Saved",
+                    stringResource(R.string.home_saved),
                     DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
                         .format(Date((export.createdAt * 1_000).toLong())),
                 )
-                SavedRecordingDetailLine("Video", if (export.inProgress) "Still saving" else "Ready to play")
+                SavedRecordingDetailLine(stringResource(R.string.home_video), if (export.inProgress) stringResource(R.string.home_still_saving) else stringResource(R.string.home_ready_to_play))
                 errorMessage?.let { ScreenMessage(it, isError = true) }
                 Spacer(Modifier.weight(1f))
                 SafeBackButton(
                     onClick = onBack,
                     initialFocusRequester = initialFocusRequester,
-                    label = "Back to Saved",
+                    label = stringResource(R.string.home_back_to_saved),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Button(
                     onClick = onPlay,
                     enabled = !export.inProgress && !deleting,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Play recording") }
+                ) { Text(stringResource(R.string.home_play_recording)) }
                 if (canDelete && !export.inProgress) {
                     Button(
                         onClick = { showDeleteConfirmation = true },
                         enabled = !deleting,
                         modifier = Modifier.fillMaxWidth(),
-                    ) { Text(if (deleting) "Deleting…" else "Delete recording") }
+                    ) { Text(if (deleting) stringResource(R.string.home_deleting) else stringResource(R.string.home_delete_recording)) }
                 }
             }
         }
@@ -3281,9 +3288,9 @@ internal fun SavedRecordingThumbnail(
             )
         } ?: Text(
             when {
-                export.inProgress -> "Preview preparing…"
-                unavailable -> "Preview unavailable"
-                else -> "Loading preview…"
+                export.inProgress -> stringResource(R.string.home_preview_preparing)
+                unavailable -> stringResource(R.string.home_preview_unavailable)
+                else -> stringResource(R.string.home_loading_preview)
             },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
@@ -3319,17 +3326,17 @@ private fun DeleteSavedRecordingDialog(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("Delete saved recording?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.home_delete_saved_recording), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(
-                "${export.name.replace('_', ' ')} will be permanently deleted from Frigate and cannot be recovered",
+                stringResource(R.string.home_delete_recording_warning, export.name.replace('_', ' ')),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
                     onClick = onDismiss,
                     modifier = Modifier.focusRequester(keepRecordingFocusRequester),
-                ) { Text("Keep recording") }
-                Button(onClick = onConfirm) { Text("Delete recording") }
+                ) { Text(stringResource(R.string.home_keep_recording)) }
+                Button(onClick = onConfirm) { Text(stringResource(R.string.home_delete_recording)) }
             }
         }
     }
@@ -3345,35 +3352,40 @@ private fun PerformanceOverview(
     loading: Boolean,
     errorMessage: String?,
 ) {
+    val performanceSubtitle = if (summary == null) {
+        null
+    } else {
+        stringResource(R.string.home_performance_subtitle, summary.version, formatUptime(summary.uptimeSeconds))
+    }
     SettingsSection(
-        title = "Performance",
-        subtitle = summary?.let { "Frigate ${it.version} • uptime ${formatUptime(it.uptimeSeconds)}" },
+        title = stringResource(R.string.home_tab_performance),
+        subtitle = performanceSubtitle,
         isFocusable = true,
     ) {
         if (summary == null) {
             if (loading) {
-                Text("Loading performance information…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.home_loading_performance), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 ScreenMessage(
-                    errorMessage ?: "Performance information is not available",
+                    errorMessage ?: stringResource(R.string.home_performance_unavailable),
                     isError = errorMessage != null,
                 )
             }
         } else {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                InformationMetric("Camera FPS", formatNumber(summary.cameraFps), Modifier.weight(1f))
-                InformationMetric("Process FPS", formatNumber(summary.processFps), Modifier.weight(1f))
-                InformationMetric("Detection FPS", formatNumber(summary.detectionFps), Modifier.weight(1f))
-                InformationMetric("Skipped FPS", formatNumber(summary.skippedFps), Modifier.weight(1f))
+                InformationMetric(stringResource(R.string.home_camera_fps), formatNumber(summary.cameraFps), Modifier.weight(1f))
+                InformationMetric(stringResource(R.string.home_process_fps), formatNumber(summary.processFps), Modifier.weight(1f))
+                InformationMetric(stringResource(R.string.home_detection_fps), formatNumber(summary.detectionFps), Modifier.weight(1f))
+                InformationMetric(stringResource(R.string.home_skipped_fps), formatNumber(summary.skippedFps), Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                InformationMetric("System CPU", formatPercentOptional(summary.systemCpuPercent), Modifier.weight(1f))
-                InformationMetric("Frigate workload", formatCpuWorkload(summary.frigateCpuPercent), Modifier.weight(1f))
-                InformationMetric("Frigate memory", formatPercentOptional(summary.frigateMemoryPercent), Modifier.weight(1f))
+                InformationMetric(stringResource(R.string.home_system_cpu), formatPercentOptional(summary.systemCpuPercent), Modifier.weight(1f))
+                InformationMetric(stringResource(R.string.home_frigate_workload), formatCpuWorkload(summary.frigateCpuPercent), Modifier.weight(1f))
+                InformationMetric(stringResource(R.string.home_frigate_memory), formatPercentOptional(summary.frigateMemoryPercent), Modifier.weight(1f))
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                InformationMetric("Detectors", summary.detectors.size.toString(), Modifier.weight(1f))
-                InformationMetric("Accelerators", summary.accelerators.size.toString(), Modifier.weight(1f))
+                InformationMetric(stringResource(R.string.home_detectors), summary.detectors.size.toString(), Modifier.weight(1f))
+                InformationMetric(stringResource(R.string.home_accelerators), summary.accelerators.size.toString(), Modifier.weight(1f))
             }
             if (summary.temperatures.isNotEmpty()) {
                 Text(
@@ -3389,12 +3401,12 @@ private fun PerformanceOverview(
 
 @Composable
 private fun PerformanceAccelerators(summary: FrigatePerformanceSummary) {
-    SettingsSection("Hardware acceleration", "GPU and NPU values are shown when Frigate reports them", isFocusable = true) {
+    SettingsSection(stringResource(R.string.home_hardware_acceleration), stringResource(R.string.home_hardware_acceleration_subtitle), isFocusable = true) {
         summary.accelerators.forEach { accelerator ->
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("${accelerator.kind} • ${accelerator.name}", modifier = Modifier.weight(1.6f), fontWeight = FontWeight.Bold)
-                Text("Load ${formatPercentOptional(accelerator.usagePercent)}", modifier = Modifier.weight(1f))
-                Text("Memory ${formatPercentOptional(accelerator.memoryPercent)}", modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.home_accelerator_load, formatPercentOptional(accelerator.usagePercent)), modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.home_accelerator_memory, formatPercentOptional(accelerator.memoryPercent)), modifier = Modifier.weight(1f))
             }
         }
     }
@@ -3402,13 +3414,13 @@ private fun PerformanceAccelerators(summary: FrigatePerformanceSummary) {
 
 @Composable
 private fun PerformanceDetectors(summary: FrigatePerformanceSummary) {
-    SettingsSection("Detectors", "Lower inference time is faster", isFocusable = true) {
+    SettingsSection(stringResource(R.string.home_detectors), stringResource(R.string.home_detectors_subtitle), isFocusable = true) {
         summary.detectors.forEach { detector ->
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(detector.name, fontWeight = FontWeight.Bold)
                 Text(
                     detector.inferenceSpeedMs?.let { String.format(Locale.getDefault(), "%.2f ms", it) }
-                        ?: "Not reported",
+                        ?: stringResource(R.string.home_not_reported),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -3418,13 +3430,13 @@ private fun PerformanceDetectors(summary: FrigatePerformanceSummary) {
 
 @Composable
 private fun PerformanceCameraHeader() {
-    SettingsSection("Cameras", "Performance for permitted cameras only") {
+    SettingsSection(stringResource(R.string.home_cameras), stringResource(R.string.home_cameras_performance_subtitle)) {
         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
-            Text("Camera", modifier = Modifier.weight(1.8f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Camera FPS", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Process FPS", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Detection FPS", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Skipped FPS", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.home_camera), modifier = Modifier.weight(1.8f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.home_camera_fps), modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.home_process_fps), modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.home_detection_fps), modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.home_skipped_fps), modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -3472,19 +3484,31 @@ private fun StorageOverview(
     val volume = summary?.volume
     val visibleUsage = summary?.cameras?.sumOf { it.usageMiB } ?: 0.0
     val remainingUsed = (volume?.usedMiB?.minus(visibleUsage) ?: 0.0).coerceAtLeast(0.0)
+    val storageTitle = if (summary == null) {
+        stringResource(R.string.home_tab_storage)
+    } else {
+        stringResource(R.string.home_recording_volume)
+    }
+    val storageSubtitle = if (volume == null) {
+        null
+    } else {
+        stringResource(
+            R.string.home_storage_used_of,
+            formatStorage(volume.usedMiB),
+            formatStorage(volume.totalMiB),
+        )
+    }
     SettingsSection(
-        title = if (summary == null) "Storage" else "Recording volume",
-        subtitle = volume?.let {
-            "${formatStorage(it.usedMiB)} used of ${formatStorage(it.totalMiB)}"
-        },
+        title = storageTitle,
+        subtitle = storageSubtitle,
         isFocusable = true,
     ) {
         if (summary == null) {
             if (loading) {
-                Text("Loading recording storage…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.home_loading_storage), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 ScreenMessage(
-                    errorMessage ?: "Storage information is not available",
+                    errorMessage ?: stringResource(R.string.home_storage_unavailable),
                     isError = errorMessage != null,
                 )
             }
@@ -3494,9 +3518,9 @@ private fun StorageOverview(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(24.dp),
             ) {
-                StorageMetric("Camera recordings", formatStorage(visibleUsage), Modifier.weight(1f))
-                StorageMetric("Other used", formatStorage(remainingUsed), Modifier.weight(1f))
-                StorageMetric("Available", formatStorage(summary.unusedMiB), Modifier.weight(1f))
+                StorageMetric(stringResource(R.string.home_camera_recordings), formatStorage(visibleUsage), Modifier.weight(1f))
+                StorageMetric(stringResource(R.string.home_other_used), formatStorage(remainingUsed), Modifier.weight(1f))
+                StorageMetric(stringResource(R.string.home_available), formatStorage(summary.unusedMiB), Modifier.weight(1f))
             }
         }
     }
@@ -3551,12 +3575,12 @@ private fun StorageMetric(label: String, value: String, modifier: Modifier = Mod
 
 @Composable
 private fun CameraStorageHeader() {
-    SettingsSection("Cameras", "Storage and estimated recording bandwidth for permitted cameras") {
+    SettingsSection(stringResource(R.string.home_cameras), stringResource(R.string.home_storage_subtitle)) {
         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
-            Text("Camera", modifier = Modifier.weight(1.8f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Storage", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Total", modifier = Modifier.weight(0.8f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Bandwidth", modifier = Modifier.weight(1.2f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.home_camera), modifier = Modifier.weight(1.8f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.home_tab_storage), modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.home_total), modifier = Modifier.weight(0.8f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.home_bandwidth), modifier = Modifier.weight(1.2f), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -3597,7 +3621,7 @@ private fun CameraStorageRow(camera: CameraStorageUsage, index: Int) {
         }
         Text(formatStorage(camera.usageMiB), modifier = Modifier.weight(1f))
         Text(formatPercent(camera.percentageOfTotal), modifier = Modifier.weight(0.8f))
-        Text("${formatStorage(camera.bandwidthMiBPerHour)} / hour", modifier = Modifier.weight(1.2f))
+        Text(stringResource(R.string.home_bandwidth_per_hour, formatStorage(camera.bandwidthMiBPerHour)), modifier = Modifier.weight(1.2f))
     }
 }
 
@@ -3632,31 +3656,39 @@ private fun formatStorage(valueMiB: Double): String = if (valueMiB >= 1024.0) {
 private fun formatPercent(value: Double): String =
     String.format(Locale.getDefault(), "%.2f%%", value)
 
-private fun formatPercentOptional(value: Double?): String = value?.let {
-    String.format(Locale.getDefault(), "%.1f%%", it)
-} ?: "Not reported"
+@Composable
+private fun formatPercentOptional(value: Double?): String {
+    if (value == null) return stringResource(R.string.home_not_reported)
+    return String.format(Locale.getDefault(), "%.1f%%", value)
+}
 
-private fun formatCpuWorkload(value: Double?): String = value?.let {
-    val coreEquivalents = it / 100.0
-    val coreLabel = if (coreEquivalents in 0.995..1.005) "core" else "cores"
-    String.format(Locale.getDefault(), "%.1f%% • %.2f %s", it, coreEquivalents, coreLabel)
-} ?: "Not reported"
+@Composable
+private fun formatCpuWorkload(value: Double?): String {
+    if (value == null) return stringResource(R.string.home_not_reported)
+    val coreEquivalents = value / 100.0
+    val coreLabel = if (coreEquivalents in 0.995..1.005) {
+        stringResource(R.string.home_cpu_core)
+    } else {
+        stringResource(R.string.home_cpu_cores)
+    }
+    return String.format(Locale.getDefault(), "%.1f%% • %.2f %s", value, coreEquivalents, coreLabel)
+}
 
 private fun formatNumber(value: Double?): String = value?.let {
     String.format(Locale.getDefault(), "%.1f", it)
 } ?: "—"
 
+@Composable
 private fun formatUptime(seconds: Double?): String {
-    if (seconds == null || seconds < 0) return "not reported"
+    if (seconds == null || seconds < 0) return stringResource(R.string.home_uptime_not_reported)
     val totalMinutes = (seconds / 60).toLong()
     val days = totalMinutes / (24 * 60)
     val hours = (totalMinutes % (24 * 60)) / 60
     val minutes = totalMinutes % 60
-    return buildList {
-        if (days > 0) add("${days}d")
-        if (hours > 0 || days > 0) add("${hours}h")
-        add("${minutes}m")
-    }.joinToString(" ")
+    val daysText = if (days > 0) stringResource(R.string.home_uptime_days, days) else null
+    val hoursText = if (hours > 0 || days > 0) stringResource(R.string.home_uptime_hours, hours) else null
+    val minutesText = stringResource(R.string.home_uptime_minutes, minutes)
+    return listOfNotNull(daysText, hoursText, minutesText).joinToString(" ")
 }
 
 private fun storageColor(index: Int): Color = STORAGE_COLORS[index % STORAGE_COLORS.size]
@@ -3763,7 +3795,7 @@ internal fun ThemeColorEditor(
 ) {
     val safeColors = ThemeColorPolicy.sanitize(colors)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Quick styles", fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.home_quick_styles), fontWeight = FontWeight.Bold)
         CUSTOM_THEME_PRESETS.chunked(3).forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -3781,10 +3813,10 @@ internal fun ThemeColorEditor(
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-        Text("Make it yours", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+        Text(stringResource(R.string.home_make_it_yours), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
         ThemeAdjustmentRow(
             focusKey = "settings:theme-adjust:accent-hue",
-            label = "Accent color",
+            label = stringResource(R.string.home_accent_color),
             value = themeHueName(ThemeColorPolicy.toHsl(safeColors.accentArgb).hue),
             swatchArgb = safeColors.accentArgb,
             onDecrease = {
@@ -3796,7 +3828,7 @@ internal fun ThemeColorEditor(
         )
         ThemeAdjustmentRow(
             focusKey = "settings:theme-adjust:accent-strength",
-            label = "Accent intensity",
+            label = stringResource(R.string.home_accent_intensity),
             value = themeIntensityLabel(ThemeColorPolicy.toHsl(safeColors.accentArgb).saturation),
             swatchArgb = safeColors.accentArgb,
             onDecrease = {
@@ -3808,7 +3840,7 @@ internal fun ThemeColorEditor(
         )
         ThemeAdjustmentRow(
             focusKey = "settings:theme-adjust:accent-brightness",
-            label = "Accent brightness",
+            label = stringResource(R.string.home_accent_brightness),
             value = themeBrightnessLabel(ThemeColorPolicy.toHsl(safeColors.accentArgb).lightness),
             swatchArgb = safeColors.accentArgb,
             onDecrease = {
@@ -3820,7 +3852,7 @@ internal fun ThemeColorEditor(
         )
         ThemeAdjustmentRow(
             focusKey = "settings:theme-adjust:background-hue",
-            label = "Background tint",
+            label = stringResource(R.string.home_background_tint),
             value = themeHueName(ThemeColorPolicy.toHsl(safeColors.backgroundArgb).hue),
             swatchArgb = safeColors.backgroundArgb,
             onDecrease = {
@@ -3832,7 +3864,7 @@ internal fun ThemeColorEditor(
         )
         ThemeAdjustmentRow(
             focusKey = "settings:theme-adjust:background-strength",
-            label = "Background intensity",
+            label = stringResource(R.string.home_background_intensity),
             value = themeIntensityLabel(ThemeColorPolicy.toHsl(safeColors.backgroundArgb).saturation),
             swatchArgb = safeColors.backgroundArgb,
             onDecrease = {
@@ -3844,7 +3876,7 @@ internal fun ThemeColorEditor(
         )
         ThemeAdjustmentRow(
             focusKey = "settings:theme-adjust:background-brightness",
-            label = "Background brightness",
+            label = stringResource(R.string.home_background_brightness),
             value = themeBrightnessLabel(ThemeColorPolicy.toHsl(safeColors.backgroundArgb).lightness),
             swatchArgb = safeColors.backgroundArgb,
             onDecrease = {
@@ -3868,7 +3900,7 @@ internal fun ThemeColorEditor(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "Preview",
+                stringResource(R.string.home_preview),
                 color = Color(ThemeColorPolicy.readableForeground(safeColors.backgroundArgb)),
                 fontWeight = FontWeight.Bold,
             )
@@ -3878,7 +3910,7 @@ internal fun ThemeColorEditor(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 Text(
-                    "Selected color",
+                    stringResource(R.string.home_selected_color),
                     color = Color(ThemeColorPolicy.readableForeground(safeColors.accentArgb)),
                     fontWeight = FontWeight.Bold,
                 )
@@ -3901,7 +3933,7 @@ private fun ThemeAdjustmentRow(
         restoreFocusKey = null,
         onFocusRestored = {},
         onClick = onIncrease,
-        accessibilityLabel = "$label, $value. Use left and right to change",
+        accessibilityLabel = stringResource(R.string.home_theme_change_a11y, label, value),
         modifier = Modifier
             .fillMaxWidth()
             .onPreviewKeyEvent { event ->
@@ -3932,51 +3964,55 @@ private fun ThemeAdjustmentRow(
             )
             Text(label, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
             Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("◀  Change  ▶", style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.home_theme_change), style = MaterialTheme.typography.labelMedium)
         }
     }
 }
 
+@Composable
 internal fun themeHueName(hue: Int): String = when (hue.coerceIn(0, 359)) {
-    in 0..14, in 345..359 -> "Red"
-    in 15..44 -> "Orange"
-    in 45..74 -> "Yellow"
-    in 75..104 -> "Lime"
-    in 105..149 -> "Green"
-    in 150..189 -> "Teal"
-    in 190..214 -> "Cyan"
-    in 215..254 -> "Blue"
-    in 255..284 -> "Indigo"
-    in 285..319 -> "Purple"
-    else -> "Pink"
+    in 0..14, in 345..359 -> stringResource(R.string.home_hue_red)
+    in 15..44 -> stringResource(R.string.home_hue_orange)
+    in 45..74 -> stringResource(R.string.home_hue_yellow)
+    in 75..104 -> stringResource(R.string.home_hue_lime)
+    in 105..149 -> stringResource(R.string.home_hue_green)
+    in 150..189 -> stringResource(R.string.home_hue_teal)
+    in 190..214 -> stringResource(R.string.home_hue_cyan)
+    in 215..254 -> stringResource(R.string.home_hue_blue)
+    in 255..284 -> stringResource(R.string.home_hue_indigo)
+    in 285..319 -> stringResource(R.string.home_hue_purple)
+    else -> stringResource(R.string.home_hue_pink)
 }
 
+@Composable
 internal fun themeIntensityLabel(saturation: Int): String = when (saturation.coerceIn(0, 100)) {
-    in 0..24 -> "Muted"
-    in 25..69 -> "Balanced"
-    else -> "Vivid"
+    in 0..24 -> stringResource(R.string.home_intensity_muted)
+    in 25..69 -> stringResource(R.string.home_intensity_balanced)
+    else -> stringResource(R.string.home_intensity_vivid)
 }
 
+@Composable
 internal fun themeBrightnessLabel(lightness: Int): String = when (lightness.coerceIn(0, 100)) {
-    in 0..19 -> "Very dark"
-    in 20..39 -> "Dark"
-    in 40..59 -> "Medium"
-    in 60..79 -> "Bright"
-    else -> "Very bright"
+    in 0..19 -> stringResource(R.string.home_brightness_very_dark)
+    in 20..39 -> stringResource(R.string.home_brightness_dark)
+    in 40..59 -> stringResource(R.string.home_brightness_medium)
+    in 60..79 -> stringResource(R.string.home_brightness_bright)
+    else -> stringResource(R.string.home_brightness_very_bright)
 }
 
 private data class ThemePreset(
     val label: String,
+    @StringRes val labelRes: Int,
     val colors: CustomThemeColors,
 )
 
 private val CUSTOM_THEME_PRESETS = listOf(
-    ThemePreset("Coral", CustomThemeColors(0xFFFF7048.toInt(), 0xFF07111F.toInt())),
-    ThemePreset("Ocean", CustomThemeColors(0xFF53B7FF.toInt(), 0xFF071522.toInt())),
-    ThemePreset("Forest", CustomThemeColors(0xFF65D68A.toInt(), 0xFF08170F.toInt())),
-    ThemePreset("Plum", CustomThemeColors(0xFFD29BFF.toInt(), 0xFF180D20.toInt())),
-    ThemePreset("Sunset", CustomThemeColors(0xFFFFB454.toInt(), 0xFF211108.toInt())),
-    ThemePreset("Slate", CustomThemeColors(0xFF7DD8D2.toInt(), 0xFF11171A.toInt())),
+    ThemePreset("Coral", R.string.home_preset_coral, CustomThemeColors(0xFFFF7048.toInt(), 0xFF07111F.toInt())),
+    ThemePreset("Ocean", R.string.home_preset_ocean, CustomThemeColors(0xFF53B7FF.toInt(), 0xFF071522.toInt())),
+    ThemePreset("Forest", R.string.home_preset_forest, CustomThemeColors(0xFF65D68A.toInt(), 0xFF08170F.toInt())),
+    ThemePreset("Plum", R.string.home_preset_plum, CustomThemeColors(0xFFD29BFF.toInt(), 0xFF180D20.toInt())),
+    ThemePreset("Sunset", R.string.home_preset_sunset, CustomThemeColors(0xFFFFB454.toInt(), 0xFF211108.toInt())),
+    ThemePreset("Slate", R.string.home_preset_slate, CustomThemeColors(0xFF7DD8D2.toInt(), 0xFF11171A.toInt())),
 )
 
 @Composable
@@ -3992,7 +4028,7 @@ private fun ThemePresetCard(
         onFocusRestored = {},
         onClick = onClick,
         selected = selected,
-        accessibilityLabel = "${preset.label} colors",
+        accessibilityLabel = stringResource(R.string.home_preset_colors_a11y, stringResource(preset.labelRes)),
         modifier = modifier,
     ) {
         Row(
@@ -4014,7 +4050,7 @@ private fun ThemePresetCard(
                 )
             }
             Text(
-                preset.label,
+                stringResource(preset.labelRes),
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             )
         }
@@ -4032,7 +4068,7 @@ internal fun SettingToggle(
     SettingsRow(
         focusKey = "settings:toggle:$label",
         title = label,
-        value = if (value) "On" else "Off",
+        value = if (value) stringResource(R.string.native_state_on) else stringResource(R.string.native_state_off),
         onClick = { onChange(!value) },
         enabled = enabled,
         selected = value,

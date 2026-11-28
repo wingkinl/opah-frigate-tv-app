@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 
@@ -223,7 +224,7 @@ internal fun ChoiceRow(
         onFocusRestored = {},
         onClick = onClick,
         selected = selected,
-        accessibilityLabel = "$title, ${if (selected) "selected" else "not selected"}",
+        accessibilityLabel = "$title, ${stringResource(if (selected) R.string.design_selected_lower else R.string.design_not_selected)}",
         externalFocusRequester = externalFocusRequester,
         style = FocusableSurfaceStyle.SETTINGS_ROW,
         modifier = modifier.fillMaxWidth(),
@@ -233,7 +234,7 @@ internal fun ChoiceRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(title, modifier = Modifier.weight(1f))
-            if (selected) Text("Selected", color = LocalOpahSemanticColors.current.selection)
+            if (selected) Text(stringResource(R.string.design_selected), color = LocalOpahSemanticColors.current.selection)
         }
     }
 }

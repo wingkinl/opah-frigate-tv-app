@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.opah.tv.data.model.AppSettings
 import app.opah.tv.data.model.AppearanceMode
+import app.opah.tv.data.model.LanguagePreference
 import app.opah.tv.data.model.CustomThemeColors
 import app.opah.tv.data.model.SavedCameraView
 import app.opah.tv.data.model.ThemeColorPolicy
@@ -37,6 +38,7 @@ class SettingsRepository(
             preferences[DIAGNOSTICS_ENABLED] = updated.diagnosticsEnabled
             preferences[AUTOMATIC_UPDATE_CHECKS] = updated.automaticUpdateChecksEnabled
             preferences[APPEARANCE_MODE] = updated.appearanceMode.name
+            preferences[LANGUAGE_PREFERENCE] = updated.languagePreference.name
             preferences[CUSTOM_ACCENT] = updated.customThemeColors.accentArgb
             preferences[CUSTOM_BACKGROUND] = updated.customThemeColors.backgroundArgb
             preferences[STRETCHED_CAMERA_NAMES] = updated.stretchedCameraNames
@@ -77,6 +79,9 @@ class SettingsRepository(
             appearanceMode = preferences[APPEARANCE_MODE]
                 ?.let { runCatching { AppearanceMode.valueOf(it) }.getOrNull() }
                 ?: AppearanceMode.SYSTEM,
+            languagePreference = preferences[LANGUAGE_PREFERENCE]
+                ?.let { runCatching { LanguagePreference.valueOf(it) }.getOrNull() }
+                ?: LanguagePreference.SYSTEM,
             customThemeColors = ThemeColorPolicy.sanitize(
                 CustomThemeColors(
                     accentArgb = preferences[CUSTOM_ACCENT] ?: CustomThemeColors().accentArgb,
@@ -182,6 +187,7 @@ class SettingsRepository(
         val DIAGNOSTICS_ENABLED = booleanPreferencesKey("diagnostics_enabled")
         val AUTOMATIC_UPDATE_CHECKS = booleanPreferencesKey("automatic_update_checks")
         val APPEARANCE_MODE = stringPreferencesKey("appearance_mode")
+        val LANGUAGE_PREFERENCE = stringPreferencesKey("language_preference")
         val CUSTOM_ACCENT = intPreferencesKey("custom_accent")
         val CUSTOM_BACKGROUND = intPreferencesKey("custom_background")
         val STRETCHED_CAMERA_NAMES = stringSetPreferencesKey("stretched_camera_names")

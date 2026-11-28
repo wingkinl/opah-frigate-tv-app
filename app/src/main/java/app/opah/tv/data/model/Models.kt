@@ -431,6 +431,7 @@ data class AppSettings(
     val diagnosticsEnabled: Boolean = true,
     val automaticUpdateChecksEnabled: Boolean = true,
     val appearanceMode: AppearanceMode = AppearanceMode.SYSTEM,
+    val languagePreference: LanguagePreference = LanguagePreference.SYSTEM,
     val customThemeColors: CustomThemeColors = CustomThemeColors(),
     val stretchedCameraNames: Set<String> = emptySet(),
     val savedCameraViews: List<SavedCameraView> = emptyList(),
@@ -471,4 +472,10 @@ enum class AppearanceMode {
     DARK,
     LIGHT,
     CUSTOM,
+}
+
+enum class LanguagePreference {
+    SYSTEM,
+    ENGLISH,
+    CHINESE,
 }

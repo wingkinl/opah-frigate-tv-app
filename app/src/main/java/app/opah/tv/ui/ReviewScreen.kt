@@ -1,6 +1,7 @@
 package app.opah.tv.ui
 
 import android.graphics.Bitmap
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,6 +44,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,6 +52,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import app.opah.tv.R
 import app.opah.tv.data.model.Camera
 import app.opah.tv.data.model.FrigateFeature
 import app.opah.tv.data.model.ReviewItem
@@ -151,7 +154,7 @@ internal fun ReviewScreen(
             onFindSimilar = if (state.snapshot?.capabilities?.supports(FrigateFeature.SEMANTIC_SEARCH) == true &&
                 selected.activitySimilaritySeed() != null) ({ onFindSimilar(selected) }) else null,
             queuePosition = if (review.queueActive) {
-                "${review.queueIndex + 1} of ${review.queueItemIds.size}"
+                stringResource(R.string.review_queue_of, review.queueIndex + 1, review.queueItemIds.size)
             } else {
                 null
             },
@@ -182,9 +185,9 @@ internal fun ReviewScreen(
                 verticalAlignment = Alignment.Bottom,
             ) {
                 Column {
-                    Text("Activity", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.native_activity_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        "Alerts are important activity; Everything also includes other detections",
+                        stringResource(R.string.review_subtitle),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -194,15 +197,15 @@ internal fun ReviewScreen(
                         PrimaryAction(
                             focusKey = "review:start-queue",
                             label = if (review.filters.severity == ReviewSeverity.ALERT) {
-                                "Review new alerts"
+                                stringResource(R.string.review_start_alerts)
                             } else {
-                                "Review new activity"
+                                stringResource(R.string.review_start_activity)
                             },
                             onClick = onStartQueue,
                         )
                     }
                     if (review.loading || review.countsLoading) {
-                        Text("Refreshing…", color = MaterialTheme.colorScheme.secondary)
+                        Text(stringResource(R.string.review_refreshing), color = MaterialTheme.colorScheme.secondary)
                     }
                 }
             }
@@ -222,7 +225,7 @@ internal fun ReviewScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 ReviewCategoryButton(
-                    label = "Alerts",
+                    label = stringResource(R.string.review_category_alerts),
                     selected = review.filters.severity == ReviewSeverity.ALERT,
                     onClick = { onSeverity(ReviewSeverity.ALERT) },
                     externalFocusRequester = alertsFocusRequester,
@@ -232,7 +235,7 @@ internal fun ReviewScreen(
                     },
                 )
                 ReviewCategoryButton(
-                    label = "Everything",
+                    label = stringResource(R.string.review_category_everything),
                     selected = review.filters.severity == null,
                     onClick = { onSeverity(null) },
                     externalFocusRequester = allActivityFocusRequester,
@@ -244,7 +247,7 @@ internal fun ReviewScreen(
                 Spacer(Modifier.weight(1f))
                 SecondaryAction(
                     focusKey = "review:mark-all-reviewed",
-                    label = if (review.markingAllReviewed) "Saving…" else "Mark all reviewed",
+                    label = if (review.markingAllReviewed) stringResource(R.string.review_saving) else stringResource(R.string.review_mark_all),
                     onClick = { markAllConfirmationVisible = true },
                     enabled = unreviewedShownActivity.isNotEmpty() && !review.markingAllReviewed,
                     modifier = Modifier.focusProperties { down = reviewEntryFocusRequester },
@@ -258,7 +261,7 @@ internal fun ReviewScreen(
                         .focusProperties { down = reviewEntryFocusRequester },
                 ) {
                     val count = review.filters.activeDetailCount()
-                    Text(if (count == 0) "Filters" else "Filters ($count)")
+                    Text(if (count == 0) stringResource(R.string.review_filters) else stringResource(R.string.review_filters_count, count))
                 }
                 if (review.filters.activeDetailCount() > 0) {
                     Button(
@@ -267,7 +270,7 @@ internal fun ReviewScreen(
                             filtersFocusRestoreToken += 1
                         },
                         modifier = Modifier.focusProperties { down = reviewEntryFocusRequester },
-                    ) { Text("Clear") }
+                    ) { Text(stringResource(R.string.ha_action_clear)) }
                 }
             }
             Text(
@@ -293,7 +296,7 @@ internal fun ReviewScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ScreenMessage(error, isError = true, modifier = Modifier.weight(1f))
-                Button(onClick = onLoad) { Text("Retry") }
+                Button(onClick = onLoad) { Text(stringResource(R.string.review_retry)) }
             }
         }
 
@@ -302,7 +305,7 @@ internal fun ReviewScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("Loading activity…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.review_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
             review.queueCompleted -> Box(
@@ -313,11 +316,11 @@ internal fun ReviewScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Text("You’re caught up", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    Text("There are no more items in this review", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.review_caught_up), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.review_queue_done_message), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     PrimaryAction(
                         focusKey = "review:queue-done",
-                        label = "Done",
+                        label = stringResource(R.string.review_done),
                         onClick = onEndQueue,
                     )
                 }
@@ -389,15 +392,15 @@ private fun MarkAllActivityReviewedDialog(
         DialogSurface(modifier = Modifier.width(520.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(
-                    "Mark all shown activity reviewed?",
+                    stringResource(R.string.review_mark_all_title),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
                     if (count == 1) {
-                        "The new item currently shown will be marked reviewed\nYou can only undo this one item at a time"
+                        stringResource(R.string.review_mark_all_body_one)
                     } else {
-                        "All $count new items currently shown will be marked reviewed\nYou can only undo them one at a time"
+                        stringResource(R.string.review_mark_all_body, count)
                     },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -407,12 +410,12 @@ private fun MarkAllActivityReviewedDialog(
                 ) {
                     SecondaryAction(
                         focusKey = "review:mark-all-cancel",
-                        label = "Cancel",
+                        label = stringResource(R.string.ha_action_cancel),
                         onClick = onDismiss,
                     )
                     PrimaryAction(
                         focusKey = "review:mark-all-confirm",
-                        label = "Mark reviewed",
+                        label = stringResource(R.string.review_mark_reviewed),
                         onClick = onConfirm,
                     )
                 }
@@ -496,7 +499,7 @@ private fun ReviewGrid(
                         )
                         if (!item.hasBeenReviewed) {
                             StatusBadge(
-                                label = "New",
+                                label = stringResource(R.string.review_badge_new),
                                 color = if (item.severity == ReviewSeverity.ALERT) {
                                     LocalOpahSemanticColors.current.alert
                                 } else {
@@ -517,7 +520,7 @@ private fun ReviewGrid(
                             Text(
                                 item.summary?.title
                                     ?: item.objects.firstOrNull()?.let(::friendlyName)
-                                    ?: item.severity.displayName(),
+                                    ?: stringResource(item.severity.displayNameRes()),
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -559,7 +562,7 @@ private fun ReviewGrid(
                         contentAlignment = Alignment.Center,
                     ) {
                         Button(onClick = onLoadMore, enabled = !loadingMore) {
-                            Text(if (loadingMore) "Loading…" else "More activity")
+                            Text(if (loadingMore) stringResource(R.string.review_loading_more) else stringResource(R.string.review_more))
                         }
                     }
                 }
@@ -594,29 +597,29 @@ private fun ReviewDetail(
     val initialFocusRequester = remember(item.id) { FocusRequester() }
     var allAnglesVisible by rememberSaveable(item.id) { mutableStateOf(false) }
     val facts = buildList {
-        add("Camera" to friendlyName(item.camera).orEmpty())
-        add("Duration" to reviewDuration(item))
-        add("Objects" to item.objects.joinFriendly())
-        if (item.audio.isNotEmpty()) add("Sounds" to item.audio.joinFriendly())
-        add("Areas" to item.zones.joinFriendly())
+        add(stringResource(R.string.review_fact_camera) to friendlyName(item.camera).orEmpty())
+        add(stringResource(R.string.review_fact_duration) to reviewDuration(item))
+        add(stringResource(R.string.review_fact_objects) to item.objects.joinFriendly())
+        if (item.audio.isNotEmpty()) add(stringResource(R.string.review_fact_sounds) to item.audio.joinFriendly())
+        add(stringResource(R.string.review_fact_areas) to item.zones.joinFriendly())
         val recognized = (item.subLabels + item.linkedEvents.mapNotNull { it.subLabel }).distinct()
-        if (recognized.isNotEmpty()) add("Recognized" to recognized.joinFriendly())
+        if (recognized.isNotEmpty()) add(stringResource(R.string.review_fact_recognized) to recognized.joinFriendly())
         item.linkedEvents.mapNotNull { it.recognizedLicensePlate }.distinct().takeIf { it.isNotEmpty() }
-            ?.let { add("License plate" to it.joinToString(", ")) }
-        item.summary?.shortSummary?.let { add("Summary" to it) }
+            ?.let { add(stringResource(R.string.review_fact_license_plate) to it.joinToString(", ")) }
+        item.summary?.shortSummary?.let { add(stringResource(R.string.review_fact_summary) to it) }
         if (item.summary?.shortSummary == null) {
             item.linkedEvents.firstNotNullOfOrNull(SearchEvent::description)
-                ?.let { add("What happened" to it) }
+                ?.let { add(stringResource(R.string.review_fact_what_happened) to it) }
         }
         item.summary?.scene?.takeIf { it != item.summary.shortSummary }
-            ?.let { add("What happened" to it) }
+            ?.let { add(stringResource(R.string.review_fact_what_happened) to it) }
         item.linkedEvents.flatMap(SearchEvent::attributes).distinct().takeIf { it.isNotEmpty() }
-            ?.let { add("Details" to it.joinFriendly()) }
-        item.summary?.potentialThreatLevel?.let { add("Attention" to threatLevelLabel(it)) }
+            ?.let { add(stringResource(R.string.review_fact_details) to it.joinFriendly()) }
+        item.summary?.potentialThreatLevel?.let { add(stringResource(R.string.review_fact_attention) to stringResource(threatLevelLabelRes(it))) }
         if (item.summary?.otherConcerns?.isNotEmpty() == true) {
-            add("Also noticed" to item.summary.otherConcerns.joinFriendly())
+            add(stringResource(R.string.review_fact_also_noticed) to item.summary.otherConcerns.joinFriendly())
         }
-        add("Video" to recordingState.recordingLabel())
+        add(stringResource(R.string.review_fact_video) to stringResource(recordingState.recordingLabelRes()))
     }
     LaunchedEffect(item.id, item.hasBeenReviewed) {
         // Returning from full-screen Media3 playback recreates the connected shell.
@@ -637,20 +640,20 @@ private fun ReviewDetail(
         ) {
             Column {
                 Text(
-                    item.summary?.title ?: "Activity details",
+                    item.summary?.title ?: stringResource(R.string.review_detail_title),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                 )
                 queuePosition?.let {
-                    Text("Review $it", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.review_queue_position, it), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text(
-                    "${item.severity.displayName()} • ${formatReviewDateTime(item.startTime)}",
+                    "${stringResource(item.severity.displayNameRes())} • ${formatReviewDateTime(item.startTime)}",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             StatusBadge(
-                label = if (item.hasBeenReviewed) "Reviewed" else "New",
+                label = if (item.hasBeenReviewed) stringResource(R.string.review_badge_reviewed) else stringResource(R.string.review_badge_new),
                 color = if (item.hasBeenReviewed) {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 } else {
@@ -737,7 +740,7 @@ private fun ReviewDetailActionBar(
             item {
                 SecondaryAction(
                     focusKey = "activity:detail:previous",
-                    label = "Previous",
+                    label = stringResource(R.string.review_previous),
                     onClick = previous,
                 )
             }
@@ -745,7 +748,7 @@ private fun ReviewDetailActionBar(
         item {
             PrimaryAction(
                 focusKey = "activity:detail:play",
-                label = if (recordingState == ReviewRecordingState.CHECKING) "Checking…" else "Play recording",
+                label = if (recordingState == ReviewRecordingState.CHECKING) stringResource(R.string.review_checking) else stringResource(R.string.review_play_recording),
                 onClick = onPlay,
                 enabled = recordingState == ReviewRecordingState.AVAILABLE,
                 externalFocusRequester = initialFocusRequester.takeIf {
@@ -757,7 +760,7 @@ private fun ReviewDetailActionBar(
             item {
                 SecondaryAction(
                     focusKey = "activity:detail:next",
-                    label = "Next",
+                    label = stringResource(R.string.review_next),
                     onClick = next,
                 )
             }
@@ -766,9 +769,9 @@ private fun ReviewDetailActionBar(
             SecondaryAction(
                 focusKey = "activity:detail:reviewed",
                 label = when {
-                    markingReviewed -> "Saving…"
-                    reviewItem.hasBeenReviewed -> "Mark not reviewed"
-                    else -> "Mark reviewed"
+                    markingReviewed -> stringResource(R.string.review_saving)
+                    reviewItem.hasBeenReviewed -> stringResource(R.string.review_mark_not_reviewed)
+                    else -> stringResource(R.string.review_mark_reviewed)
                 },
                 onClick = { onSetReviewed(!reviewItem.hasBeenReviewed) },
                 enabled = !markingReviewed,
@@ -781,7 +784,7 @@ private fun ReviewDetailActionBar(
             item {
                 SecondaryAction(
                     focusKey = "activity:detail:similar",
-                    label = "Find similar",
+                    label = stringResource(R.string.review_find_similar),
                     onClick = findSimilar,
                 )
             }
@@ -790,9 +793,9 @@ private fun ReviewDetailActionBar(
             SecondaryAction(
                 focusKey = "activity:detail:save",
                 label = when {
-                    savingClip -> "Saving recording…"
-                    savedClip -> "Recording saved"
-                    else -> "Keep clip"
+                    savingClip -> stringResource(R.string.review_saving_recording)
+                    savedClip -> stringResource(R.string.review_recording_saved)
+                    else -> stringResource(R.string.review_keep_clip)
                 },
                 onClick = onSaveClip,
                 enabled = recordingState == ReviewRecordingState.AVAILABLE && !savingClip && !savedClip,
@@ -802,7 +805,7 @@ private fun ReviewDetailActionBar(
             item {
                 SecondaryAction(
                     focusKey = "activity:detail:save-all",
-                    label = "Save all angles",
+                    label = stringResource(R.string.review_save_all_angles),
                     onClick = onSaveAllAngles,
                     enabled = recordingState == ReviewRecordingState.AVAILABLE && !savingClip,
                 )
@@ -833,8 +836,8 @@ private fun MultiCameraClipDialog(
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Save all angles", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("Choose cameras covering the same moment", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.review_save_all_angles), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.review_save_all_subtitle), color = MaterialTheme.colorScheme.onSurfaceVariant)
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -843,7 +846,7 @@ private fun MultiCameraClipDialog(
                     val required = camera.name == currentCamera
                     MediaTile(
                         focusKey = "save-all:${camera.name}",
-                        accessibilityLabel = "${camera.displayName}, ${if (camera.name in selected) "selected" else "not selected"}",
+                        accessibilityLabel = "${camera.displayName}, ${if (camera.name in selected) stringResource(R.string.review_angle_selected) else stringResource(R.string.review_angle_not_selected)}",
                         onClick = {
                             if (!required) {
                                 selected = if (camera.name in selected) {
@@ -860,9 +863,9 @@ private fun MultiCameraClipDialog(
                             Text(camera.displayName, modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
                             Text(
                                 when {
-                                    required -> "Current camera"
-                                    camera.name in selected -> "Included"
-                                    else -> "Not included"
+                                    required -> stringResource(R.string.review_current_camera)
+                                    camera.name in selected -> stringResource(R.string.review_included)
+                                    else -> stringResource(R.string.review_not_included)
                                 },
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -871,9 +874,9 @@ private fun MultiCameraClipDialog(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onDismiss) { Text("Cancel") }
+                Button(onClick = onDismiss) { Text(stringResource(R.string.ha_action_cancel)) }
                 Button(onClick = { onSave(selected) }, enabled = selected.isNotEmpty()) {
-                    Text("Save ${selected.size} angles")
+                    Text(stringResource(R.string.review_save_angles_count, selected.size))
                 }
             }
         }
@@ -945,7 +948,7 @@ internal fun ReviewThumbnail(
                 modifier = Modifier.fillMaxSize(),
             )
         } ?: Text(
-            if (unavailable) "Preview unavailable" else "Loading preview…",
+            if (unavailable) stringResource(R.string.review_preview_unavailable) else stringResource(R.string.review_loading_preview),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
         )
@@ -983,41 +986,41 @@ private fun ReviewFiltersDialog(
         ) {
             val activePicker = picker
             if (activePicker == null) {
-                Text("Filters", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("Narrow the activity shown", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.review_filters), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.review_filters_subtitle), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ReviewFilterRow(
                         picker = ReviewPicker.CAMERA,
-                        label = "Camera",
+                        label = stringResource(R.string.review_filter_camera),
                         value = cameraLabel(draft.camera, state.snapshot?.cameras.orEmpty()),
                         restoreFocusPicker = returnFocusPicker ?: ReviewPicker.CAMERA,
                         onClick = { picker = ReviewPicker.CAMERA },
                     )
                     ReviewFilterRow(
                         picker = ReviewPicker.LABEL,
-                        label = "Object",
-                        value = friendlyName(draft.label) ?: "All",
+                        label = stringResource(R.string.review_filter_object),
+                        value = friendlyName(draft.label) ?: stringResource(R.string.review_all),
                         restoreFocusPicker = returnFocusPicker,
                         onClick = { picker = ReviewPicker.LABEL },
                     )
                     ReviewFilterRow(
                         picker = ReviewPicker.ZONE,
-                        label = "Area",
-                        value = friendlyName(draft.zone) ?: "All",
+                        label = stringResource(R.string.review_filter_area),
+                        value = friendlyName(draft.zone) ?: stringResource(R.string.review_all),
                         restoreFocusPicker = returnFocusPicker,
                         onClick = { picker = ReviewPicker.ZONE },
                     )
                     ReviewFilterRow(
                         picker = ReviewPicker.TIME,
-                        label = "Time",
-                        value = draft.timeRange.displayName,
+                        label = stringResource(R.string.review_filter_time),
+                        value = draft.timeRange.displayName(),
                         restoreFocusPicker = returnFocusPicker,
                         onClick = { picker = ReviewPicker.TIME },
                     )
                     ReviewFilterRow(
                         picker = ReviewPicker.REVIEW_STATUS,
-                        label = "Review status",
-                        value = draft.reviewStatus.displayName,
+                        label = stringResource(R.string.review_filter_review_status),
+                        value = draft.reviewStatus.displayName(),
                         restoreFocusPicker = returnFocusPicker,
                         onClick = { picker = ReviewPicker.REVIEW_STATUS },
                     )
@@ -1026,9 +1029,9 @@ private fun ReviewFiltersDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
                 ) {
-                    Button(onClick = { draft = draft.clearDetails() }) { Text("Clear") }
-                    Button(onClick = onDismiss) { Text("Cancel") }
-                    Button(onClick = { onApply(draft) }) { Text("Apply") }
+                    Button(onClick = { draft = draft.clearDetails() }) { Text(stringResource(R.string.ha_action_clear)) }
+                    Button(onClick = onDismiss) { Text(stringResource(R.string.ha_action_cancel)) }
+                    Button(onClick = { onApply(draft) }) { Text(stringResource(R.string.review_apply)) }
                 }
             } else {
                 val options = pickerOptions(activePicker, state)
@@ -1036,7 +1039,7 @@ private fun ReviewFiltersDialog(
                 val initialFocusKey = "review:picker:${selectedKey.takeIf { selected ->
                     options.any { it.key == selected }
                 } ?: options.firstOrNull()?.key.orEmpty()}"
-                Text(activePicker.title(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(stringResource(activePicker.titleRes()), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 LazyColumn(
                     modifier = Modifier.heightIn(max = 590.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1096,15 +1099,16 @@ private fun ReviewFilterRow(
     }
 }
 
+@Composable
 private fun pickerOptions(picker: ReviewPicker, state: Phase0UiState): List<ReviewPickerOption> = when (picker) {
-    ReviewPicker.CAMERA -> listOf(ReviewPickerOption(ALL_FILTER_KEY, "All cameras")) +
+    ReviewPicker.CAMERA -> listOf(ReviewPickerOption(ALL_FILTER_KEY, stringResource(R.string.review_all_cameras))) +
         state.snapshot?.cameras.orEmpty().map { ReviewPickerOption(it.name, it.displayName) }
-    ReviewPicker.LABEL -> listOf(ReviewPickerOption(ALL_FILTER_KEY, "All objects")) +
+    ReviewPicker.LABEL -> listOf(ReviewPickerOption(ALL_FILTER_KEY, stringResource(R.string.review_all_objects))) +
         state.review.knownLabels.sorted().map { ReviewPickerOption(it, friendlyName(it).orEmpty()) }
-    ReviewPicker.ZONE -> listOf(ReviewPickerOption(ALL_FILTER_KEY, "All areas")) +
+    ReviewPicker.ZONE -> listOf(ReviewPickerOption(ALL_FILTER_KEY, stringResource(R.string.review_all_areas))) +
         state.review.knownZones.sorted().map { ReviewPickerOption(it, friendlyName(it).orEmpty()) }
-    ReviewPicker.TIME -> ReviewTimeRange.entries.map { ReviewPickerOption(it.name, it.displayName) }
-    ReviewPicker.REVIEW_STATUS -> ReviewStatusFilter.entries.map { ReviewPickerOption(it.name, it.displayName) }
+    ReviewPicker.TIME -> ReviewTimeRange.entries.map { ReviewPickerOption(it.name, it.displayName()) }
+    ReviewPicker.REVIEW_STATUS -> ReviewStatusFilter.entries.map { ReviewPickerOption(it.name, it.displayName()) }
 }
 
 private fun selectedPickerKey(picker: ReviewPicker, filters: ReviewFilters): String = when (picker) {
@@ -1123,91 +1127,122 @@ private fun ReviewFilters.withPickerSelection(picker: ReviewPicker, key: String)
     ReviewPicker.REVIEW_STATUS -> copy(reviewStatus = ReviewStatusFilter.valueOf(key))
 }
 
-private fun ReviewPicker.title(): String = when (this) {
-    ReviewPicker.CAMERA -> "Choose camera"
-    ReviewPicker.LABEL -> "Choose object"
-    ReviewPicker.ZONE -> "Choose area"
-    ReviewPicker.TIME -> "Choose recent period"
-    ReviewPicker.REVIEW_STATUS -> "Choose review status"
+@StringRes
+private fun ReviewPicker.titleRes(): Int = when (this) {
+    ReviewPicker.CAMERA -> R.string.review_pick_camera
+    ReviewPicker.LABEL -> R.string.review_pick_object
+    ReviewPicker.ZONE -> R.string.review_pick_area
+    ReviewPicker.TIME -> R.string.review_pick_time
+    ReviewPicker.REVIEW_STATUS -> R.string.review_pick_review_status
 }
 
-private fun ReviewSeverity.displayName(): String = when (this) {
-    ReviewSeverity.ALERT -> "Alert"
-    ReviewSeverity.DETECTION -> "Activity"
-    ReviewSeverity.SIGNIFICANT_MOTION -> "Motion"
-    ReviewSeverity.UNKNOWN -> "Activity"
+@StringRes
+private fun ReviewSeverity.displayNameRes(): Int = when (this) {
+    ReviewSeverity.ALERT -> R.string.review_severity_alert
+    ReviewSeverity.DETECTION -> R.string.native_activity_title
+    ReviewSeverity.SIGNIFICANT_MOTION -> R.string.review_severity_motion
+    ReviewSeverity.UNKNOWN -> R.string.native_activity_title
 }
 
-private fun threatLevelLabel(level: Int): String = when (level) {
-    0 -> "Nothing concerning noted"
-    1 -> "Worth a closer look"
-    2 -> "Needs attention"
-    else -> "Review recommended"
+@StringRes
+private fun threatLevelLabelRes(level: Int): Int = when (level) {
+    0 -> R.string.review_threat_none
+    1 -> R.string.review_threat_look
+    2 -> R.string.review_threat_attention
+    else -> R.string.review_threat_review
 }
 
-private fun ReviewRecordingState.recordingLabel(): String = when (this) {
-    ReviewRecordingState.IDLE -> "Not checked"
-    ReviewRecordingState.CHECKING -> "Checking saved video…"
-    ReviewRecordingState.AVAILABLE -> "Available"
-    ReviewRecordingState.UNAVAILABLE -> "No longer available"
-    ReviewRecordingState.UNKNOWN -> "Could not confirm"
+@StringRes
+private fun ReviewRecordingState.recordingLabelRes(): Int = when (this) {
+    ReviewRecordingState.IDLE -> R.string.review_recording_not_checked
+    ReviewRecordingState.CHECKING -> R.string.review_recording_checking
+    ReviewRecordingState.AVAILABLE -> R.string.review_recording_available
+    ReviewRecordingState.UNAVAILABLE -> R.string.review_recording_unavailable
+    ReviewRecordingState.UNKNOWN -> R.string.review_recording_unknown
 }
 
+@Composable
 private fun reviewAccessibilityLabel(item: ReviewItem): String = buildString {
-    append(item.severity.displayName().removeSuffix("s"))
+    append(stringResource(item.severity.displayNameRes()).removeSuffix("s"))
     append(" at ")
     append(friendlyName(item.camera))
     item.objects.firstOrNull()?.let { append(", ").append(friendlyName(it)) }
     append(", ").append(formatReviewDateTime(item.startTime))
-    if (item.hasBeenReviewed) append(", reviewed")
+    if (item.hasBeenReviewed) append(", ").append(stringResource(R.string.review_a11y_reviewed))
 }
 
+@Composable
 private fun cameraLabel(camera: String?, cameras: List<Camera>): String =
     camera?.let { selected -> cameras.firstOrNull { it.name == selected }?.displayName ?: friendlyName(selected) }
-        ?: "All"
+        ?: stringResource(R.string.review_all)
 
+@Composable
 private fun ReviewFilters.summary(cameras: List<Camera>): String = buildList {
-    add(if (severity == ReviewSeverity.ALERT) "Alerts" else "Everything")
+    add(
+        stringResource(
+            if (severity == ReviewSeverity.ALERT) R.string.review_category_alerts
+            else R.string.review_category_everything,
+        ),
+    )
     camera?.let { add(cameraLabel(it, cameras)) }
     label?.let { friendlyName(it)?.let(::add) }
     zone?.let { friendlyName(it)?.let(::add) }
-    add(timeRange.displayName)
-    if (reviewStatus != ReviewStatusFilter.ALL) add(reviewStatus.displayName)
+    add(timeRange.displayName())
+    if (reviewStatus != ReviewStatusFilter.ALL) add(reviewStatus.displayName())
 }.joinToString(" • ")
 
+@Composable
 internal fun ReviewFilters.countSummary(counts: app.opah.tv.data.model.ReviewCounts): String {
-    val range = timeRange.displayName.lowercase()
+    val range = timeRange.displayName().lowercase()
     return if (severity == ReviewSeverity.ALERT) {
         val count = counts.unreviewedAlerts
-        "$count unreviewed ${if (count == 1) "alert" else "alerts"} from the last $range"
+        if (count == 1) {
+            stringResource(R.string.review_count_alert_one, count, range)
+        } else {
+            stringResource(R.string.review_count_alerts, count, range)
+        }
     } else {
         val count = counts.unreviewedTotal
-        "$count unreviewed ${if (count == 1) "item" else "items"} from the last $range, including alerts"
+        if (count == 1) {
+            stringResource(R.string.review_count_item_one, count, range)
+        } else {
+            stringResource(R.string.review_count_items, count, range)
+        }
     }
 }
 
+@Composable
 private fun ReviewFilters.emptyMessage(): String {
-    val category = if (severity == ReviewSeverity.ALERT) "alerts" else "activity"
+    val category = stringResource(
+        if (severity == ReviewSeverity.ALERT) R.string.review_empty_category_alerts
+        else R.string.review_empty_category_activity,
+    )
     return if (activeDetailCount() == 0) {
-        "No $category in the last 24 hours"
+        stringResource(R.string.review_empty_recent, category)
     } else {
-        "No $category matches these filters"
+        stringResource(R.string.review_empty_filtered, category)
     }
 }
 
 private fun formatReviewDateTime(epochSeconds: Double): String =
     DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date((epochSeconds * 1000).toLong()))
 
+@Composable
 private fun reviewDuration(item: ReviewItem): String {
-    val end = item.endTime ?: return "In progress"
+    val end = item.endTime ?: return stringResource(R.string.review_in_progress)
     val seconds = (end - item.startTime).coerceAtLeast(0.0).roundToInt()
     val minutes = seconds / 60
     val remainder = seconds % 60
-    return if (minutes > 0) "${minutes}m ${remainder}s" else "${remainder}s"
+    return if (minutes > 0) {
+        stringResource(R.string.review_duration_min_sec, minutes, remainder)
+    } else {
+        stringResource(R.string.review_duration_sec, remainder)
+    }
 }
 
+@Composable
 private fun List<String>.joinFriendly(): String =
-    distinct().joinToString(", ") { friendlyName(it).orEmpty() }.ifBlank { "None reported" }
+    distinct().joinToString(", ") { friendlyName(it).orEmpty() }.ifBlank { stringResource(R.string.review_none_reported) }
 
 private fun friendlyName(value: String?): String? = value
     ?.replace('_', ' ')

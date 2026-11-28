@@ -47,6 +47,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -158,7 +159,7 @@ internal fun HistoryTimelineViewer(
             }
             val listener = object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
-                    playbackError = safePlaybackError(error, request.kind)
+                    playbackError = safePlaybackError(context, error, request.kind)
                 }
             }
             activePlayer.addListener(listener)
@@ -196,6 +197,10 @@ internal fun HistoryTimelineViewer(
         player?.seekTo(((cursor - rangeStart) * 1_000).toLong().coerceAtLeast(0L))
     }
     val window = historyTimelineWindow(cursor, scale, rangeStart, rangeEnd)
+    val timelineContentDescription = stringResource(
+        R.string.activity_timeline_a11y,
+        formatHistoryTime(cursor),
+    )
     val cameraName = history.cameraName
     val currentReview = reviewItems
         .filter { it.camera == cameraName && cursor >= it.startTime && cursor <= (it.endTime ?: it.startTime + 30) }
@@ -235,7 +240,7 @@ internal fun HistoryTimelineViewer(
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                Text("Getting saved video ready…", color = Color.White.copy(alpha = 0.8f))
+                Text(stringResource(R.string.activity_getting_video_ready), color = Color.White.copy(alpha = 0.8f))
             }
             playbackError?.let { error ->
                 Text(
@@ -303,10 +308,7 @@ internal fun HistoryTimelineViewer(
                     }
                 }
                 .semantics {
-                    contentDescription =
-                        "History timeline at ${formatHistoryTime(cursor)}. Left and right move through time. " +
-                        "Hold to move faster. Center plays or pauses. Up shows cameras. Down shows details. " +
-                        "Back returns to history controls."
+                    contentDescription = timelineContentDescription
                 }
                 .focusable()
                 .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -315,7 +317,7 @@ internal fun HistoryTimelineViewer(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(formatHistoryTime(window.start), style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.weight(1f))
-                Text(scale.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(scale.labelRes), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.weight(1f))
                 Text(formatHistoryTime(window.endInclusive), style = MaterialTheme.typography.bodySmall)
             }
@@ -373,13 +375,17 @@ internal fun HistoryTimelineViewer(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (player?.isPlaying == true) "Playing" else "Paused",
+                    if (player?.isPlaying == true) {
+                        stringResource(R.string.activity_playing)
+                    } else {
+                        stringResource(R.string.activity_paused)
+                    },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
-                    "← → move  •  hold to move faster  •  OK play/pause  •  ↑ cameras  •  ↓ details  •  Back controls",
+                    stringResource(R.string.activity_timeline_hints),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -462,16 +468,20 @@ private fun HistoryCameraOverlay(
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text("Choose camera", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.activity_choose_camera), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(
-                    "Keep watching from ${formatHistoryTime(cursor)}",
+                    stringResource(R.string.activity_keep_watching_from, formatHistoryTime(cursor)),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(cameras, key = Camera::name) { camera ->
                         MediaTile(
                             focusKey = "history:camera-overlay:${camera.name}",
-                            accessibilityLabel = "${camera.displayName} at ${formatHistoryTime(cursor)}",
+                            accessibilityLabel = stringResource(
+                                R.string.activity_camera_at_time,
+                                camera.displayName,
+                                formatHistoryTime(cursor),
+                            ),
                             onClick = { onSelected(camera.name) },
                             selected = camera.name == cameraName,
                             externalFocusRequester = initialFocusRequester.takeIf {
@@ -529,12 +539,12 @@ private fun HistoryDetailsOverlay(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("History details", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.activity_history_details), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     currentReview?.summary?.title
                         ?: currentReview?.objects?.firstOrNull()?.let(::friendlyActivityName)
-                        ?: "Saved video",
+                        ?: stringResource(R.string.activity_saved_video),
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
@@ -542,7 +552,7 @@ private fun HistoryDetailsOverlay(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Text("Timeline scale", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.activity_timeline_scale), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 HistoryTimelineScale.entries.forEach { option ->
                     FocusableSurface(
@@ -551,7 +561,10 @@ private fun HistoryDetailsOverlay(
                         onFocusRestored = {},
                         onClick = { onScale(option) },
                         selected = scale == option,
-                        accessibilityLabel = "${option.label} timeline scale",
+                        accessibilityLabel = stringResource(
+                            R.string.activity_timeline_scale_option,
+                            option.label,
+                        ),
                         externalFocusRequester = initialFocusRequester.takeIf { scale == option },
                         style = FocusableSurfaceStyle.SEGMENTED_TAB,
                     ) {
@@ -562,13 +575,13 @@ private fun HistoryDetailsOverlay(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SecondaryAction(
                     focusKey = "history:full-screen",
-                    label = "Full screen",
+                    label = stringResource(R.string.activity_full_screen),
                     onClick = onOpenFullScreen,
                 )
                 if (motionSearchAvailable) {
                     SecondaryAction(
                         focusKey = "history:motion-here",
-                        label = "Find motion here",
+                        label = stringResource(R.string.activity_find_motion_here),
                         onClick = onFindMotion,
                     )
                 }

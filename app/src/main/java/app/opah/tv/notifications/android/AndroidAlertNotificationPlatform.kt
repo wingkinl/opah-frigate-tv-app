@@ -139,7 +139,7 @@ class AndroidAlertNotificationPlatform internal constructor(
         if (NotificationActionKind.SNOOZE in request.model.actions) {
             builder.addAction(
                 0,
-                "Snooze 15 min",
+                appContext.getString(R.string.notif_snooze_15_min),
                 serviceActionIntent(request, TvAlertForegroundService.ACTION_SNOOZE),
             )
         }
@@ -239,11 +239,11 @@ class AndroidAlertNotificationPlatform internal constructor(
             AndroidNotificationChannels.ALERT_CHANNEL_ID,
         )
             .setSmallIcon(R.drawable.ic_videocam)
-            .setContentTitle("Sign in to Frigate")
-            .setContentText("Open Opah to keep TV alerts working")
+            .setContentTitle(appContext.getString(R.string.notif_sign_in_title))
+            .setContentText(appContext.getString(R.string.notif_sign_in_body))
             .setStyle(
                 NotificationCompat.BigTextStyle()
-                    .bigText("Open Opah to keep TV alerts working"),
+                    .bigText(appContext.getString(R.string.notif_sign_in_body)),
             )
             .setCategory(NotificationCompat.CATEGORY_ERROR)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -313,7 +313,7 @@ class AndroidAlertNotificationPlatform internal constructor(
         paint.color = Color.WHITE
         paint.textSize = 18f
         paint.typeface = android.graphics.Typeface.DEFAULT_BOLD
-        canvas.drawText("FICTIONAL TEST", 28f, 37f, paint)
+        canvas.drawText(appContext.getString(R.string.notif_fictional_test), 28f, 37f, paint)
         return bitmap
     }
 
@@ -377,10 +377,10 @@ class AndroidAlertNotificationPlatform internal constructor(
                     TvAlertOpenPreference.ACTIVITY -> TvAlertOverlayActionKind.ACTIVITY
                 }
                 val label = when (preference) {
-                    TvAlertOpenPreference.DEFAULT -> "Open"
-                    TvAlertOpenPreference.RECORDING -> "Watch recording"
-                    TvAlertOpenPreference.LIVE -> "Live camera"
-                    TvAlertOpenPreference.ACTIVITY -> "Open activity"
+                    TvAlertOpenPreference.DEFAULT -> appContext.getString(R.string.notif_open)
+                    TvAlertOpenPreference.RECORDING -> appContext.getString(R.string.notif_watch_recording)
+                    TvAlertOpenPreference.LIVE -> appContext.getString(R.string.notif_live_camera)
+                    TvAlertOpenPreference.ACTIVITY -> appContext.getString(R.string.notif_open_activity)
                 }
                 add(TvAlertOverlayButton(kind, label, "${request.actionNonce}/${request.overlayCameraKey}/${preference.name}") {
                     if (overlayMayPresent(request)) contentIntent(request, preference, interactive = true).send(
@@ -391,7 +391,7 @@ class AndroidAlertNotificationPlatform internal constructor(
                     )
                 })
                 if (preference == TvAlertOpenPreference.RECORDING && inlinePreviewAllowed(request)) {
-                    add(TvAlertOverlayButton(TvAlertOverlayActionKind.PREVIEW, "Preview recording",
+                    add(TvAlertOverlayButton(TvAlertOverlayActionKind.PREVIEW, appContext.getString(R.string.notif_preview_recording),
                         "${request.actionNonce}/${request.overlayCameraKey}/preview", invokeBounded = { deadline ->
                             if (inlinePreviewAllowed(request)) {
                                 val copy = runCatching { thumbnail?.takeIf { it.width <= 1280 && it.height <= 720 && !it.isRecycled }
@@ -408,7 +408,7 @@ class AndroidAlertNotificationPlatform internal constructor(
                 }
             }
             if (NotificationActionKind.SNOOZE in request.model.actions) add(
-                TvAlertOverlayButton(TvAlertOverlayActionKind.SNOOZE, "Snooze 15 min", "${request.actionNonce}/${request.overlayCameraKey}/snooze") {
+                TvAlertOverlayButton(TvAlertOverlayActionKind.SNOOZE, appContext.getString(R.string.notif_snooze_15_min), "${request.actionNonce}/${request.overlayCameraKey}/snooze") {
                     if (overlayMayPresent(request)) serviceActionIntent(request, TvAlertForegroundService.ACTION_SNOOZE).send()
                 },
             )

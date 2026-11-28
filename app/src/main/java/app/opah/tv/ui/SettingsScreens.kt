@@ -1,6 +1,8 @@
 package app.opah.tv.ui
 
+import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -41,7 +43,9 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -57,6 +61,9 @@ import app.opah.tv.data.model.AppearanceMode
 import app.opah.tv.data.model.CustomThemeColors
 import app.opah.tv.data.model.StreamPreference
 import app.opah.tv.data.model.AppSettings
+import android.app.Activity
+import app.opah.tv.R
+import app.opah.tv.data.model.LanguagePreference
 import app.opah.tv.data.model.StartupTarget
 import app.opah.tv.data.model.StartupTargetKind
 import app.opah.tv.data.update.AppVersion
@@ -74,26 +81,28 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal enum class SettingsPage(
-    val label: String,
-    val description: String,
+    @StringRes val labelRes: Int,
+    @StringRes val descriptionRes: Int,
 ) {
-    MAIN("Settings", ""),
-    UPDATE("Update", "See whether a newer version of Opah is ready"),
-    APPEARANCE("Appearance", "Choose how Opah looks"),
-    PLAYBACK("Cameras and Playback", "Choose how cameras and video start and play"),
-    PLAYBACK_TEST("Check camera compatibility", "Find a reliable way to play each camera on this TV"),
-    CAMERA_DIAGNOSTICS("Diagnostic data", "Technical camera and playback details"),
-    TV_ALERTS("TV alerts", "See important activity while another TV app is open"),
-    PRIVACY("Privacy", "Protect selected cameras and app areas with a PIN"),
-    STARTUP("Startup", "Choose what Opah opens first"),
-    CONNECTION("Connection", "Manage this device's connection"),
-    SYSTEM("Server", "See server performance and recording space"),
-    ADVANCED("Device Info", "See TV and decoder details for troubleshooting"),
-    ABOUT("About Opah", "Project, privacy, and legal information"),
+    MAIN(R.string.settings_page_main, R.string.settings_page_main_desc),
+    UPDATE(R.string.settings_page_update, R.string.settings_page_update_desc),
+    APPEARANCE(R.string.settings_page_appearance, R.string.settings_page_appearance_desc),
+    LANGUAGE(R.string.settings_page_language, R.string.settings_page_language_desc),
+    PLAYBACK(R.string.settings_page_playback, R.string.settings_page_playback_desc),
+    PLAYBACK_TEST(R.string.settings_page_playback_test, R.string.settings_page_playback_test_desc),
+    CAMERA_DIAGNOSTICS(R.string.settings_page_camera_diagnostics, R.string.settings_page_camera_diagnostics_desc),
+    TV_ALERTS(R.string.settings_page_tv_alerts, R.string.settings_page_tv_alerts_desc),
+    PRIVACY(R.string.settings_page_privacy, R.string.settings_page_privacy_desc),
+    STARTUP(R.string.settings_page_startup, R.string.settings_page_startup_desc),
+    CONNECTION(R.string.settings_page_connection, R.string.settings_page_connection_desc),
+    SYSTEM(R.string.settings_page_system, R.string.settings_page_system_desc),
+    ADVANCED(R.string.settings_page_advanced, R.string.settings_page_advanced_desc),
+    ABOUT(R.string.settings_page_about, R.string.settings_page_about_desc),
 }
 
 internal val SETTINGS_PAGE_ORDER = listOf(
     SettingsPage.APPEARANCE,
+    SettingsPage.LANGUAGE,
     SettingsPage.PLAYBACK,
     SettingsPage.TV_ALERTS,
     SettingsPage.PRIVACY,
@@ -116,15 +125,15 @@ internal fun SettingsHubScreen(
     onOpen: (SettingsPage) -> Unit,
 ) {
     FlatSettingsDetailColumn(
-        title = "Settings",
-        subtitle = "Make Opah work the way you want",
+        title = stringResource(R.string.native_settings),
+        subtitle = stringResource(R.string.native_make_opah_work_the_way_you_want),
         onBack = null,
     ) {
         items(SETTINGS_PAGE_ORDER, key = SettingsPage::name) { page ->
             val focusKey = "settings:${page.name.lowercase()}"
             FlatSettingsRow(
                 focusKey = focusKey,
-                title = page.label,
+                title = stringResource(page.labelRes),
                 value = settingsPageValue(page, update, settings, privacy, tvAlerts),
                 restoreFocusKey = restorePage?.let { "settings:${it.name.lowercase()}" },
                 onFocusRestored = onFocusRestored,
@@ -136,6 +145,7 @@ internal fun SettingsHubScreen(
     }
 }
 
+@Composable
 private fun settingsPageValue(
     page: SettingsPage,
     update: AppUpdateUiState,
@@ -144,32 +154,37 @@ private fun settingsPageValue(
     tvAlerts: TvAlertsUiState,
 ): String? = when (page) {
     SettingsPage.UPDATE -> when {
-        update.updateAvailable -> "Ready"
-        update.checking -> "Checking"
-        update.errorMessage != null -> "Check failed"
-        update.checkedOnce -> "Current"
-        settings.automaticUpdateChecksEnabled -> "Will check"
-        else -> "Manual"
+        update.updateAvailable -> stringResource(R.string.settings_ready)
+        update.checking -> stringResource(R.string.settings_checking)
+        update.errorMessage != null -> stringResource(R.string.settings_check_failed)
+        update.checkedOnce -> stringResource(R.string.native_current)
+        settings.automaticUpdateChecksEnabled -> stringResource(R.string.settings_will_check)
+        else -> stringResource(R.string.settings_manual)
     }
     SettingsPage.APPEARANCE -> settings.appearanceMode.name.lowercase().replaceFirstChar(Char::uppercase)
+    SettingsPage.LANGUAGE -> when (settings.languagePreference) {
+        LanguagePreference.SYSTEM -> stringResource(R.string.native_language_system)
+        LanguagePreference.ENGLISH -> stringResource(R.string.native_language_english)
+        LanguagePreference.CHINESE -> stringResource(R.string.native_language_chinese)
+    }
     SettingsPage.PLAYBACK -> settings.streamPreference.name.lowercase()
         .replace('_', ' ')
         .replaceFirstChar(Char::uppercase)
     SettingsPage.TV_ALERTS -> when {
-        tvAlerts.loading -> "Loading"
-        !tvAlerts.available -> "Unavailable"
-        tvAlerts.enabled -> "On"
-        else -> "Off"
+        tvAlerts.loading -> stringResource(R.string.native_loading)
+        !tvAlerts.available -> stringResource(R.string.native_unavailable)
+        tvAlerts.enabled -> stringResource(R.string.native_state_on)
+        else -> stringResource(R.string.native_state_off)
     }
     SettingsPage.PRIVACY -> when {
-        privacy.loading -> "Loading"
-        !privacy.available -> "Unavailable"
-        privacy.pinConfigured -> "PIN on"
-        else -> "Off"
+        privacy.loading -> stringResource(R.string.native_loading)
+        !privacy.available -> stringResource(R.string.native_unavailable)
+        privacy.pinConfigured -> stringResource(R.string.settings_pin_on)
+        else -> stringResource(R.string.native_state_off)
     }
-    SettingsPage.STARTUP -> startupTargetLabel(settings.startupTarget, settings)
-    SettingsPage.CONNECTION -> "Connected"
-    SettingsPage.SYSTEM -> "Status"
+    SettingsPage.STARTUP -> startupTargetLabel(LocalContext.current, settings.startupTarget, settings)
+    SettingsPage.CONNECTION -> stringResource(R.string.native_connected)
+    SettingsPage.SYSTEM -> stringResource(R.string.settings_status)
     SettingsPage.ADVANCED,
     SettingsPage.ABOUT,
     SettingsPage.MAIN,
@@ -238,52 +253,52 @@ internal fun TvAlertsSettingsScreen(
         item.linkedEvents.mapNotNull { event -> event.recognizedLicensePlate }
     }.distinct().sorted().take(MAX_ALERT_FILTER_OPTIONS)
     SettingsDetailColumn(
-        title = "TV alerts",
-        subtitle = "See selected Frigate activity while another TV app is open",
+        title = stringResource(R.string.native_tv_alerts),
+        subtitle = stringResource(R.string.settings_see_selected_frigate_activity_while_another_tv_a),
         onBack = onBack,
     ) {
         SettingsSection(
-            title = "How it works",
-            subtitle = "Opah connects directly to Frigate without a cloud relay",
+            title = stringResource(R.string.settings_how_it_works),
+            subtitle = stringResource(R.string.settings_opah_connects_directly_to_frigate_without_a_clou),
         ) {
             Text(
-                "Opah shows a small alert card over the app you're watching and keeps an Android " +
-                    "notification as a backup",
+                stringResource(R.string.settings_opah_shows_a_small_alert_card),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
         when {
             alerts.loading -> SettingsItem {
-                ScreenMessage("Loading TV alert settings", isError = false)
+                ScreenMessage(stringResource(R.string.native_loading_tv_alert_settings), isError = false)
             }
             !alerts.available -> SettingsItem {
                 ScreenMessage(
-                    alerts.errorMessage ?: "TV alerts are unavailable",
+                    alerts.errorMessage ?: stringResource(R.string.native_tv_alerts_are_unavailable),
                     isError = true,
                 )
             }
             else -> {
                 SettingsSection(
-                    "On-screen alerts",
+                    stringResource(R.string.settings_on_screen_alerts),
                     when {
-                        !onScreenAlertsEnabled -> "Off"
-                        alerts.overlayPermissionGranted -> "Allowed by Android"
-                        else -> "Permission required"
+                        !onScreenAlertsEnabled -> stringResource(R.string.native_state_off)
+                        alerts.overlayPermissionGranted -> stringResource(R.string.settings_allowed_by_android)
+                        else -> stringResource(R.string.settings_permission_required)
                     },
                 ) {
-                    SettingToggle(label = "Interactive Frigate alerts", value = alerts.overlaySettings.interactiveFrigateAlerts,
+                    SettingToggle(label = stringResource(R.string.native_interactive_frigate_alerts), value = alerts.overlaySettings.interactiveFrigateAlerts,
                         onChange = onInteractiveFrigateAlerts)
-                    Text("Use the remote to act on alerts; remote control moves temporarily from your current app",
+                    Text(stringResource(R.string.native_use_the_remote_to_act_on_alerts_remote_control_m),
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
-                        "Choose how long each alert stays on screen",
+                        stringResource(R.string.settings_choose_how_long_each_alert_stays_on_screen),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     AlertTimePartRow(
                         focusKey = "settings:tv-alerts:overlay-display-time",
-                        label = "Notification display time",
+                        label = stringResource(R.string.native_notification_display_time),
                         value = tvAlertOverlayDisplayDurationLabel(
+                            LocalContext.current,
                             alerts.overlaySettings.displayDurationSeconds,
                         ),
                         onPrevious = {
@@ -307,62 +322,89 @@ internal fun TvAlertsSettingsScreen(
                         },
                     )
                     Text(
-                        "At 0 seconds, Opah skips the on-screen alert but still keeps the Android notification",
+                        stringResource(R.string.settings_at_0_seconds_opah_skips_the_on_screen_alert_but),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                     )
                     if (onScreenAlertsEnabled && alerts.overlayPermissionGranted) {
                         Text(
-                            "Opah can show a compact alert without taking control of the remote",
+                            stringResource(R.string.settings_opah_can_show_a_compact_alert_without_taking_con),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     } else if (onScreenAlertsEnabled) {
                         Text(
-                            "Android opens a list of apps. Choose Opah, then allow display over other apps",
+                            stringResource(R.string.settings_android_opens_a_list_of_apps_choose_opah_then_al),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         SecondaryAction(
                             focusKey = "settings:tv-alerts:overlay",
-                            label = "Open Android display settings",
+                            label = stringResource(R.string.settings_open_android_display_settings),
                             onClick = onOpenOverlaySettings,
                             externalFocusRequester = initialFocusRequester.takeIf {
                                 onScreenAlertsEnabled && !alerts.overlayPermissionGranted
                             },
                         )
                     }
-                    Text("Location", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    // ChoiceRow's label is a plain (T) -> String lambda, so resolve
+                    // the option labels here in the composable body first.
+                    val overlayTopLabel = stringResource(R.string.tv_alert_overlay_top)
+                    val overlayBottomLabel = stringResource(R.string.tv_alert_overlay_bottom)
+                    val overlayLeftLabel = stringResource(R.string.tv_alert_overlay_left)
+                    val overlayCenterLabel = stringResource(R.string.tv_alert_overlay_center)
+                    val overlayRightLabel = stringResource(R.string.tv_alert_overlay_right)
+                    val overlaySmallLabel = stringResource(R.string.tv_alert_overlay_small)
+                    val overlayMediumLabel = stringResource(R.string.tv_alert_overlay_medium)
+                    val overlayLargeLabel = stringResource(R.string.tv_alert_overlay_large)
+                    Text(stringResource(R.string.settings_location), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     ChoiceRow(
                         values = TvAlertOverlayVerticalPosition.entries,
                         selected = alerts.overlaySettings.verticalPosition,
-                        label = ::tvAlertOverlayVerticalPositionLabel,
+                        label = { position ->
+                            when (position) {
+                                TvAlertOverlayVerticalPosition.TOP -> overlayTopLabel
+                                TvAlertOverlayVerticalPosition.BOTTOM -> overlayBottomLabel
+                            }
+                        },
                         keyPrefix = "settings:tv-alerts:overlay-vertical",
                         onSelect = onOverlayVerticalPosition,
                     )
                     ChoiceRow(
                         values = TvAlertOverlayHorizontalPosition.entries,
                         selected = alerts.overlaySettings.horizontalPosition,
-                        label = ::tvAlertOverlayHorizontalPositionLabel,
+                        label = { position ->
+                            when (position) {
+                                TvAlertOverlayHorizontalPosition.LEFT -> overlayLeftLabel
+                                TvAlertOverlayHorizontalPosition.CENTER -> overlayCenterLabel
+                                TvAlertOverlayHorizontalPosition.RIGHT -> overlayRightLabel
+                            }
+                        },
                         keyPrefix = "settings:tv-alerts:overlay-horizontal",
                         onSelect = onOverlayHorizontalPosition,
                     )
-                    Text("Image size", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.settings_image_size), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     ChoiceRow(
                         values = TvAlertOverlayImageSize.entries,
                         selected = alerts.overlaySettings.imageSize,
-                        label = ::tvAlertOverlayImageSizeLabel,
+                        label = { size ->
+                            when (size) {
+                                TvAlertOverlayImageSize.SMALL -> overlaySmallLabel
+                                TvAlertOverlayImageSize.MEDIUM -> overlayMediumLabel
+                                TvAlertOverlayImageSize.LARGE -> overlayLargeLabel
+                            }
+                        },
                         keyPrefix = "settings:tv-alerts:overlay-image-size",
                         onSelect = onOverlayImageSize,
                     )
                     Text(
-                        "Image size applies only when an alert includes a camera image",
+                        stringResource(R.string.settings_image_size_applies_only_when_an_alert_includes_a),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
 
-                SettingsSection("Status", if (alerts.enabled) "TV alerts are on" else "TV alerts are off") {
+                SettingsSection(stringResource(R.string.settings_status), if (alerts.enabled) stringResource(R.string.settings_tv_alerts_are_on) else stringResource(R.string.settings_tv_alerts_are_off)) {
                     SettingToggle(
-                        label = "TV alerts",
+                        label = stringResource(R.string.native_tv_alerts),
                         value = alerts.enabled,
                         onChange = { enabled -> if (enabled) onEnable() else onDisable() },
                         externalFocusRequester = initialFocusRequester.takeIf {
@@ -371,7 +413,7 @@ internal fun TvAlertsSettingsScreen(
                     )
                 }
 
-                SettingsSection("Activity", "Important activity is the recommended starting point") {
+                SettingsSection(stringResource(R.string.native_activity_title), stringResource(R.string.settings_important_activity_is_the_recommended_starting_p)) {
                     AlertMode.entries.forEach { mode ->
                         ChoiceRow(
                             focusKey = "settings:tv-alerts:mode:${mode.name}",
@@ -384,11 +426,11 @@ internal fun TvAlertsSettingsScreen(
 
                 if (alerts.mode == AlertMode.ALL_DETECTED_ACTIVITY || alerts.mode == AlertMode.CUSTOM) {
                     SettingsSection(
-                        "Significant motion",
-                        "Off by default because ordinary motion can be frequent",
+                        stringResource(R.string.native_significant_motion),
+                        stringResource(R.string.native_off_by_default_because_ordinary_motion_can_be_fr),
                     ) {
                         SettingToggle(
-                            label = "Include significant motion",
+                            label = stringResource(R.string.native_include_significant_motion),
                             value = alerts.significantMotionEnabled,
                             onChange = onSignificantMotion,
                         )
@@ -396,24 +438,24 @@ internal fun TvAlertsSettingsScreen(
                 }
 
                 if (alerts.mode == AlertMode.CUSTOM) {
-                    SettingsSection("Custom severity", "Choose the activity you want to see") {
+                    SettingsSection(stringResource(R.string.settings_custom_severity), stringResource(R.string.native_choose_the_activity_you_want_to_see)) {
                         SettingToggle(
-                            label = "Important alerts",
+                            label = stringResource(R.string.native_important_alerts),
                             value = AwarenessReviewSeverity.ALERT in alerts.customSeverities,
                             onChange = { onCustomSeverity(AwarenessReviewSeverity.ALERT, it) },
                         )
                         SettingToggle(
-                            label = "Detections",
+                            label = stringResource(R.string.native_detections),
                             value = AwarenessReviewSeverity.DETECTION in alerts.customSeverities,
                             onChange = { onCustomSeverity(AwarenessReviewSeverity.DETECTION, it) },
                         )
                     }
 
                     state.snapshot?.cameras?.takeIf(List<*>::isNotEmpty)?.let { cameras ->
-                        SettingsSection("Cameras", "All cameras are included until you choose specific ones") {
+                        SettingsSection(stringResource(R.string.native_cameras), stringResource(R.string.native_all_cameras_are_included_until_you_choose_specif)) {
                             ChoiceRow(
                                 focusKey = "settings:tv-alerts:camera:any",
-                                title = "All cameras",
+                                title = stringResource(R.string.native_all_cameras),
                                 selected = alerts.cameraIds.isEmpty(),
                                 onClick = onAllCameras,
                             )
@@ -428,10 +470,10 @@ internal fun TvAlertsSettingsScreen(
                     }
 
                     if (labelOptions.isNotEmpty()) {
-                        SettingsSection("Object labels", "Uses literal labels already seen by this TV") {
+                        SettingsSection(stringResource(R.string.native_object_labels), stringResource(R.string.settings_uses_literal_labels_already_seen_by_this_tv)) {
                             ChoiceRow(
                                 focusKey = "settings:tv-alerts:label:any",
-                                title = "Any object",
+                                title = stringResource(R.string.native_any_object),
                                 selected = alerts.labels.isEmpty(),
                                 onClick = onAnyLabel,
                             )
@@ -446,10 +488,10 @@ internal fun TvAlertsSettingsScreen(
                     }
 
                     if (zoneOptions.isNotEmpty()) {
-                        SettingsSection("Zones", "Uses literal zones already seen by this TV") {
+                        SettingsSection(stringResource(R.string.native_zones_2), stringResource(R.string.settings_uses_literal_zones_already_seen_by_this_tv)) {
                             ChoiceRow(
                                 focusKey = "settings:tv-alerts:zone:any",
-                                title = "Any zone",
+                                title = stringResource(R.string.native_any_zone),
                                 selected = alerts.zones.isEmpty(),
                                 onClick = onAnyZone,
                             )
@@ -465,12 +507,12 @@ internal fun TvAlertsSettingsScreen(
 
                     if (identityOptions.isNotEmpty()) {
                         SettingsSection(
-                            "Recognized identities",
-                            "Uses literal identities already seen by this TV",
+                            stringResource(R.string.native_recognized_identities),
+                            stringResource(R.string.settings_uses_literal_identities_already_seen_by_this_tv),
                         ) {
                             ChoiceRow(
                                 focusKey = "settings:tv-alerts:identity:any",
-                                title = "Any identity",
+                                title = stringResource(R.string.native_any_identity),
                                 selected = alerts.subLabels.isEmpty(),
                                 onClick = onAnyIdentity,
                             )
@@ -486,12 +528,12 @@ internal fun TvAlertsSettingsScreen(
 
                     if (plateOptions.isNotEmpty()) {
                         SettingsSection(
-                            "Recognized license plates",
-                            "Uses literal plates already seen by this TV",
+                            stringResource(R.string.native_recognized_license_plates),
+                            stringResource(R.string.settings_uses_literal_plates_already_seen_by_this_tv),
                         ) {
                             ChoiceRow(
                                 focusKey = "settings:tv-alerts:plate:any",
-                                title = "Any plate",
+                                title = stringResource(R.string.native_any_plate),
                                 selected = alerts.plateLabels.isEmpty(),
                                 onClick = onAnyPlate,
                             )
@@ -506,10 +548,10 @@ internal fun TvAlertsSettingsScreen(
                     }
 
                     if (state.modes.modes.isNotEmpty()) {
-                        SettingsSection("Frigate Mode", "Only notify in the Modes you choose") {
+                        SettingsSection(stringResource(R.string.native_frigate_mode), stringResource(R.string.native_only_notify_in_the_modes_you_choose)) {
                             ChoiceRow(
                                 focusKey = "settings:tv-alerts:mode-filter:any",
-                                title = "Any Mode",
+                                title = stringResource(R.string.native_any_mode),
                                 selected = alerts.frigateModes.isEmpty(),
                                 onClick = onAnyMode,
                             )
@@ -524,13 +566,13 @@ internal fun TvAlertsSettingsScreen(
                     }
 
                     SettingsSection(
-                        "AI threat level",
-                        "Requires Frigate AI review summaries; missing levels do not notify",
+                        stringResource(R.string.native_ai_threat_level),
+                        stringResource(R.string.settings_requires_frigate_ai_review_summaries_missing_lev),
                     ) {
                         listOf(
-                            null to "Any threat level",
-                            1 to "Suspicious or critical",
-                            2 to "Critical only",
+                            null to stringResource(R.string.native_any_threat_level),
+                            1 to stringResource(R.string.native_suspicious_or_critical),
+                            2 to stringResource(R.string.native_critical_only),
                         ).forEach { (level, label) ->
                             ChoiceRow(
                                 focusKey = "settings:tv-alerts:threat:${level ?: 0}",
@@ -542,41 +584,41 @@ internal fun TvAlertsSettingsScreen(
                     }
                 }
 
-                SettingsSection("When", "Uses this TV's local time") {
+                SettingsSection(stringResource(R.string.native_when), stringResource(R.string.settings_uses_this_tv_s_local_time)) {
                     ChoiceRow(
                         focusKey = "settings:tv-alerts:schedule:any",
-                        title = "Any time",
+                        title = stringResource(R.string.settings_any_time),
                         selected = alerts.schedulePreset == TvAlertSchedulePreset.ALWAYS,
                         onClick = { onSchedule(TvAlertSchedulePreset.ALWAYS) },
                     )
                     ChoiceRow(
                         focusKey = "settings:tv-alerts:schedule:custom",
-                        title = "Only during chosen hours",
+                        title = stringResource(R.string.settings_only_during_chosen_hours),
                         selected = alerts.schedulePreset == TvAlertSchedulePreset.CUSTOM,
                         onClick = { onSchedule(TvAlertSchedulePreset.CUSTOM) },
                     )
                     if (alerts.schedulePreset == TvAlertSchedulePreset.CUSTOM) {
                         AlertTimeChoiceRow(
                             focusKey = "settings:tv-alerts:schedule:start",
-                            label = "Start alerts",
+                            label = stringResource(R.string.settings_start_alerts),
                             minuteOfDay = alerts.scheduleStartMinute,
                             onClick = { editingScheduleTime = AlertScheduleTime.START },
                         )
                         AlertTimeChoiceRow(
                             focusKey = "settings:tv-alerts:schedule:end",
-                            label = "Stop alerts",
+                            label = stringResource(R.string.settings_stop_alerts),
                             minuteOfDay = alerts.scheduleEndMinute,
                             onClick = { editingScheduleTime = AlertScheduleTime.STOP },
                         )
                         Text(
-                            "Select Start or Stop to choose an exact time",
+                            stringResource(R.string.settings_select_start_or_stop_to_choose_an_exact_time),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
                 }
 
-                SettingsSection("Privacy", "This follows private-camera and PIN-lock rules") {
+                SettingsSection(stringResource(R.string.native_privacy), stringResource(R.string.settings_this_follows_private_camera_and_pin_lock_rules)) {
                     ALERT_PRIVACY_CHOICES.forEach { privacy ->
                         ChoiceRow(
                             focusKey = "settings:tv-alerts:privacy:${privacy.name}",
@@ -589,29 +631,29 @@ internal fun TvAlertsSettingsScreen(
 
 
                 if (alerts.enabled) {
-                    SettingsSection("Snooze", "Snoozing changes only Opah on this TV") {
+                    SettingsSection(stringResource(R.string.native_snooze), stringResource(R.string.settings_snoozing_changes_only_opah_on_this_tv)) {
                         ChoiceRow(
                             focusKey = "settings:tv-alerts:snooze-15",
-                            title = "Snooze for 15 minutes",
+                            title = stringResource(R.string.settings_snooze_for_15_minutes),
                             selected = alerts.snoozeChoice == TvAlertSnoozeChoice.FIFTEEN_MINUTES,
                             onClick = { onSnooze(15) },
                         )
                         ChoiceRow(
                             focusKey = "settings:tv-alerts:snooze-60",
-                            title = "Snooze for 1 hour",
+                            title = stringResource(R.string.settings_snooze_for_1_hour),
                             selected = alerts.snoozeChoice == TvAlertSnoozeChoice.ONE_HOUR,
                             onClick = { onSnooze(60) },
                         )
                         ChoiceRow(
                             focusKey = "settings:tv-alerts:snooze-tomorrow",
-                            title = "Snooze until tomorrow",
+                            title = stringResource(R.string.settings_snooze_until_tomorrow),
                             selected = alerts.snoozeChoice == TvAlertSnoozeChoice.UNTIL_TOMORROW,
                             onClick = onSnoozeUntilTomorrow,
                         )
                         if (state.modes.activeMode != null) {
                             ChoiceRow(
                                 focusKey = "settings:tv-alerts:snooze-mode",
-                                title = "Snooze until Frigate Mode changes",
+                                title = stringResource(R.string.settings_snooze_until_frigate_mode_changes),
                                 selected = alerts.snoozeChoice == TvAlertSnoozeChoice.UNTIL_MODE_CHANGES,
                                 onClick = onSnoozeUntilModeChanges,
                             )
@@ -619,7 +661,7 @@ internal fun TvAlertsSettingsScreen(
                         if (alerts.snoozeCount > 0) {
                             SecondaryAction(
                                 focusKey = "settings:tv-alerts:snooze-clear",
-                                label = "End snooze",
+                                label = stringResource(R.string.settings_end_snooze),
                                 enabled = !alerts.busy,
                                 focusable = true,
                                 onClick = onClearSnooze,
@@ -630,20 +672,20 @@ internal fun TvAlertsSettingsScreen(
                 }
 
                 SettingsSection(
-                    "Test",
-                    "Opah returns to the TV Home screen, then shows the selected fictional alert",
+                    stringResource(R.string.native_test),
+                    stringResource(R.string.settings_opah_returns_to_the_tv_home_screen_then_shows_th),
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         SecondaryAction(
                             focusKey = "settings:tv-alerts:test-without-image",
-                            label = if (alerts.busy) "Sending…" else "Test without image",
+                            label = if (alerts.busy) stringResource(R.string.settings_sending) else stringResource(R.string.settings_test_without_image),
                             enabled = !alerts.busy,
                             focusable = true,
                             onClick = { onTestAlert(false) },
                         )
                         SecondaryAction(
                             focusKey = "settings:tv-alerts:test-with-image",
-                            label = if (alerts.busy) "Sending…" else "Test with image",
+                            label = if (alerts.busy) stringResource(R.string.settings_sending) else stringResource(R.string.settings_test_with_image),
                             enabled = !alerts.busy,
                             focusable = true,
                             onClick = { onTestAlert(true) },
@@ -660,18 +702,18 @@ internal fun TvAlertsSettingsScreen(
                             ScreenMessage(
                                 when (alerts.deliveryStatus) {
                                     TvAlertDeliveryStatus.NOTIFICATION_PERMISSION_REQUIRED ->
-                                        "Android no longer allows Opah notifications"
+                                        stringResource(R.string.settings_android_no_longer_allows_opah_notifications)
                                     TvAlertDeliveryStatus.PARTIALLY_BLOCKED ->
-                                        "One TV alert channel is blocked in Android settings"
+                                        stringResource(R.string.settings_one_tv_alert_channel_is_blocked_in_android_setti)
                                     TvAlertDeliveryStatus.BLOCKED ->
-                                        "TV alerts are blocked in Android settings"
+                                        stringResource(R.string.native_tv_alerts_are_blocked_in_android_settings)
                                     TvAlertDeliveryStatus.AVAILABLE -> ""
                                 },
                                 isError = true,
                             )
                             SecondaryAction(
                                 focusKey = "settings:tv-alerts:delivery-android",
-                                label = "Open Android notification settings",
+                                label = stringResource(R.string.settings_open_android_notification_settings),
                                 onClick = onOpenAndroidSettings,
                             )
                         }
@@ -681,20 +723,20 @@ internal fun TvAlertsSettingsScreen(
                     SettingsItem {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             ScreenMessage(message, isError = true)
-                            if (message.contains("on-screen alerts", ignoreCase = true) ||
-                                message.contains("display settings", ignoreCase = true)
+                            if (message.contains(stringResource(R.string.settings_on_screen_alerts_2), ignoreCase = true) ||
+                                message.contains(stringResource(R.string.settings_display_settings), ignoreCase = true)
                             ) {
                                 SecondaryAction(
                                     focusKey = "settings:tv-alerts:overlay-error",
-                                    label = "Open Android display settings",
+                                    label = stringResource(R.string.settings_open_android_display_settings),
                                     onClick = onOpenOverlaySettings,
                                 )
-                            } else if (message.contains("Android settings", ignoreCase = true) ||
-                                message.contains("Allow notifications", ignoreCase = true)
+                            } else if (message.contains(stringResource(R.string.settings_android_settings), ignoreCase = true) ||
+                                message.contains(stringResource(R.string.settings_allow_notifications), ignoreCase = true)
                             ) {
                                 SecondaryAction(
                                     focusKey = "settings:tv-alerts:android",
-                                    label = "Open Android notification settings",
+                                    label = stringResource(R.string.settings_open_android_notification_settings),
                                     onClick = onOpenAndroidSettings,
                                 )
                             }
@@ -717,7 +759,7 @@ internal fun TvAlertsSettingsScreen(
             alerts.scheduleStartMinute
         }
         AlertTimePickerDialog(
-            label = if (choice == AlertScheduleTime.START) "Start alerts" else "Stop alerts",
+            label = if (choice == AlertScheduleTime.START) stringResource(R.string.settings_start_alerts) else stringResource(R.string.settings_stop_alerts),
             initialMinuteOfDay = currentMinute,
             unavailableMinuteOfDay = otherMinute,
             onDismiss = { editingScheduleTime = null },
@@ -745,7 +787,7 @@ private fun AlertTimeChoiceRow(
         restoreFocusKey = null,
         onFocusRestored = {},
         onClick = onClick,
-        accessibilityLabel = "$label, ${formatAlertMinute(minuteOfDay)}. Select to change",
+        accessibilityLabel = stringResource(R.string.settings_select_to_change, label, formatAlertMinute(minuteOfDay)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -755,28 +797,9 @@ private fun AlertTimeChoiceRow(
         ) {
             Text(label, modifier = Modifier.weight(1f))
             Text(formatAlertMinute(minuteOfDay), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Change", style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.settings_change), style = MaterialTheme.typography.labelMedium)
         }
     }
-}
-
-internal fun tvAlertOverlayVerticalPositionLabel(position: TvAlertOverlayVerticalPosition): String =
-    when (position) {
-        TvAlertOverlayVerticalPosition.TOP -> "Top"
-        TvAlertOverlayVerticalPosition.BOTTOM -> "Bottom"
-    }
-
-internal fun tvAlertOverlayHorizontalPositionLabel(position: TvAlertOverlayHorizontalPosition): String =
-    when (position) {
-        TvAlertOverlayHorizontalPosition.LEFT -> "Left"
-        TvAlertOverlayHorizontalPosition.CENTER -> "Center"
-        TvAlertOverlayHorizontalPosition.RIGHT -> "Right"
-    }
-
-internal fun tvAlertOverlayImageSizeLabel(size: TvAlertOverlayImageSize): String = when (size) {
-    TvAlertOverlayImageSize.SMALL -> "Small"
-    TvAlertOverlayImageSize.MEDIUM -> "Medium"
-    TvAlertOverlayImageSize.LARGE -> "Large"
 }
 
 internal fun adjustTvAlertOverlayDisplayDuration(seconds: Int, delta: Int): Int =
@@ -785,10 +808,10 @@ internal fun adjustTvAlertOverlayDisplayDuration(seconds: Int, delta: Int): Int 
         TV_ALERT_OVERLAY_MAX_DISPLAY_SECONDS.toLong(),
     ).toInt()
 
-internal fun tvAlertOverlayDisplayDurationLabel(seconds: Int): String = when (seconds) {
-    0 -> "0 seconds (off)"
-    1 -> "1 second"
-    else -> "$seconds seconds"
+internal fun tvAlertOverlayDisplayDurationLabel(context: Context, seconds: Int): String = when (seconds) {
+    0 -> context.getString(R.string.tv_alert_overlay_duration_off)
+    1 -> context.getString(R.string.tv_alert_overlay_duration_1s)
+    else -> context.getString(R.string.tv_alert_overlay_duration_seconds, seconds)
 }
 
 private enum class AlertScheduleTime { START, STOP }
@@ -821,12 +844,12 @@ private fun AlertTimePickerDialog(
                 color = MaterialTheme.colorScheme.primary,
             )
             Text(
-                "Use left and right. Hold a button to move quickly",
+                stringResource(R.string.settings_use_left_and_right_hold_a_button_to_move_quickly),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             AlertTimePartRow(
                 focusKey = "settings:tv-alerts:time:hour",
-                label = "Hour",
+                label = stringResource(R.string.native_hour),
                 value = alertHourLabel(draftMinute),
                 onPrevious = { draftMinute = adjustAlertMinute(draftMinute, -60) },
                 onNext = { draftMinute = adjustAlertMinute(draftMinute, 60) },
@@ -834,24 +857,24 @@ private fun AlertTimePickerDialog(
             )
             AlertTimePartRow(
                 focusKey = "settings:tv-alerts:time:minute",
-                label = "Minute",
+                label = stringResource(R.string.native_minute),
                 value = "%02d".format(Math.floorMod(draftMinute, 60)),
                 onPrevious = { draftMinute = adjustAlertMinute(draftMinute, -1) },
                 onNext = { draftMinute = adjustAlertMinute(draftMinute, 1) },
             )
             AlertTimePartRow(
                 focusKey = "settings:tv-alerts:time:period",
-                label = "AM or PM",
-                value = if (Math.floorMod(draftMinute, MINUTES_PER_DAY) < 12 * 60) "AM" else "PM",
+                label = stringResource(R.string.native_am_or_pm),
+                value = stringResource(if (Math.floorMod(draftMinute, MINUTES_PER_DAY) < 12 * 60) R.string.native_time_am else R.string.native_time_pm),
                 onPrevious = { draftMinute = adjustAlertMinute(draftMinute, -12 * 60) },
                 onNext = { draftMinute = adjustAlertMinute(draftMinute, 12 * 60) },
             )
             if (!valid) {
-                Text("Start and stop times must be different", color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.settings_start_and_stop_times_must_be_different), color = MaterialTheme.colorScheme.error)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onDismiss) { Text("Cancel") }
-                Button(onClick = { onSave(draftMinute) }, enabled = valid) { Text("Save time") }
+                Button(onClick = onDismiss) { Text(stringResource(R.string.ha_action_cancel)) }
+                Button(onClick = { onSave(draftMinute) }, enabled = valid) { Text(stringResource(R.string.native_save_time)) }
             }
         }
     }
@@ -877,7 +900,7 @@ private fun AlertTimePartRow(
         restoreFocusKey = null,
         onFocusRestored = {},
         onClick = onNext,
-        accessibilityLabel = "$label, $value. Use left and right to change",
+        accessibilityLabel = stringResource(R.string.settings_use_left_and_right_to_change, label, value),
         externalFocusRequester = externalFocusRequester,
         modifier = Modifier
             .fillMaxWidth()
@@ -910,6 +933,7 @@ private fun AlertTimePartRow(
 internal fun adjustAlertMinute(minuteOfDay: Int, delta: Int): Int =
     Math.floorMod(minuteOfDay + delta, MINUTES_PER_DAY)
 
+@Composable
 internal fun formatAlertMinute(minuteOfDay: Int): String {
     val normalized = Math.floorMod(minuteOfDay, MINUTES_PER_DAY)
     val hour24 = normalized / 60
@@ -918,7 +942,7 @@ internal fun formatAlertMinute(minuteOfDay: Int): String {
         0 -> 12
         else -> value
     }
-    return "%d:%02d %s".format(hour12, minute, if (hour24 < 12) "AM" else "PM")
+    return "%d:%02d %s".format(hour12, minute, stringResource(if (hour24 < 12) R.string.native_time_am else R.string.native_time_pm))
 }
 
 internal fun alertHourLabel(minuteOfDay: Int): String {
@@ -931,18 +955,20 @@ internal fun alertHourLabel(minuteOfDay: Int): String {
 
 private const val MINUTES_PER_DAY = 24 * 60
 
+@Composable
 private fun alertModeLabel(mode: AlertMode): String = when (mode) {
-    AlertMode.OFF -> "Off"
-    AlertMode.IMPORTANT_ACTIVITY -> "Important activity"
-    AlertMode.ALL_DETECTED_ACTIVITY -> "All detected activity"
-    AlertMode.CUSTOM -> "Custom"
+    AlertMode.OFF -> stringResource(R.string.native_state_off)
+    AlertMode.IMPORTANT_ACTIVITY -> stringResource(R.string.native_important_activity)
+    AlertMode.ALL_DETECTED_ACTIVITY -> stringResource(R.string.native_all_detected_activity)
+    AlertMode.CUSTOM -> stringResource(R.string.native_custom)
 }
 
+@Composable
 private fun alertPrivacyLabel(privacy: NotificationPrivacy): String = when (privacy) {
-    NotificationPrivacy.FULL_PREVIEW -> "Full preview"
-    NotificationPrivacy.BLURRED_PREVIEW -> "Blurred preview"
-    NotificationPrivacy.TEXT_ONLY -> "Text only"
-    NotificationPrivacy.NEVER_NOTIFY -> "Hidden"
+    NotificationPrivacy.FULL_PREVIEW -> stringResource(R.string.settings_full_preview)
+    NotificationPrivacy.BLURRED_PREVIEW -> stringResource(R.string.settings_blurred_preview)
+    NotificationPrivacy.TEXT_ONLY -> stringResource(R.string.native_text_only)
+    NotificationPrivacy.NEVER_NOTIFY -> stringResource(R.string.settings_hidden)
 }
 
 private val ALERT_PRIVACY_CHOICES = listOf(
@@ -983,28 +1009,28 @@ internal fun PrivacySettingsScreen(
         return
     }
     FlatSettingsDetailColumn(
-        title = "Privacy",
-        subtitle = "Choose what people can see on this TV",
+        title = stringResource(R.string.native_privacy),
+        subtitle = stringResource(R.string.settings_choose_what_people_can_see_on_this_tv),
         onBack = onBack,
     ) {
         when {
             privacy.loading -> item(key = "privacy:loading") {
-                ScreenMessage("Loading privacy controls", isError = false)
+                ScreenMessage(stringResource(R.string.settings_loading_privacy_controls), isError = false)
             }
             !privacy.available -> item(key = "privacy:unavailable") {
                 ScreenMessage(
-                    privacy.errorMessage ?: "Privacy controls are unavailable",
+                    privacy.errorMessage ?: stringResource(R.string.settings_privacy_controls_are_unavailable),
                     isError = true,
                 )
             }
             else -> {
                 item(key = "privacy:heading:selections") {
                     FlatSettingsSectionHeader(
-                        title = "PIN selections",
+                        title = stringResource(R.string.settings_pin_selections),
                         subtitle = if (selectionsUnlocked) {
-                            "Choose which areas need the PIN"
+                            stringResource(R.string.settings_choose_which_areas_need_the_pin)
                         } else {
-                            "Unlock selections before making changes"
+                            stringResource(R.string.settings_unlock_selections_before_making_changes)
                         },
                     )
                 }
@@ -1012,7 +1038,7 @@ internal fun PrivacySettingsScreen(
                     FlatSettingsRow(
                         focusKey = "settings:privacy:selection-access",
                         title = privacySelectionAccessLabel(selectionsUnlocked),
-                        value = if (selectionsUnlocked) "Unlocked" else "Locked",
+                        value = if (selectionsUnlocked) stringResource(R.string.settings_unlocked) else stringResource(R.string.settings_locked),
                         enabled = !privacy.busy && !privacy.pinRecordCorrupt,
                         focusable = !privacy.pinRecordCorrupt,
                         externalFocusRequester = initialFocusRequester,
@@ -1039,16 +1065,16 @@ internal fun PrivacySettingsScreen(
                     FlatSettingsSectionHeader(
                         title = "PIN",
                         subtitle = if (privacy.pinRecordCorrupt) {
-                            "PIN protection needs recovery"
+                            stringResource(R.string.settings_pin_protection_needs_recovery)
                         } else {
-                            "Manage the local PIN stored on this TV"
+                            stringResource(R.string.settings_manage_the_local_pin_stored_on_this_tv)
                         },
                     )
                 }
                 item(key = "privacy:remove-pin") {
                     FlatSettingsRow(
                         focusKey = "settings:privacy:remove-pin",
-                        title = "Remove PIN",
+                        title = stringResource(R.string.native_remove_pin),
                         value = null,
                         enabled = !privacy.busy && !privacy.pinRecordCorrupt,
                         focusable = !privacy.pinRecordCorrupt,
@@ -1059,8 +1085,8 @@ internal fun PrivacySettingsScreen(
                 state.snapshot?.cameras?.takeIf(List<*>::isNotEmpty)?.let { cameras ->
                     item(key = "privacy:heading:cameras") {
                         FlatSettingsSectionHeader(
-                            title = "Private cameras",
-                            subtitle = "Choose cameras that need the PIN when Private cameras is locked",
+                            title = stringResource(R.string.native_private_cameras),
+                            subtitle = stringResource(R.string.settings_choose_cameras_that_need_the_pin_when_private_ca),
                         )
                     }
                     items(
@@ -1089,9 +1115,9 @@ internal fun PrivacySettingsScreen(
     }
     if (unlockSelectionsVisible) {
         PrivacyPinDialog(
-            title = "Unlock Selections",
-            explanation = "Enter the current PIN to change the selections on this page",
-            actionLabel = "Unlock Selections",
+            title = stringResource(R.string.settings_unlock_selections),
+            explanation = stringResource(R.string.settings_enter_the_current_pin_to_change_the_selections_o),
+            actionLabel = stringResource(R.string.settings_unlock_selections),
             busy = privacy.busy,
             message = privacy.errorMessage,
             onSubmit = onUnlockPinChoices,
@@ -1100,9 +1126,9 @@ internal fun PrivacySettingsScreen(
     }
     if (removePinVisible) {
         PrivacyPinDialog(
-            title = "Remove PIN",
-            explanation = "Every PIN lock will be removed from this TV",
-            actionLabel = "Remove PIN",
+            title = stringResource(R.string.native_remove_pin),
+            explanation = stringResource(R.string.settings_every_pin_lock_will_be_removed_from_this_tv),
+            actionLabel = stringResource(R.string.native_remove_pin),
             busy = privacy.busy,
             message = privacy.errorMessage,
             onSubmit = onRemovePin,
@@ -1142,19 +1168,19 @@ private fun PrivacyPinSetupScreen(
         }
     }
     FlatSettingsDetailColumn(
-        title = "Privacy",
-        subtitle = "Choose what people can see on this TV",
+        title = stringResource(R.string.native_privacy),
+        subtitle = stringResource(R.string.settings_choose_what_people_can_see_on_this_tv),
         onBack = onBack,
     ) {
         item(key = "privacy:setup:heading:pin") {
             FlatSettingsSectionHeader(
-                title = "Create a local PIN",
-                subtitle = "Enter the same 4–8 digit PIN twice",
+                title = stringResource(R.string.settings_create_a_local_pin),
+                subtitle = stringResource(R.string.settings_enter_the_same_4_8_digit_pin_twice),
             )
         }
         item(key = "privacy:setup:pad:${if (confirming) "confirm" else "new"}") {
             TvPinPad(
-                label = if (confirming) "Confirm PIN" else "New PIN",
+                label = if (confirming) stringResource(R.string.settings_confirm_pin) else stringResource(R.string.settings_new_pin),
                 value = if (confirming) confirmation else pin,
                 onValueChange = { value ->
                     if (confirming) confirmation = value else pin = value
@@ -1182,8 +1208,8 @@ private fun PrivacyPinSetupScreen(
         }
         item(key = "privacy:setup:heading:selections") {
             FlatSettingsSectionHeader(
-                title = "Optional PIN selections",
-                subtitle = "Choose the cameras and app areas that should need this PIN",
+                title = stringResource(R.string.settings_optional_pin_selections),
+                subtitle = stringResource(R.string.settings_choose_the_cameras_and_app_areas_that_should_nee),
             )
         }
         items(
@@ -1202,7 +1228,7 @@ private fun PrivacyPinSetupScreen(
             item(key = "privacy:setup:continue") {
                 FlatSettingsRow(
                     focusKey = "settings:privacy:confirm-pin",
-                    title = "Continue",
+                    title = stringResource(R.string.native_continue),
                     value = null,
                     enabled = !privacy.busy && pin.length in 4..8,
                     onClick = {
@@ -1215,7 +1241,7 @@ private fun PrivacyPinSetupScreen(
             item(key = "privacy:setup:start-over") {
                 FlatSettingsRow(
                     focusKey = "settings:privacy:start-pin-over",
-                    title = "Start over",
+                    title = stringResource(R.string.settings_start_over),
                     value = null,
                     enabled = !privacy.busy,
                     onClick = {
@@ -1228,7 +1254,7 @@ private fun PrivacyPinSetupScreen(
             item(key = "privacy:setup:save") {
                 FlatSettingsRow(
                     focusKey = "settings:privacy:save-pin",
-                    title = if (privacy.busy) "Saving…" else "Save PIN",
+                    title = if (privacy.busy) stringResource(R.string.settings_saving) else stringResource(R.string.settings_save_pin),
                     value = null,
                     enabled = !privacy.busy && readyToCreate,
                     onClick = {
@@ -1251,24 +1277,26 @@ private fun PrivacyPinSetupScreen(
     }
 }
 
+@Composable
 internal fun pinSetupGuidance(pin: String, confirmation: String): String = when {
-    pin.isEmpty() && confirmation.isEmpty() -> "Enter a PIN, then enter it again to confirm"
-    pin.length !in 4..8 -> "The PIN must contain 4 to 8 numbers"
-    confirmation.isEmpty() -> "Enter the PIN again in Confirm PIN"
-    confirmation.length !in 4..8 -> "The confirmation must contain 4 to 8 numbers"
-    pin != confirmation -> "The two PINs do not match"
-    else -> "Ready to create"
+    pin.isEmpty() && confirmation.isEmpty() -> stringResource(R.string.settings_enter_a_pin_then_enter_it_again_to_confirm)
+    pin.length !in 4..8 -> stringResource(R.string.settings_the_pin_must_contain_4_to_8_numbers)
+    confirmation.isEmpty() -> stringResource(R.string.settings_enter_the_pin_again_in_confirm_pin)
+    confirmation.length !in 4..8 -> stringResource(R.string.settings_the_confirmation_must_contain_4_to_8_numbers)
+    pin != confirmation -> stringResource(R.string.settings_the_two_pins_do_not_match)
+    else -> stringResource(R.string.settings_ready_to_create)
 }
 
+@Composable
 internal fun privacySelectionAccessLabel(unlocked: Boolean): String =
-    if (unlocked) "Lock Selections" else "Unlock Selections"
+    if (unlocked) stringResource(R.string.settings_lock_selections) else stringResource(R.string.settings_unlock_selections)
 
 @Composable
 internal fun PrivacyPinGateScreen(
     pinConfigured: Boolean,
     busy: Boolean,
     message: String?,
-    protectedContentLabel: String = "Settings",
+    protectedContentLabel: String = stringResource(R.string.native_settings),
     initialFocusRequester: FocusRequester? = null,
     onSubmit: (CharArray) -> Unit,
     onBack: () -> Unit,
@@ -1286,8 +1314,8 @@ internal fun PrivacyPinGateScreen(
         }
     }
     SettingsDetailColumn(
-        title = "PIN required",
-        subtitle = "Enter the PIN to open $protectedContentLabel",
+        title = stringResource(R.string.native_pin_required),
+        subtitle = stringResource(R.string.settings_enter_the_pin_to_open, protectedContentLabel),
         onBack = onBack,
     ) {
         SettingsItem {
@@ -1303,7 +1331,7 @@ internal fun PrivacyPinGateScreen(
                     )
                     PrimaryAction(
                         focusKey = "privacy:gate:unlock",
-                        label = if (busy) "Checking…" else "Unlock $protectedContentLabel",
+                        label = if (busy) stringResource(R.string.settings_checking_2) else stringResource(R.string.native_unlock, protectedContentLabel),
                         enabled = !busy && pin.length in 4..8,
                         onClick = {
                             val submitted = pin.toCharArray()
@@ -1360,7 +1388,7 @@ private fun TvPinPad(
                             else -> value.length < MAX_PIN_DIGITS
                         },
                         accessibilityLabel = when (key) {
-                            PIN_PAD_DELETE -> "Delete last number"
+                            PIN_PAD_DELETE -> stringResource(R.string.settings_delete_last_number)
                             else -> key
                         },
                         externalFocusRequester = externalFocusRequester.takeIf { key == "1" },
@@ -1377,7 +1405,7 @@ private fun TvPinPad(
             }
         }
         Text(
-            "Use the remote to enter 4–8 numbers",
+            stringResource(R.string.settings_use_the_remote_to_enter_4_8_numbers),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
         )
@@ -1410,7 +1438,7 @@ private fun PrivacyPinDialog(
                 Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text(explanation, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TvPinPad(
-                    label = "Current PIN",
+                    label = stringResource(R.string.settings_current_pin),
                     value = pin,
                     onValueChange = { pin = it },
                     enabled = !busy,
@@ -1421,13 +1449,13 @@ private fun PrivacyPinDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SecondaryAction(
                         focusKey = "privacy:dialog:cancel:$actionLabel",
-                        label = "Cancel",
+                        label = stringResource(R.string.ha_action_cancel),
                         enabled = !busy,
                         onClick = onDismiss,
                     )
                     PrimaryAction(
                         focusKey = "privacy:dialog:submit:$actionLabel",
-                        label = if (busy) "Checking…" else actionLabel,
+                        label = if (busy) stringResource(R.string.settings_checking_2) else actionLabel,
                         enabled = !busy && pin.length in 4..8,
                         onClick = {
                             val submitted = pin.toCharArray()
@@ -1449,15 +1477,16 @@ internal fun removePinDigit(value: String): String = value.dropLast(1)
 internal fun pinPadDisplay(value: String): String =
     if (value.isEmpty()) "○ ○ ○ ○" else "● ".repeat(value.length).trimEnd()
 
+@Composable
 private fun pinScopeLabel(scope: PinScope): String = when (scope) {
-    PinScope.SETTINGS -> "Settings and connection"
-    PinScope.ADMINISTRATIVE_ACTIONS -> "Administrator actions"
-    PinScope.DESTRUCTIVE_ACTIONS -> "Delete and destructive actions"
-    PinScope.CLIPS_AND_INCIDENTS -> "Clips and Incidents"
-    PinScope.ACTIVITY_HISTORY_SEARCH -> "Activity, History, and Search"
-    PinScope.PRIVATE_CAMERAS -> "Private cameras"
-    PinScope.HOME_ASSISTANT_ACTIONS -> "Home Assistant actions"
-    PinScope.EXIT_GUEST_MODE -> "Legacy protection"
+    PinScope.SETTINGS -> stringResource(R.string.native_settings_and_connection)
+    PinScope.ADMINISTRATIVE_ACTIONS -> stringResource(R.string.settings_administrator_actions)
+    PinScope.DESTRUCTIVE_ACTIONS -> stringResource(R.string.native_delete_and_destructive_actions)
+    PinScope.CLIPS_AND_INCIDENTS -> stringResource(R.string.settings_clips_and_incidents)
+    PinScope.ACTIVITY_HISTORY_SEARCH -> stringResource(R.string.settings_activity_history_and_search)
+    PinScope.PRIVATE_CAMERAS -> stringResource(R.string.native_private_cameras)
+    PinScope.HOME_ASSISTANT_ACTIONS -> stringResource(R.string.native_home_assistant_actions)
+    PinScope.EXIT_GUEST_MODE -> stringResource(R.string.settings_legacy_protection)
 }
 
 private val PIN_OPTIONAL_SCOPES = listOf(
@@ -1477,16 +1506,16 @@ private val PIN_PAD_KEYS = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", P
 
 private const val PRIVACY_GATE_FOCUS_ATTEMPTS = 8
 
-internal fun startupTargetLabel(target: StartupTarget, settings: AppSettings): String = when (target.kind) {
-    StartupTargetKind.HOME -> "Cameras"
-    StartupTargetKind.LAST_VIEWED -> "Last viewed"
-    StartupTargetKind.BIRDSEYE -> "All Cameras"
-    StartupTargetKind.CAMERA -> target.value ?: "Home"
+internal fun startupTargetLabel(context: Context, target: StartupTarget, settings: AppSettings): String = when (target.kind) {
+    StartupTargetKind.HOME -> context.getString(R.string.startup_target_cameras)
+    StartupTargetKind.LAST_VIEWED -> context.getString(R.string.startup_target_last_viewed)
+    StartupTargetKind.BIRDSEYE -> context.getString(R.string.startup_target_all_cameras)
+    StartupTargetKind.CAMERA -> target.value ?: context.getString(R.string.startup_target_home)
     StartupTargetKind.SAVED_VIEW -> settings.savedCameraViews
         .firstOrNull { it.id == target.value }
         ?.name
-        ?: "Home"
-    StartupTargetKind.CAMERA_GROUP -> target.value ?: "Home"
+        ?: context.getString(R.string.startup_target_home)
+    StartupTargetKind.CAMERA_GROUP -> target.value ?: context.getString(R.string.startup_target_home)
 }
 
 @Composable
@@ -1499,35 +1528,35 @@ internal fun StartupSettingsScreen(
     val settings = state.settings
     val snapshot = state.snapshot
     SettingsDetailColumn(
-        title = "Startup",
-        subtitle = "Choose what Opah opens after connecting",
+        title = stringResource(R.string.native_startup),
+        subtitle = stringResource(R.string.settings_choose_what_opah_opens_after_connecting),
         onBack = onBack,
     ) {
-        SettingsSection("Start with", "Camera shortcuts and deep links still take priority") {
+        SettingsSection(stringResource(R.string.settings_start_with), stringResource(R.string.settings_camera_shortcuts_and_deep_links_still_take_prior)) {
             ChoiceRow(
                 focusKey = "settings:startup:home",
-                title = "Home",
+                title = stringResource(R.string.settings_home),
                 selected = settings.startupTarget.kind == StartupTargetKind.HOME,
                 onClick = { onTarget(StartupTarget()) },
                 externalFocusRequester = initialFocusRequester,
             )
             ChoiceRow(
                 focusKey = "settings:startup:last",
-                title = "Last viewed camera or view",
+                title = stringResource(R.string.settings_last_viewed_camera_or_view),
                 selected = settings.startupTarget.kind == StartupTargetKind.LAST_VIEWED,
                 onClick = { onTarget(StartupTarget(StartupTargetKind.LAST_VIEWED)) },
             )
             if (snapshot?.birdseye?.playable == true) {
                 ChoiceRow(
                     focusKey = "settings:startup:birdseye",
-                    title = "All Cameras",
+                    title = stringResource(R.string.settings_all_cameras_2),
                     selected = settings.startupTarget.kind == StartupTargetKind.BIRDSEYE,
                     onClick = { onTarget(StartupTarget(StartupTargetKind.BIRDSEYE)) },
                 )
             }
         }
         if (snapshot?.cameras?.isNotEmpty() == true) {
-            SettingsSection("Camera", "Open one camera immediately") {
+            SettingsSection(stringResource(R.string.native_camera), stringResource(R.string.settings_open_one_camera_immediately)) {
                 snapshot.cameras.forEach { camera ->
                     val target = StartupTarget(StartupTargetKind.CAMERA, camera.name)
                     ChoiceRow(
@@ -1542,7 +1571,7 @@ internal fun StartupSettingsScreen(
         val savedViews = settings.savedCameraViews
         val groups = snapshot?.cameraGroups.orEmpty()
         if (savedViews.isNotEmpty() || groups.isNotEmpty()) {
-            SettingsSection("View", "Open a saved view or Frigate camera group") {
+            SettingsSection(stringResource(R.string.settings_view), stringResource(R.string.settings_open_a_saved_view_or_frigate_camera_group)) {
                 savedViews.forEach { view ->
                     val target = StartupTarget(StartupTargetKind.SAVED_VIEW, view.id)
                     ChoiceRow(
@@ -1566,11 +1595,12 @@ internal fun StartupSettingsScreen(
     }
 }
 
+@Composable
 internal fun settingsPageAccessibilityLabel(page: SettingsPage, updateAvailable: Boolean): String =
     if (page == SettingsPage.UPDATE && updateAvailable) {
-        "Update, update available"
+        stringResource(R.string.settings_update_update_available)
     } else {
-        page.label
+        stringResource(page.labelRes)
     }
 
 internal enum class UpdateInitialFocusTarget { INSTALL, DOWNLOAD, CHECK, AUTOMATIC }
@@ -1595,23 +1625,23 @@ internal fun UpdateSettingsScreen(
 ) {
     val initialFocusTarget = updateInitialFocusTarget(update)
     SettingsDetailColumn(
-        title = "Update",
-        subtitle = "Keep Opah up to date",
+        title = stringResource(R.string.native_update),
+        subtitle = stringResource(R.string.settings_keep_opah_up_to_date),
         onBack = onBack,
     ) {
         SettingsSection(
             title = appUpdateStatusTitle(update),
-            subtitle = "Nothing downloads or installs automatically",
+            subtitle = stringResource(R.string.settings_nothing_downloads_or_installs_automatically),
         ) {
-            ReadOnlyValue("Installed", installedAppVersionLabel())
-            update.latestVersion?.let { ReadOnlyValue("Available", it) }
+            ReadOnlyValue(stringResource(R.string.settings_installed), installedAppVersionLabel())
+            update.latestVersion?.let { ReadOnlyValue(stringResource(R.string.native_available_3), it) }
             update.statusMessage?.let { ScreenMessage(it, isError = false) }
             update.errorMessage?.let { ScreenMessage(it, isError = true) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (update.preparedApkPath != null) {
                     PrimaryAction(
                         focusKey = "settings:update:install",
-                        label = "Install now",
+                        label = stringResource(R.string.settings_install_now),
                         onClick = { onInstall(update.preparedApkPath) },
                         externalFocusRequester = initialFocusRequester.takeIf {
                             initialFocusTarget == UpdateInitialFocusTarget.INSTALL
@@ -1620,7 +1650,7 @@ internal fun UpdateSettingsScreen(
                 } else if (update.updateAvailable) {
                     PrimaryAction(
                         focusKey = "settings:update:download",
-                        label = if (update.downloading) "Downloading…" else "Download update",
+                        label = if (update.downloading) stringResource(R.string.settings_downloading) else stringResource(R.string.native_download_update),
                         onClick = onDownload,
                         enabled = !update.downloading,
                         focusable = true,
@@ -1631,7 +1661,7 @@ internal fun UpdateSettingsScreen(
                 }
                 SecondaryAction(
                     focusKey = "settings:update:check",
-                    label = if (update.checking) "Checking…" else "Check again",
+                    label = if (update.checking) stringResource(R.string.settings_checking_2) else stringResource(R.string.native_check_again),
                     onClick = onCheckAgain,
                     enabled = !update.checking,
                     focusable = true,
@@ -1644,7 +1674,7 @@ internal fun UpdateSettingsScreen(
         if (update.preparedApkPath != null) {
             SettingsItem {
                 Text(
-                    "Android will ask you to confirm the update. If prompted, allow Opah to install apps, return here, and choose Install now again",
+                    stringResource(R.string.settings_android_will_ask_you_to_confirm_the_update_if_pr),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -1652,17 +1682,17 @@ internal fun UpdateSettingsScreen(
         if (automaticChecksEnabled && !update.checkedOnce && !update.checking) {
             SettingsItem {
                 Text(
-                    "Opah will check quietly after it finishes starting",
+                    stringResource(R.string.settings_opah_will_check_quietly_after_it_finishes_starti),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
         SettingsSection(
-            title = "Automatic checks",
-            subtitle = "Choose whether Opah checks after it starts",
+            title = stringResource(R.string.settings_automatic_checks),
+            subtitle = stringResource(R.string.settings_choose_whether_opah_checks_after_it_starts),
         ) {
             SettingToggle(
-                label = "Check automatically",
+                label = stringResource(R.string.native_check_automatically),
                 value = automaticChecksEnabled,
                 onChange = onAutomaticChecks,
                 externalFocusRequester = initialFocusRequester.takeIf {
@@ -1672,8 +1702,8 @@ internal fun UpdateSettingsScreen(
         }
         releaseNotesForDisplay(update.releaseNotes)?.let { notes ->
             SettingsSection(
-                title = "What’s new",
-                subtitle = update.latestVersion?.let { "Opah $it" },
+                title = stringResource(R.string.settings_what_s_new),
+                subtitle = update.latestVersion?.let { stringResource(R.string.settings_opah, it) },
             ) {
                 ScrollableReleaseNotes(notes)
             }
@@ -1697,7 +1727,7 @@ private fun ScrollableReleaseNotes(notes: String) {
                 }
             }
         },
-        accessibilityLabel = "Release notes. Use up and down to read",
+        accessibilityLabel = stringResource(R.string.settings_release_notes_use_up_and_down_to_read),
         modifier = Modifier
             .fillMaxWidth()
             .onPreviewKeyEvent { event ->
@@ -1723,7 +1753,7 @@ private fun ScrollableReleaseNotes(notes: String) {
             )
             if (scrollState.maxValue > 0) {
                 Text(
-                    "Use up and down to read",
+                    stringResource(R.string.settings_use_up_and_down_to_read),
                     color = MaterialTheme.colorScheme.primary,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -1765,12 +1795,13 @@ private const val MAX_RELEASE_NOTE_DISPLAY_LENGTH = 16_000
 internal fun installedAppVersionLabel(versionName: String = BuildConfig.VERSION_NAME): String =
     AppVersion.parse(versionName)?.canonical ?: versionName
 
+@Composable
 internal fun appUpdateStatusTitle(update: AppUpdateUiState): String = when {
-    update.updateAvailable -> "Update available"
-    update.checking -> "Checking for an update…"
-    update.errorMessage != null -> "Couldn't check for an update"
-    update.checkedOnce -> "Opah is up to date"
-    else -> "Check for an update"
+    update.updateAvailable -> stringResource(R.string.settings_update_available)
+    update.checking -> stringResource(R.string.settings_checking_for_an_update)
+    update.errorMessage != null -> stringResource(R.string.settings_couldn_t_check_for_an_update)
+    update.checkedOnce -> stringResource(R.string.settings_opah_is_up_to_date)
+    else -> stringResource(R.string.settings_check_for_an_update)
 }
 
 @Composable
@@ -1784,11 +1815,11 @@ internal fun AppearanceSettingsScreen(
     initialFocusRequester: FocusRequester,
 ) {
     SettingsDetailColumn(
-        title = "Appearance",
-        subtitle = "Choose how Opah looks",
+        title = stringResource(R.string.native_appearance),
+        subtitle = stringResource(R.string.native_choose_how_opah_looks),
         onBack = onBack,
     ) {
-        SettingsSection("Theme", "Use the device setting, or choose light or dark") {
+        SettingsSection(stringResource(R.string.settings_theme), stringResource(R.string.settings_use_the_device_setting_or_choose_light_or_dark)) {
             ChoiceRow(
                 values = AppearanceMode.entries,
                 selected = state.settings.appearanceMode,
@@ -1800,15 +1831,61 @@ internal fun AppearanceSettingsScreen(
         }
         if (state.settings.appearanceMode == AppearanceMode.CUSTOM) {
             SettingsSection(
-                "Color style",
-                "Start with a style, then use left and right to make it yours",
+                stringResource(R.string.settings_color_style),
+                stringResource(R.string.settings_start_with_a_style_then_use_left_and_right_to_ma),
             ) {
                 ThemeColorEditor(state.settings.customThemeColors, onCustomTheme)
             }
         }
-        SettingsSection("Accessibility", "Adjust motion and visual contrast") {
-            SettingToggle("Reduce motion", state.settings.reducedMotion, onReducedMotion)
-            SettingToggle("High contrast", state.settings.highContrast, onHighContrast)
+        SettingsSection(stringResource(R.string.native_accessibility), stringResource(R.string.settings_adjust_motion_and_visual_contrast)) {
+            SettingToggle(stringResource(R.string.native_reduce_motion), state.settings.reducedMotion, onReducedMotion)
+            SettingToggle(stringResource(R.string.native_high_contrast), state.settings.highContrast, onHighContrast)
+        }
+    }
+}
+
+@Composable
+internal fun LanguageSettingsScreen(
+    state: Phase0UiState,
+    onLanguage: (LanguagePreference) -> Unit,
+    onBack: () -> Unit,
+    initialFocusRequester: FocusRequester,
+) {
+    val context = LocalContext.current
+    // ChoiceRow's label is a plain (T) -> String lambda, so resolve the
+    // three labels here in the composable body first.
+    val systemLabel = stringResource(R.string.native_language_system)
+    val englishLabel = stringResource(R.string.native_language_english)
+    val chineseLabel = stringResource(R.string.native_language_chinese)
+    SettingsDetailColumn(
+        title = stringResource(R.string.native_language_title),
+        subtitle = stringResource(R.string.native_language_subtitle),
+        onBack = onBack,
+    ) {
+        SettingsSection(stringResource(R.string.native_language_section)) {
+            ChoiceRow(
+                values = LanguagePreference.entries,
+                selected = state.settings.languagePreference,
+                label = { preference ->
+                    when (preference) {
+                        LanguagePreference.SYSTEM -> systemLabel
+                        LanguagePreference.ENGLISH -> englishLabel
+                        LanguagePreference.CHINESE -> chineseLabel
+                    }
+                },
+                keyPrefix = "settings:language",
+                onSelect = { preference ->
+                    if (state.settings.languagePreference != preference) {
+                        onLanguage(preference)
+                        // The DataStore write is async; delay the recreate
+                        // briefly so the new value is persisted before the
+                        // activity restarts and re-reads it in attachBaseContext.
+                        val activity = context as? Activity
+                        activity?.window?.decorView?.postDelayed({ activity.recreate() }, 300)
+                    }
+                },
+                externalFocusRequester = initialFocusRequester,
+            )
         }
     }
 }
@@ -1827,19 +1904,19 @@ internal fun PlaybackSettingsScreen(
     initialFocusRequester: FocusRequester,
 ) {
     SettingsDetailColumn(
-        title = "Cameras and Playback",
-        subtitle = "Choose how cameras and video start and play",
+        title = stringResource(R.string.native_cameras_and_playback),
+        subtitle = stringResource(R.string.native_choose_how_cameras_and_video_start_and_play),
         onBack = onBack,
     ) {
-        SettingsSection("Default live video", "Automatic works best for most people") {
+        SettingsSection(stringResource(R.string.native_default_live_video), stringResource(R.string.native_automatic_works_best_for_most_people)) {
             ChoiceRow(
                 values = StreamPreference.entries,
                 selected = state.settings.streamPreference,
                 label = {
                     when (it) {
-                        StreamPreference.AUTOMATIC -> "Automatic"
-                        StreamPreference.MAIN -> "Best quality"
-                        StreamPreference.LOW_BANDWIDTH -> "Low bandwidth"
+                        StreamPreference.AUTOMATIC -> stringResource(R.string.native_automatic)
+                        StreamPreference.MAIN -> stringResource(R.string.native_best_quality)
+                        StreamPreference.LOW_BANDWIDTH -> stringResource(R.string.native_low_bandwidth)
                     }
                 },
                 keyPrefix = "settings:stream",
@@ -1847,33 +1924,33 @@ internal fun PlaybackSettingsScreen(
                 externalFocusRequester = initialFocusRequester,
             )
         }
-        SettingsSection("When video opens", "These choices apply the next time video opens") {
-            SettingToggle("Prefer RTP over TCP", state.settings.preferRtpTcp, onCompatibilityMode)
-            SettingToggle("Start live video muted", state.settings.startLiveMuted, onStartMuted)
-            SettingToggle("Show playback details", state.settings.diagnosticsEnabled, onPlaybackDetails)
+        SettingsSection(stringResource(R.string.native_when_video_opens), stringResource(R.string.settings_these_choices_apply_the_next_time_video_opens)) {
+            SettingToggle(stringResource(R.string.settings_prefer_rtp_over_tcp), state.settings.preferRtpTcp, onCompatibilityMode)
+            SettingToggle(stringResource(R.string.native_start_live_video_muted), state.settings.startLiveMuted, onStartMuted)
+            SettingToggle(stringResource(R.string.native_show_playback_details), state.settings.diagnosticsEnabled, onPlaybackDetails)
             SettingToggle(
-                "Mark activity reviewed after playback",
+                stringResource(R.string.native_mark_activity_reviewed_after_playback),
                 state.settings.autoMarkReviewedAfterPlayback,
                 onAutoMarkReviewed,
             )
         }
         SettingsSection(
-            "Camera compatibility",
-            "If a camera has trouble, Opah can try safe playback choices and remember what works on this TV",
+            stringResource(R.string.settings_camera_compatibility),
+            stringResource(R.string.settings_if_a_camera_has_trouble_opah_can_try_safe_playba),
         ) {
             SecondaryAction(
                 focusKey = "settings:playback:test-camera",
-                label = "Check camera compatibility",
+                label = stringResource(R.string.native_check_camera_compatibility),
                 onClick = onTestCamera,
             )
         }
         SettingsSection(
-            "Troubleshooting",
-            "Technical camera and decoder information for advanced support",
+            stringResource(R.string.settings_troubleshooting),
+            stringResource(R.string.settings_technical_camera_and_decoder_information_for_adv),
         ) {
             SecondaryAction(
                 focusKey = "settings:playback:diagnostic-data",
-                label = "Diagnostic data",
+                label = stringResource(R.string.native_diagnostic_data),
                 onClick = onDiagnosticData,
             )
         }
@@ -1896,19 +1973,19 @@ internal fun PlaybackTestCameraScreen(
         mutableStateOf(PlaybackCompatibilityTestMode.AUTOMATIC.name)
     }
     FlatSettingsDetailColumn(
-        title = "Check camera compatibility",
-        subtitle = "Choose a camera to see or change the playback choice Opah uses on this TV",
+        title = stringResource(R.string.native_check_camera_compatibility),
+        subtitle = stringResource(R.string.settings_choose_a_camera_to_see_or_change_the_playback_ch),
         onBack = onBack,
     ) {
         if (cameras.isEmpty()) {
             item(key = "settings:playback-test:empty") {
                 SettingsSection(
-                    title = "Cameras",
+                    title = stringResource(R.string.native_cameras),
                     isFocusable = true,
                     initialFocusRequester = initialFocusRequester,
                 ) {
                     Text(
-                        "No permitted cameras are available",
+                        stringResource(R.string.settings_no_permitted_cameras_are_available),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -1933,9 +2010,9 @@ internal fun PlaybackTestCameraScreen(
                         if (state.playbackCompatibilityMessage?.startsWith(camera.displayName) == true) {
                             state.playbackCompatibilityMessage
                         } else if (savedChoice != null) {
-                            "Saved choice: $savedChoice\nUsed automatically whenever this camera opens"
+                            stringResource(R.string.settings_saved_choice_used_automatically_whenever_this_ca, savedChoice)
                         } else {
-                            "No saved choice yet. Opah chooses automatically when this camera opens"
+                            stringResource(R.string.settings_no_saved_choice_yet_opah_chooses_automatically_w)
                         },
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
@@ -1947,7 +2024,7 @@ internal fun PlaybackTestCameraScreen(
                     ) {
                         PrimaryAction(
                             focusKey = "settings:playback-test:${camera.name}",
-                            label = "Check playback",
+                            label = stringResource(R.string.settings_check_playback),
                             onClick = {
                                 selectedModeName = PlaybackCompatibilityTestMode.AUTOMATIC.name
                                 pendingCameraName = camera.name
@@ -1957,7 +2034,7 @@ internal fun PlaybackTestCameraScreen(
                         if (savedChoice != null) {
                             SecondaryAction(
                                 focusKey = "settings:playback-reset:${camera.name}",
-                                label = "Reset saved choice",
+                                label = stringResource(R.string.settings_reset_saved_choice),
                                 onClick = { onResetCamera(camera.name) },
                             )
                         }
@@ -2003,17 +2080,16 @@ private fun PlaybackCompatibilityDialog(
         ) {
             item {
                 Text(
-                    "Check $cameraName",
+                    stringResource(R.string.native_check_2, cameraName),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    "Opah will briefly open live video and may restart it while trying safe choices. " +
-                        "The check closes automatically and saves the first reliable choice",
+                    stringResource(R.string.settings_opah_will_briefly_open_live_video),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    "That saved choice is used everywhere this camera opens on this TV",
+                    stringResource(R.string.settings_that_saved_choice_is_used_everywhere_this_camera),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -2033,7 +2109,7 @@ private fun PlaybackCompatibilityDialog(
                         label,
                         description,
                         technicalDetails,
-                        if (selectedMode == mode) "selected" else "not selected",
+                        if (selectedMode == mode) "selected" else stringResource(R.string.settings_not_selected),
                     ).joinToString(", "),
                 ) {
                     Column(
@@ -2052,7 +2128,7 @@ private fun PlaybackCompatibilityDialog(
                             )
                             if (selectedMode == mode) {
                                 Text(
-                                    "Selected",
+                                    stringResource(R.string.native_selected),
                                     color = LocalOpahSemanticColors.current.selection,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.SemiBold,
@@ -2065,7 +2141,7 @@ private fun PlaybackCompatibilityDialog(
                             style = MaterialTheme.typography.bodySmall,
                         )
                         Text(
-                            "Technical details",
+                            stringResource(R.string.settings_technical_details),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -2085,12 +2161,12 @@ private fun PlaybackCompatibilityDialog(
                 ) {
                     SecondaryAction(
                         focusKey = "settings:playback-test-mode:cancel",
-                        label = "Cancel",
+                        label = stringResource(R.string.ha_action_cancel),
                         onClick = onDismiss,
                     )
                     PrimaryAction(
                         focusKey = "settings:playback-test-mode:start",
-                        label = "Start check",
+                        label = stringResource(R.string.settings_start_check),
                         onClick = onStart,
                     )
                 }
@@ -2099,38 +2175,41 @@ private fun PlaybackCompatibilityDialog(
     }
 }
 
+@Composable
 internal fun compatibilityTestModeLabel(mode: PlaybackCompatibilityTestMode): String = when (mode) {
-    PlaybackCompatibilityTestMode.AUTOMATIC -> "Automatic (recommended)"
-    PlaybackCompatibilityTestMode.STANDARD_CONNECTION -> "Standard connection"
-    PlaybackCompatibilityTestMode.RELIABLE_CONNECTION -> "Reliable connection"
-    PlaybackCompatibilityTestMode.VIDEO_ONLY -> "Video only"
-    PlaybackCompatibilityTestMode.RELIABLE_VIDEO_ONLY -> "Reliable video only"
+    PlaybackCompatibilityTestMode.AUTOMATIC -> stringResource(R.string.settings_automatic_recommended)
+    PlaybackCompatibilityTestMode.STANDARD_CONNECTION -> stringResource(R.string.native_standard_connection)
+    PlaybackCompatibilityTestMode.RELIABLE_CONNECTION -> stringResource(R.string.native_reliable_connection)
+    PlaybackCompatibilityTestMode.VIDEO_ONLY -> stringResource(R.string.native_video_only)
+    PlaybackCompatibilityTestMode.RELIABLE_VIDEO_ONLY -> stringResource(R.string.native_reliable_video_only)
 }
 
+@Composable
 internal fun compatibilityTestModeDescription(mode: PlaybackCompatibilityTestMode): String = when (mode) {
     PlaybackCompatibilityTestMode.AUTOMATIC ->
-        "Uses your live-video settings and saves the first reliable choice"
+        stringResource(R.string.settings_uses_your_live_video_settings_and_saves_the_firs)
     PlaybackCompatibilityTestMode.STANDARD_CONNECTION ->
-        "Tries the TV's standard connection first"
+        stringResource(R.string.settings_tries_the_tv_s_standard_connection_first)
     PlaybackCompatibilityTestMode.RELIABLE_CONNECTION ->
-        "Tries the more reliable network connection first"
+        stringResource(R.string.settings_tries_the_more_reliable_network_connection_first)
     PlaybackCompatibilityTestMode.VIDEO_ONLY ->
-        "Skips camera sound"
+        stringResource(R.string.settings_skips_camera_sound)
     PlaybackCompatibilityTestMode.RELIABLE_VIDEO_ONLY ->
-        "Uses the reliable connection and skips camera sound"
+        stringResource(R.string.settings_uses_the_reliable_connection_and_skips_camera_so)
 }
 
+@Composable
 internal fun compatibilityTestModeTechnicalDetails(mode: PlaybackCompatibilityTestMode): String = when (mode) {
     PlaybackCompatibilityTestMode.AUTOMATIC ->
-        "Saved choice first • otherwise follows Prefer RTP over TCP • audio enabled • decoder fallback available"
+        stringResource(R.string.settings_saved_choice_first_otherwise_follows_prefer_rtp)
     PlaybackCompatibilityTestMode.STANDARD_CONNECTION ->
-        "Default RTSP transport first • audio enabled • hardware, platform, then software decoder"
+        stringResource(R.string.settings_default_rtsp_transport_first_audio_enabled_hardw)
     PlaybackCompatibilityTestMode.RELIABLE_CONNECTION ->
-        "RTP over TCP first • audio enabled • hardware, platform, then software decoder"
+        stringResource(R.string.settings_rtp_over_tcp_first_audio_enabled_hardware_platfo)
     PlaybackCompatibilityTestMode.VIDEO_ONLY ->
-        "Transport follows Prefer RTP over TCP • audio track disabled • decoder fallback available"
+        stringResource(R.string.settings_transport_follows_prefer_rtp_over_tcp_audio_trac)
     PlaybackCompatibilityTestMode.RELIABLE_VIDEO_ONLY ->
-        "RTP over TCP first • audio track disabled • decoder fallback available"
+        stringResource(R.string.settings_rtp_over_tcp_first_audio_track_disabled_decoder)
 }
 
 @Composable
@@ -2148,40 +2227,40 @@ internal fun ConnectionSettingsScreen(
     val inputFocusCoordinator = remember { TvInputFocusCoordinator() }
     val saveFocusRequester = remember { FocusRequester() }
     SettingsDetailColumn(
-        title = "Connection",
-        subtitle = "Manage this device's connection",
+        title = stringResource(R.string.settings_connection),
+        subtitle = stringResource(R.string.settings_manage_this_device_s_connection),
         onBack = onBack,
     ) {
-        SettingsSection("Account", "The server and account Opah uses on this device") {
-            ReadOnlyValue("Server", profile.apiBaseUrl)
-            ReadOnlyValue("Account", profile.username)
+        SettingsSection(stringResource(R.string.settings_account), stringResource(R.string.settings_the_server_and_account_opah_uses_on_this_device)) {
+            ReadOnlyValue(stringResource(R.string.native_server), profile.apiBaseUrl)
+            ReadOnlyValue(stringResource(R.string.settings_account), profile.username)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 SecondaryAction(
                     focusKey = "settings:connection:sign-out",
-                    label = "Sign out",
+                    label = stringResource(R.string.native_sign_out),
                     onClick = onSignOut,
                     externalFocusRequester = initialFocusRequester,
                 )
                 SecondaryAction(
                     focusKey = "settings:connection:forget",
-                    label = "Forget connection",
+                    label = stringResource(R.string.settings_forget_connection),
                     onClick = onForgetServer,
                 )
             }
         }
-        SettingsSection("Live video route", "Only change this if live video cannot connect") {
+        SettingsSection(stringResource(R.string.native_live_video_route_2), stringResource(R.string.settings_only_change_this_if_live_video_cannot_connect)) {
             ProductionTvInput(
-                label = "Live video host (optional)",
+                label = stringResource(R.string.settings_live_video_host_optional),
                 value = liveHost,
                 onValueChange = { liveHost = it },
-                placeholder = "Use the same server",
+                placeholder = stringResource(R.string.settings_use_the_same_server),
                 enabled = true,
                 inputKey = "settings:live-host",
                 focusCoordinator = inputFocusCoordinator,
                 nextInputKey = "settings:live-port",
             )
             ProductionTvInput(
-                label = "Live video port",
+                label = stringResource(R.string.native_live_video_port),
                 value = livePort,
                 onValueChange = { livePort = it.filter(Char::isDigit) },
                 placeholder = "8554",
@@ -2196,7 +2275,7 @@ internal fun ConnectionSettingsScreen(
             Button(
                 onClick = { onUpdateLiveRoute(liveHost, livePort) },
                 modifier = Modifier.focusRequester(saveFocusRequester),
-            ) { Text("Save live video route") }
+            ) { Text(stringResource(R.string.settings_save_live_video_route)) }
         }
     }
 }
@@ -2307,7 +2386,7 @@ internal fun FlatSettingsToggleRow(
     FlatSettingsRow(
         focusKey = focusKey,
         title = label,
-        value = if (value) "On" else "Off",
+        value = if (value) stringResource(R.string.native_state_on) else stringResource(R.string.native_state_off),
         enabled = enabled,
         focusable = focusable,
         selected = value,
@@ -2389,7 +2468,7 @@ internal fun SafeBackButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     initialFocusRequester: FocusRequester? = null,
-    label: String = "Back",
+    label: String = stringResource(R.string.settings_back),
 ) {
     var focused by remember { mutableStateOf(false) }
     var armed by remember { mutableStateOf(false) }

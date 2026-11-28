@@ -61,6 +61,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(LocaleHelper.wrapContextWithSavedPreference(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val documentationScenario = intent.documentationExtra(EXTRA_DOCUMENTATION_SCENARIO)

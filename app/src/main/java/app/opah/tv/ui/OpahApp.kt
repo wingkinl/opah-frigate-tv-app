@@ -1,6 +1,8 @@
 package app.opah.tv.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
+import android.content.res.Resources
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -42,6 +44,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -74,15 +78,15 @@ private class HomeFocusMemory(initialKey: String? = null) {
 }
 
 internal enum class AppDestination(
-    val label: String,
+    @StringRes val labelRes: Int,
     val iconRes: Int,
     val isRoot: Boolean = true,
 ) {
-    HOME("Home", R.drawable.ic_home),
-    CAMERAS("Cameras", R.drawable.ic_videocam, isRoot = false),
-    ACTIVITY("Activity", R.drawable.ic_review),
-    SAVED("Clips", R.drawable.ic_saved),
-    SETTINGS("Settings", R.drawable.ic_settings),
+    HOME(R.string.app_nav_home, R.drawable.ic_home),
+    CAMERAS(R.string.app_nav_cameras, R.drawable.ic_videocam, isRoot = false),
+    ACTIVITY(R.string.native_activity_title, R.drawable.ic_review),
+    SAVED(R.string.app_nav_clips, R.drawable.ic_saved),
+    SETTINGS(R.string.app_nav_settings, R.drawable.ic_settings),
 }
 
 internal fun AppDestination.rootDestination(): AppDestination = when (this) {
@@ -92,16 +96,17 @@ internal fun AppDestination.rootDestination(): AppDestination = when (this) {
 
 internal fun navigationAccessibilityLabel(
     destination: AppDestination,
+    resources: Resources,
     updateAvailable: Boolean,
     unreviewedAlertCount: Int = 0,
     activityCountLoading: Boolean = false,
 ): String = when {
-    destination == AppDestination.SETTINGS && updateAvailable -> "Settings, update available"
+    destination == AppDestination.SETTINGS && updateAvailable -> resources.getString(R.string.app_nav_settings_update_available)
     destination == AppDestination.ACTIVITY && activityCountLoading ->
-        "Activity, checking for unreviewed alerts"
+        resources.getString(R.string.app_nav_activity_checking)
     destination == AppDestination.ACTIVITY && unreviewedAlertCount > 0 ->
-        "Activity, $unreviewedAlertCount unreviewed alerts in the last 24 hours"
-    else -> destination.label
+        resources.getString(R.string.app_nav_activity_unreviewed, unreviewedAlertCount)
+    else -> resources.getString(destination.labelRes)
 }
 
 internal fun compactAlertCount(count: Int): String? = when {
@@ -391,9 +396,9 @@ fun OpahApp(
                 val activityQueueProgress = activityQueuePosition?.let { index ->
                     val total = playbackRequest.activityContextItemIds.size
                     if (playbackRequest.briefingHighlight) {
-                        "Highlight ${index + 1} of $total • ${total - index - 1} remaining"
+                        stringResource(R.string.app_queue_highlight, index + 1, total, total - index - 1)
                     } else {
-                        "Activity ${index + 1} of $total"
+                        stringResource(R.string.app_queue_activity, index + 1, total)
                     }
                 }
                 val historySaveKey = playbackRequest.recordingSaveKey
@@ -505,13 +510,13 @@ fun OpahApp(
                         historySaveKey != null -> { { viewModel.saveHistoryClip(playbackRequest) } }
                         else -> null
                     },
-                    nextActivityLabel = nextActivityControl?.label?.let { label ->
-                        if (playbackRequest.briefingHighlight && label == "Next activity") {
+                    nextActivityLabel = nextActivityControl?.let { control ->
+                        if (playbackRequest.briefingHighlight && control.labelRes == R.string.review_next_activity) {
                             val remaining = playbackRequest.activityContextItemIds.size -
                                 (activityQueuePosition ?: 0) - 1
-                            "Next highlight ($remaining remaining)"
+                            stringResource(R.string.app_next_highlight, remaining)
                         } else {
-                            label
+                            stringResource(control.labelRes)
                         }
                     },
                     nextActivityEnabled = nextActivityControl?.enabled == true,
@@ -638,7 +643,7 @@ fun OpahApp(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 ScreenMessage(error, isError = true, modifier = Modifier.weight(1f))
-                                Button(onClick = viewModel::clearError) { Text("Dismiss") }
+                                Button(onClick = viewModel::clearError) { Text(stringResource(R.string.app_dismiss)) }
                             }
                         }
                         if (state.tvAlertPrivacyGateOpen) {
@@ -646,7 +651,7 @@ fun OpahApp(
                                 pinConfigured = state.privacy.pinConfigured,
                                 busy = state.privacy.busy,
                                 message = state.privacy.errorMessage,
-                                protectedContentLabel = "this alert",
+                                protectedContentLabel = stringResource(R.string.app_protected_content_this_alert),
                                 onSubmit = { pin -> viewModel.unlockTvAlert(pin) },
                                 onBack = viewModel::cancelTvAlertPrivacyGate,
                             )
@@ -988,6 +993,16 @@ fun OpahApp(
                                     onHighContrast = viewModel::updateHighContrast,
                                     onBack = {
                                         settingsReturnPageName = SettingsPage.APPEARANCE.name
+                                        settingsPageName = SettingsPage.MAIN.name
+                                    },
+                                    initialFocusRequester = settingsDetailFocusRequester,
+                                )
+
+                                SettingsPage.LANGUAGE -> LanguageSettingsScreen(
+                                    state = state,
+                                    onLanguage = viewModel::updateLanguagePreference,
+                                    onBack = {
+                                        settingsReturnPageName = SettingsPage.LANGUAGE.name
                                         settingsPageName = SettingsPage.MAIN.name
                                     },
                                     initialFocusRequester = settingsDetailFocusRequester,
@@ -1387,6 +1402,7 @@ private fun ConnectedNavigationRail(
                 selected = item == destination,
                 accessibilityLabel = navigationAccessibilityLabel(
                     item,
+                    LocalContext.current.resources,
                     updateAvailable,
                     unreviewedAlertCount,
                     activityCountLoading,
@@ -1489,7 +1505,7 @@ private fun NavigationRailItemContent(
         if (expanded) {
             Column {
                 Text(
-                    text = item.label,
+                    text = stringResource(item.labelRes),
                     maxLines = 1,
                     color = if (item == destination) {
                         MaterialTheme.colorScheme.primary
@@ -1500,14 +1516,14 @@ private fun NavigationRailItemContent(
                 )
                 if (item == AppDestination.ACTIVITY && activityCountLoading) {
                     Text(
-                        text = "Checking alerts",
+                        text = stringResource(R.string.app_checking_alerts),
                         maxLines = 1,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 } else if (item == AppDestination.ACTIVITY && unreviewedAlertCount > 0) {
                     Text(
-                        text = "$unreviewedAlertCount unreviewed alerts",
+                        text = stringResource(R.string.app_unreviewed_alerts, unreviewedAlertCount),
                         maxLines = 1,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,

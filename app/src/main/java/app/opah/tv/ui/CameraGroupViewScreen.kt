@@ -44,6 +44,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -103,6 +104,8 @@ internal fun CameraGroupViewScreen(
     refreshBitmap: suspend (String, Int) -> Bitmap?,
 ) {
     val streamKey = state.streams.joinToString("|") { it.camera.name }
+    val pipSubtitle = stringResource(R.string.cameragroup_pip_subtitle, state.streams.size)
+    val pipUnavailable = stringResource(R.string.cameragroup_pip_unavailable)
     val playerFocusRequester = remember(streamKey) { FocusRequester() }
     val popOutFocusRequester = remember(streamKey) { FocusRequester() }
     val monitorFocusRequester = remember(streamKey) { FocusRequester() }
@@ -221,7 +224,7 @@ internal fun CameraGroupViewScreen(
                     Text(state.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     if (state.decoderWarning) {
                         Text(
-                            "This TV may not play every camera at once",
+                            stringResource(R.string.cameragroup_decoder_warning),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -248,7 +251,7 @@ internal fun CameraGroupViewScreen(
                                 val entered = onEnterPictureInPicture(
                                     PictureInPictureRequest(
                                         title = state.title,
-                                        subtitle = "${state.streams.size} cameras",
+                                        subtitle = pipSubtitle,
                                         aspectRatio = pipAspectRatio(16, 9),
                                         sourceRectHint = groupBounds,
                                     ),
@@ -257,7 +260,7 @@ internal fun CameraGroupViewScreen(
                                     pictureInPictureMessage = null
                                     overlayVisible = false
                                 } else {
-                                    pictureInPictureMessage = "Picture in Picture is not available"
+                                    pictureInPictureMessage = pipUnavailable
                                 }
                             },
                         )
@@ -400,7 +403,7 @@ private fun CameraGroupPopOutControl(
             restoreFocusKey = null,
             onFocusRestored = {},
             onClick = onClick,
-            accessibilityLabel = "Pop out camera group",
+            accessibilityLabel = stringResource(R.string.cameragroup_pop_out_accessibility),
             externalFocusRequester = focusRequester,
             onFocused = { onFocused() },
             containerColor = Color.White.copy(alpha = 0.10f),
@@ -415,7 +418,7 @@ private fun CameraGroupPopOutControl(
                 )
             }
         }
-        Text("Pop out", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.cameragroup_pop_out), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -437,17 +440,17 @@ private fun CameraGroupMonitorControl(
             restoreFocusKey = null,
             onFocusRestored = {},
             onClick = onClick,
-            accessibilityLabel = "Start Monitor Mode",
+            accessibilityLabel = stringResource(R.string.cameragroup_start_monitor_accessibility),
             externalFocusRequester = focusRequester,
             onFocused = { onFocused() },
             containerColor = Color.White.copy(alpha = 0.10f),
             modifier = Modifier.size(width = 92.dp, height = 44.dp),
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Monitor", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.cameragroup_monitor), style = MaterialTheme.typography.bodySmall)
             }
         }
-        Text("Stay aware", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.cameragroup_stay_aware), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -470,6 +473,7 @@ private fun CameraGroupLiveVideo(
     var livePlayer by remember(uri) { mutableStateOf<LivePlayer?>(null) }
     var errorMessage by remember(uri) { mutableStateOf<String?>(null) }
     val currentOnReady by rememberUpdatedState(onReady)
+    val liveUnavailable = stringResource(R.string.cameragroup_live_unavailable)
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -509,7 +513,7 @@ private fun CameraGroupLiveVideo(
                     }
 
                     override fun onPlayerError(error: PlaybackException) {
-                        errorMessage = "Live video unavailable"
+                        errorMessage = liveUnavailable
                         currentOnReady(false)
                     }
                 },
@@ -523,7 +527,7 @@ private fun CameraGroupLiveVideo(
         } catch (error: CancellationException) {
             throw error
         } catch (_: Throwable) {
-            errorMessage = "Live video unavailable"
+            errorMessage = liveUnavailable
             currentOnReady(false)
         } finally {
             if (livePlayer === created) livePlayer = null
@@ -562,7 +566,7 @@ private fun CameraGroupLiveVideo(
             )
         }
         if (livePlayer == null && errorMessage == null) {
-            Text("Opening live video…", color = Color.White.copy(alpha = 0.72f))
+            Text(stringResource(R.string.cameragroup_opening_live_video), color = Color.White.copy(alpha = 0.72f))
         }
         errorMessage?.let { message ->
             Text(message, color = MaterialTheme.colorScheme.error)

@@ -61,9 +61,9 @@ internal class HomeAssistantForegroundService : Service() {
                 Intent(this, HomeAssistantForegroundService::class.java).setAction(STOP),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val notification = NotificationCompat.Builder(this, AndroidNotificationChannels.SERVICE_CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_notifications).setContentTitle("Home Assistant notifications")
-                .setContentText("Receive messages from your home automations").setOngoing(true).setSilent(true)
-                .addAction(0, "Turn off", stop)
+                .setSmallIcon(R.drawable.ic_notifications).setContentTitle(getString(R.string.notif_ha_title))
+                .setContentText(getString(R.string.notif_ha_body)).setOngoing(true).setSilent(true)
+                .addAction(0, getString(R.string.notif_turn_off), stop)
                 .extend(NotificationCompat.TvExtender().setSuppressShowOverApps(true)).build()
             ServiceCompat.startForeground(this, 50_060, notification,
                 if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0)

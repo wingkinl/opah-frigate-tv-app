@@ -1,5 +1,10 @@
 package app.opah.tv.ui
 
+import android.content.Context
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import app.opah.tv.R
 import app.opah.tv.data.model.RecordingSegment
 import app.opah.tv.data.model.RecordingHourSummary
 import app.opah.tv.data.model.MotionActivity
@@ -67,13 +72,13 @@ internal fun MotionReviewUiState.beginMotionSearch(cameraName: String): MotionRe
 )
 
 enum class HistoryTimelineScale(
-    val label: String,
+    @StringRes val labelRes: Int,
     val windowSeconds: Double,
     val baseSeekSeconds: Double,
 ) {
-    FIVE_MINUTES("5 min", 5 * 60.0, 5.0),
-    THIRTY_MINUTES("30 min", 30 * 60.0, 15.0),
-    TWO_HOURS("2 hr", 2 * 60 * 60.0, 60.0),
+    FIVE_MINUTES(R.string.activity_scale_5min, 5 * 60.0, 5.0),
+    THIRTY_MINUTES(R.string.activity_scale_30min, 30 * 60.0, 15.0),
+    TWO_HOURS(R.string.activity_scale_2hr, 2 * 60 * 60.0, 60.0),
 }
 
 internal fun acceleratedHistorySeekSeconds(
@@ -123,11 +128,15 @@ internal fun motionSearchPolygon(regionIndex: Int): List<MotionSearchPoint> {
     )
 }
 
-internal fun motionRegionLabel(index: Int): String = listOf(
-    "Top left", "Top center", "Top right",
-    "Middle left", "Center", "Middle right",
-    "Bottom left", "Bottom center", "Bottom right",
+@StringRes
+internal fun motionRegionLabelRes(index: Int): Int = listOf(
+    R.string.activity_region_top_left, R.string.activity_region_top_center, R.string.activity_region_top_right,
+    R.string.activity_region_middle_left, R.string.activity_region_center, R.string.activity_region_middle_right,
+    R.string.activity_region_bottom_left, R.string.activity_region_bottom_center, R.string.activity_region_bottom_right,
 )[index.coerceIn(0, 8)]
+
+@Composable
+internal fun motionRegionLabel(index: Int): String = stringResource(motionRegionLabelRes(index))
 
 internal fun motionRegionGlyph(index: Int): String = listOf(
     "↖", "↑", "↗",
@@ -135,13 +144,13 @@ internal fun motionRegionGlyph(index: Int): String = listOf(
     "↙", "↓", "↘",
 )[index.coerceIn(0, 8)]
 
-enum class ActivitySearchTimeRange(val displayName: String, val seconds: Double?) {
-    TODAY("Today", null),
-    OVERNIGHT("Overnight", null),
-    LAST_DAY("24 hours", 24 * 60 * 60.0),
-    LAST_THREE_DAYS("3 days", 3 * 24 * 60 * 60.0),
-    LAST_WEEK("7 days", 7 * 24 * 60 * 60.0),
-    ALL("Any time", null),
+enum class ActivitySearchTimeRange(@StringRes val displayNameRes: Int, val seconds: Double?) {
+    TODAY(R.string.activity_range_today, null),
+    OVERNIGHT(R.string.activity_range_overnight, null),
+    LAST_DAY(R.string.activity_range_24h, 24 * 60 * 60.0),
+    LAST_THREE_DAYS(R.string.activity_range_3days, 3 * 24 * 60 * 60.0),
+    LAST_WEEK(R.string.activity_range_7days, 7 * 24 * 60 * 60.0),
+    ALL(R.string.activity_range_any_time, null),
 }
 
 data class ActivitySearchBounds(
@@ -150,18 +159,18 @@ data class ActivitySearchBounds(
 )
 
 data class SuggestedActivitySearch(
-    val label: String,
+    @StringRes val labelRes: Int,
     val query: String,
     val timeRange: ActivitySearchTimeRange = ActivitySearchTimeRange.ALL,
 )
 
 internal val ACTIVITY_SEARCH_SUGGESTIONS = listOf(
-    SuggestedActivitySearch("Person", "person"),
-    SuggestedActivitySearch("Car", "car"),
-    SuggestedActivitySearch("Package", "package"),
-    SuggestedActivitySearch("Animal", "animal"),
-    SuggestedActivitySearch("Today", "activity", ActivitySearchTimeRange.TODAY),
-    SuggestedActivitySearch("Overnight", "activity", ActivitySearchTimeRange.OVERNIGHT),
+    SuggestedActivitySearch(R.string.activity_suggest_person, "person"),
+    SuggestedActivitySearch(R.string.activity_suggest_car, "car"),
+    SuggestedActivitySearch(R.string.activity_suggest_package, "package"),
+    SuggestedActivitySearch(R.string.activity_suggest_animal, "animal"),
+    SuggestedActivitySearch(R.string.activity_range_today, "activity", ActivitySearchTimeRange.TODAY),
+    SuggestedActivitySearch(R.string.activity_range_overnight, "activity", ActivitySearchTimeRange.OVERNIGHT),
 )
 
 internal fun activitySearchBounds(
@@ -244,8 +253,14 @@ internal fun ReviewItem.activitySimilaritySeed(): ActivitySimilaritySeed? {
 }
 
 internal val ActivitySearchState.isSimilaritySearch: Boolean get() = !similarToEventId.isNullOrBlank()
-internal val ActivitySearchState.searchDescription: String get() = if (isSimilaritySearch) {
-    "Similar to ${similarToLabel?.takeIf(String::isNotBlank)?.replace('_', ' ')?.replaceFirstChar(Char::uppercase) ?: "selected activity"}"
+
+/** Display text for the search box; needs a [Context] because it is also read from non-composable code. */
+internal fun ActivitySearchState.searchDescription(context: Context): String = if (isSimilaritySearch) {
+    context.getString(
+        R.string.activity_search_similar_to,
+        similarToLabel?.takeIf(String::isNotBlank)?.replace('_', ' ')?.replaceFirstChar(Char::uppercase)
+            ?: context.getString(R.string.activity_similar_selected),
+    )
 } else query
 
 internal fun ActivitySearchState.afterSearchScopeChanged(allowedCameras: Set<String>): ActivitySearchState =

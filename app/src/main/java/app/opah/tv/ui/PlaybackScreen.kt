@@ -1,5 +1,7 @@
 package app.opah.tv.ui
 
+import android.content.Context
+import android.content.res.Resources
 import android.graphics.Rect
 import android.os.Build
 import android.os.SystemClock
@@ -52,6 +54,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -201,27 +204,29 @@ internal fun playbackBackAction(
 internal fun playbackContextLabel(
     kind: PlaybackKind,
     startupFallbackActive: Boolean,
+    resources: Resources,
 ): String = when (kind) {
-    PlaybackKind.RECORDED -> "Recording"
-    PlaybackKind.LIVE -> if (startupFallbackActive) "Live • Lower quality" else "Live"
+    PlaybackKind.RECORDED -> resources.getString(R.string.playback_context_recording)
+    PlaybackKind.LIVE -> if (startupFallbackActive) resources.getString(R.string.playback_context_live_lower_quality) else resources.getString(R.string.playback_context_live)
 }
 
-internal fun playbackMuteControlLabel(muted: Boolean, videoOnly: Boolean): String = when {
-    videoOnly -> "Video only is on"
-    muted -> "Turn on audio"
-    else -> "Mute audio"
+internal fun playbackMuteControlLabel(muted: Boolean, videoOnly: Boolean, resources: Resources): String = when {
+    videoOnly -> resources.getString(R.string.playback_mute_video_only_on)
+    muted -> resources.getString(R.string.playback_mute_turn_on_audio)
+    else -> resources.getString(R.string.playback_mute_audio)
 }
 
-internal fun playbackAlternateAudioControlLabel(videoOnly: Boolean): String =
-    if (videoOnly) "Use video and audio" else "Video only"
+internal fun playbackAlternateAudioControlLabel(videoOnly: Boolean, resources: Resources): String =
+    if (videoOnly) resources.getString(R.string.playback_audio_use_video_and_audio) else resources.getString(R.string.playback_audio_video_only)
 
 internal fun refreshedPlaybackAudioCaption(
     currentLabel: String,
     muted: Boolean,
     videoOnly: Boolean,
+    resources: Resources,
 ): String = when (currentLabel) {
-    "Mute audio", "Turn on audio", "Video only is on" -> playbackMuteControlLabel(muted, videoOnly)
-    "Video only", "Use video and audio" -> playbackAlternateAudioControlLabel(videoOnly)
+    resources.getString(R.string.playback_mute_audio), resources.getString(R.string.playback_mute_turn_on_audio), resources.getString(R.string.playback_mute_video_only_on) -> playbackMuteControlLabel(muted, videoOnly, resources)
+    resources.getString(R.string.playback_audio_video_only), resources.getString(R.string.playback_audio_use_video_and_audio) -> playbackAlternateAudioControlLabel(videoOnly, resources)
     else -> currentLabel
 }
 
@@ -316,6 +321,25 @@ fun PlaybackScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val application = context.applicationContext as OpahApplication
+    val testingCompatibility = stringResource(R.string.playback_testing_compatibility)
+    val errorLiveCouldNotStart = stringResource(R.string.playback_error_live_could_not_start)
+    val errorLiveUnavailable = stringResource(R.string.playback_error_live_unavailable)
+    val errorLiveStopped = stringResource(R.string.playback_error_live_stopped)
+    val errorSignInExpired = stringResource(R.string.playback_error_sign_in_expired)
+    val pipCouldNotStart = stringResource(R.string.playback_pip_could_not_start)
+    val pipUnavailableRemainsOpen = stringResource(R.string.playback_pip_unavailable_remains_open)
+    val liveSubtitle = stringResource(R.string.playback_context_live)
+    val resourcesReleased = stringResource(R.string.playback_resources_released)
+    val statePreparing = stringResource(R.string.playback_state_preparing)
+    val stateIdle = stringResource(R.string.playback_state_idle)
+    val stateBuffering = stringResource(R.string.playback_state_buffering)
+    val stateReady = stringResource(R.string.playback_state_ready)
+    val stateEnded = stringResource(R.string.playback_state_ended)
+    val stateUnknown = stringResource(R.string.playback_state_unknown)
+    val stateFailed = stringResource(R.string.playback_state_failed)
+    val stateFindingStream = stringResource(R.string.playback_state_finding_stream)
+    val stateReconnecting = stringResource(R.string.playback_state_reconnecting)
+    val stateStalled = stringResource(R.string.playback_state_stalled)
     val liveCompatibilityRequestId = request.liveCompatibilityRequestId
         ?.let(::SingleLivePlaybackRequestId)
     val compatibilityLive = request.kind == PlaybackKind.LIVE && liveCompatibilityRequestId != null
@@ -324,9 +348,9 @@ fun PlaybackScreen(
     var softwareDecoderActive by rememberSaveable(playbackStateKey) { mutableStateOf(false) }
     val activeUri = if (startupFallbackActive) request.startupFallbackUri ?: request.uri else request.uri
     val activeDetail = if (request.compatibilityTest) {
-        "Testing camera compatibility"
+        testingCompatibility
     } else {
-        playbackContextLabel(request.kind, startupFallbackActive)
+        playbackContextLabel(request.kind, startupFallbackActive, context.resources)
     }
     var forceTcp by rememberSaveable(playbackStateKey, request.kind) {
         mutableStateOf(request.kind == PlaybackKind.LIVE && preferRtpTcp)
@@ -410,7 +434,7 @@ fun PlaybackScreen(
     }
 
     var telemetry by remember(session) {
-        mutableStateOf(PlaybackTelemetry(playWhenReady = session?.player?.playWhenReady ?: resumeWhenStarted))
+        mutableStateOf(PlaybackTelemetry(state = statePreparing, playWhenReady = session?.player?.playWhenReady ?: resumeWhenStarted))
     }
 
     LaunchedEffect(
@@ -447,8 +471,8 @@ fun PlaybackScreen(
                 throw cancelled
             } catch (_: Exception) {
                 telemetry = telemetry.copy(
-                    state = "Playback failed",
-                    safeError = "Live video could not start. Go back and try the camera again.",
+                    state = stateFailed,
+                    safeError = errorLiveCouldNotStart,
                 )
                 controlsVisible = true
                 return@repeatOnLifecycle
@@ -460,26 +484,26 @@ fun PlaybackScreen(
                     }
                     when (val state = snapshot.state) {
                         is PlaybackCompatibilityState.Attempting -> {
-                            telemetry = telemetry.copy(state = "Finding a compatible stream", safeError = null)
+                            telemetry = telemetry.copy(state = stateFindingStream, safeError = null)
                         }
                         is PlaybackCompatibilityState.Recovering -> {
-                            telemetry = telemetry.copy(state = "Reconnecting", safeError = null)
+                            telemetry = telemetry.copy(state = stateReconnecting, safeError = null)
                         }
                         is PlaybackCompatibilityState.Verified,
                         is PlaybackCompatibilityState.UnpersistedLive,
                         is PlaybackCompatibilityState.Persisting,
-                        -> telemetry = telemetry.copy(state = "Ready", safeError = null)
+                        -> telemetry = telemetry.copy(state = stateReady, safeError = null)
 
                         is PlaybackCompatibilityState.Finished -> when (state.result) {
                             is PlaybackResult.Cancelled -> Unit
                             is PlaybackResult.VerifiedLive,
                             is PlaybackResult.UnpersistedLive,
-                            -> telemetry = telemetry.copy(state = "Ready", safeError = null)
+                            -> telemetry = telemetry.copy(state = stateReady, safeError = null)
 
                             else -> {
                                 telemetry = telemetry.copy(
-                                    state = "Playback failed",
-                                    safeError = "Live video is unavailable. Check the camera, server, and network.",
+                                    state = stateFailed,
+                                    safeError = errorLiveUnavailable,
                                 )
                                 controlsVisible = true
                             }
@@ -491,7 +515,7 @@ fun PlaybackScreen(
                         is PlaybackCompatibilityState.PresentingSnapshot -> Unit
                     }
                     if (request.compatibilityTest) {
-                        compatibilityTestStatus(request.title, snapshot.state)?.let { message ->
+                        compatibilityTestStatus(request.title, snapshot.state, context.resources)?.let { message ->
                             compatibilityMessage = message
                             onCompatibilityTestStatus(message)
                         }
@@ -605,17 +629,16 @@ fun PlaybackScreen(
             )
             if (retry == null) {
                 telemetry = telemetry.copy(
-                    state = "Playback stalled",
-                    safeError = "Live video stopped. Check the camera, your server, and network, then try again.",
+                    state = stateStalled,
+                    safeError = errorLiveStopped,
                 )
                 controlsVisible = true
             } else {
                 automaticRetryAttempts = retry.attempt
                 pendingAutomaticRetryMs = retry.delayMs
                 telemetry = telemetry.copy(
-                    state = "Reconnecting",
-                    safeError = "Live video stopped updating. Reconnecting automatically " +
-                        "(${retry.attempt}/$MAX_LIVE_AUTOMATIC_RETRIES)…",
+                    state = stateReconnecting,
+                    safeError = context.getString(R.string.playback_error_live_stopped_reconnecting, retry.attempt, MAX_LIVE_AUTOMATIC_RETRIES),
                 )
             }
             break
@@ -662,7 +685,7 @@ fun PlaybackScreen(
         if (telemetry.safeError != null) {
             pipRequested = false
             controlsVisible = true
-            pipError = "Picture in Picture could not start because the video did not load"
+            pipError = pipCouldNotStart
             return@LaunchedEffect
         }
         val activeSession = session ?: return@LaunchedEffect
@@ -675,7 +698,7 @@ fun PlaybackScreen(
         val entered = onEnterPictureInPicture(
             PictureInPictureRequest(
                 title = request.title,
-                subtitle = "Live",
+                subtitle = liveSubtitle,
                 aspectRatio = pipAspectRatio(telemetry.videoWidth, telemetry.videoHeight),
                 sourceRectHint = sourceRect,
             ),
@@ -683,7 +706,7 @@ fun PlaybackScreen(
         pipRequested = false
         if (!entered) {
             controlsVisible = true
-            pipError = "Picture in Picture is unavailable. Video remains open in Opah."
+            pipError = pipUnavailableRemainsOpen
         }
     }
 
@@ -705,11 +728,11 @@ fun PlaybackScreen(
             override fun onPlaybackStateChanged(playbackState: Int) {
                 telemetry = telemetry.copy(
                     state = when (playbackState) {
-                        Player.STATE_IDLE -> "Idle"
-                        Player.STATE_BUFFERING -> "Buffering"
-                        Player.STATE_READY -> "Ready"
-                        Player.STATE_ENDED -> "Ended"
-                        else -> "Unknown"
+                        Player.STATE_IDLE -> stateIdle
+                        Player.STATE_BUFFERING -> stateBuffering
+                        Player.STATE_READY -> stateReady
+                        Player.STATE_ENDED -> stateEnded
+                        else -> stateUnknown
                     },
                     ended = playbackState == Player.STATE_ENDED,
                 )
@@ -725,8 +748,8 @@ fun PlaybackScreen(
 
             override fun onTracksChanged(tracks: Tracks) {
                 telemetry = telemetry.copy(
-                    videoFormat = selectedTrackDescription(tracks, C.TRACK_TYPE_VIDEO),
-                    audioFormat = selectedTrackDescription(tracks, C.TRACK_TYPE_AUDIO),
+                    videoFormat = selectedTrackDescription(tracks, C.TRACK_TYPE_VIDEO, context.resources),
+                    audioFormat = selectedTrackDescription(tracks, C.TRACK_TYPE_AUDIO, context.resources),
                 )
             }
 
@@ -768,7 +791,7 @@ fun PlaybackScreen(
                     return
                 }
                 if (request.kind == PlaybackKind.RECORDED && error.hasHttpStatus(401)) {
-                    onSessionExpired("Your sign-in expired while the recording was playing. Sign in again.")
+                    onSessionExpired(errorSignInExpired)
                     return
                 }
                 playbackRetryDecision(
@@ -779,15 +802,14 @@ fun PlaybackScreen(
                     automaticRetryAttempts = retry.attempt
                     pendingAutomaticRetryMs = retry.delayMs
                     telemetry = telemetry.copy(
-                        state = "Reconnecting",
-                        safeError = "Live video was interrupted. Reconnecting automatically " +
-                            "(${retry.attempt}/$MAX_LIVE_AUTOMATIC_RETRIES)…",
+                        state = stateReconnecting,
+                        safeError = context.getString(R.string.playback_error_live_interrupted_reconnecting, retry.attempt, MAX_LIVE_AUTOMATIC_RETRIES),
                     )
                     return
                 }
                 telemetry = telemetry.copy(
-                    state = "Playback failed",
-                    safeError = safePlaybackError(error, request.kind),
+                    state = stateFailed,
+                    safeError = safePlaybackError(context, error, request.kind),
                 )
                 controlsVisible = true
             }
@@ -1128,7 +1150,7 @@ fun PlaybackScreen(
                     )
                 }
             } ?: Text(
-                text = "Playback resources released while Opah is in the background",
+                text = resourcesReleased,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.align(Alignment.Center),
             )
@@ -1139,41 +1161,40 @@ fun PlaybackScreen(
 private fun compatibilityTestStatus(
     cameraName: String,
     state: PlaybackCompatibilityState,
+    resources: Resources,
 ): String? = when (state) {
     is PlaybackCompatibilityState.Attempting ->
-        "$cameraName: trying choice ${state.run.attemptsStarted.coerceAtLeast(1)} of " +
-            "${state.plan.budget.maxAttempts + state.plan.budget.maxRecoveryCycles} • " +
-            compatibilityChoiceLabel(state.attempt.candidate)
+        resources.getString(R.string.playback_compat_trying_choice, cameraName, state.run.attemptsStarted.coerceAtLeast(1), state.plan.budget.maxAttempts + state.plan.budget.maxRecoveryCycles, compatibilityChoiceLabel(state.attempt.candidate, resources))
     is PlaybackCompatibilityState.Recovering ->
-        "$cameraName: reconnecting before the next safe choice"
+        resources.getString(R.string.playback_compat_reconnecting, cameraName)
     is PlaybackCompatibilityState.Verified ->
-        "$cameraName: choice saved • ${compatibilityChoiceLabel(state.result.strategy.candidate)}"
+        resources.getString(R.string.playback_compat_choice_saved, cameraName, compatibilityChoiceLabel(state.result.strategy.candidate, resources))
     is PlaybackCompatibilityState.UnpersistedLive ->
-        "$cameraName: video works for now, but the choice could not be saved"
+        resources.getString(R.string.playback_compat_works_unsaved, cameraName)
     is PlaybackCompatibilityState.Persisting ->
-        "$cameraName: video works • saving ${compatibilityChoiceLabel(state.strategy.candidate)}"
+        resources.getString(R.string.playback_compat_saving, cameraName, compatibilityChoiceLabel(state.strategy.candidate, resources))
     is PlaybackCompatibilityState.Finished -> when (val result = state.result) {
         is PlaybackResult.VerifiedLive ->
-            "$cameraName: choice saved • ${compatibilityChoiceLabel(result.strategy.candidate)}"
+            resources.getString(R.string.playback_compat_choice_saved, cameraName, compatibilityChoiceLabel(result.strategy.candidate, resources))
         is PlaybackResult.UnpersistedLive ->
-            "$cameraName: video works for now, but the choice could not be saved"
+            resources.getString(R.string.playback_compat_works_unsaved, cameraName)
         is PlaybackResult.Cancelled -> null
-        else -> "$cameraName: Opah couldn't confirm a new choice. Existing playback settings were not changed"
+        else -> resources.getString(R.string.playback_compat_not_confirmed, cameraName)
     }
-    is PlaybackCompatibilityState.Idle -> "$cameraName: preparing the first safe choice"
-    is PlaybackCompatibilityState.Releasing -> "$cameraName: moving to the next safe choice"
-    is PlaybackCompatibilityState.ReleasedAwaitingPersistence -> "$cameraName: saving the working choice"
-    is PlaybackCompatibilityState.PresentingSnapshot -> "$cameraName: preparing video"
+    is PlaybackCompatibilityState.Idle -> resources.getString(R.string.playback_compat_preparing_first, cameraName)
+    is PlaybackCompatibilityState.Releasing -> resources.getString(R.string.playback_compat_moving_next, cameraName)
+    is PlaybackCompatibilityState.ReleasedAwaitingPersistence -> resources.getString(R.string.playback_compat_saving_working, cameraName)
+    is PlaybackCompatibilityState.PresentingSnapshot -> resources.getString(R.string.playback_compat_preparing_video, cameraName)
 }
 
-private fun compatibilityChoiceLabel(candidate: PlaybackCandidate): String = buildList {
-    add(if (candidate.transportMode == TransportMode.FORCE_RTP_TCP) "more reliable connection" else "standard connection")
-    add(if (candidate.audioMode == AudioMode.VIDEO_ONLY) "video only" else "video and sound")
+private fun compatibilityChoiceLabel(candidate: PlaybackCandidate, resources: Resources): String = buildList {
+    add(if (candidate.transportMode == TransportMode.FORCE_RTP_TCP) resources.getString(R.string.playback_compat_reliable_connection) else resources.getString(R.string.playback_compat_standard_connection))
+    add(if (candidate.audioMode == AudioMode.VIDEO_ONLY) resources.getString(R.string.playback_compat_video_only) else resources.getString(R.string.playback_compat_video_and_sound))
     add(
         when (candidate.decoderMode) {
-            DecoderMode.PLATFORM_DEFAULT -> "automatic video decoder"
-            DecoderMode.PREFER_HARDWARE -> "TV video decoder"
-            DecoderMode.ALLOW_SOFTWARE -> "compatibility video decoder"
+            DecoderMode.PLATFORM_DEFAULT -> resources.getString(R.string.playback_compat_auto_decoder)
+            DecoderMode.PREFER_HARDWARE -> resources.getString(R.string.playback_compat_tv_decoder)
+            DecoderMode.ALLOW_SOFTWARE -> resources.getString(R.string.playback_compat_compat_decoder)
         },
     )
 }.joinToString(" • ")
@@ -1219,6 +1240,9 @@ private fun DocumentationPlaybackScreen(
 ) {
     val context = LocalContext.current
     val cameraName = request.uri.removePrefix(DOCUMENTATION_URI_PREFIX).substringBefore('?')
+    val testingCompatibility = stringResource(R.string.playback_testing_compatibility)
+    val liveSubtitle = stringResource(R.string.playback_context_live)
+    val pipWasUnavailable = stringResource(R.string.playback_pip_was_unavailable)
     val imageResource = remember(cameraName) { DocumentationSupport.cameraDrawable(cameraName) }
     val recorded = request.kind == PlaybackKind.RECORDED
     val initialTelemetry = remember(cameraName, recorded) {
@@ -1335,16 +1359,17 @@ private fun DocumentationPlaybackScreen(
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
+                val pausedSuffix = stringResource(R.string.playback_paused_suffix)
                 Text(
                     text = buildString {
                         append(
                             if (request.compatibilityTest) {
-                                "Testing camera compatibility"
+                                testingCompatibility
                             } else {
-                                playbackContextLabel(request.kind, startupFallbackActive = false)
+                                playbackContextLabel(request.kind, startupFallbackActive = false, resources = context.resources)
                             },
                         )
-                        if (!documentationPlaying) append(" • Paused")
+                        if (!documentationPlaying) append(pausedSuffix)
                     },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
@@ -1415,7 +1440,7 @@ private fun DocumentationPlaybackScreen(
                     val entered = onEnterPictureInPicture(
                         PictureInPictureRequest(
                             title = request.title,
-                            subtitle = "Live",
+                            subtitle = liveSubtitle,
                             aspectRatio = pipAspectRatio(1920, 1080),
                             sourceRectHint = null,
                         ),
@@ -1423,7 +1448,7 @@ private fun DocumentationPlaybackScreen(
                     pipRequested = false
                     if (!entered) {
                         controlsVisible = true
-                        pipError = "Picture-in-picture was unavailable"
+                        pipError = pipWasUnavailable
                     }
                 Unit
             }
@@ -1575,34 +1600,34 @@ private fun PlaybackDiagnostics(
             .padding(15.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text("Native playback evidence", fontWeight = FontWeight.Bold)
-        DiagnosticLine("State", telemetry.state)
-        DiagnosticLine("Video track", telemetry.videoFormat ?: "not selected")
-        DiagnosticLine("Video decoder", telemetry.videoDecoder ?: "not initialized")
-        DiagnosticLine("Audio pipeline", if (videoOnly) "disabled before prepare" else "enabled")
-        DiagnosticLine("Audio track", telemetry.audioFormat ?: if (videoOnly) "disabled" else "not selected")
-        DiagnosticLine("Audio decoder", telemetry.audioDecoder ?: if (videoOnly) "disabled" else "not initialized")
-        DiagnosticLine("First frame", telemetry.firstFrameMs?.let { "$it ms" } ?: "waiting")
-        DiagnosticLine("Dropped frames", telemetry.droppedFrames.toString())
+        Text(stringResource(R.string.playback_diag_title), fontWeight = FontWeight.Bold)
+        DiagnosticLine(stringResource(R.string.playback_diag_state), telemetry.state)
+        DiagnosticLine(stringResource(R.string.playback_diag_video_track), telemetry.videoFormat ?: stringResource(R.string.playback_diag_not_selected))
+        DiagnosticLine(stringResource(R.string.playback_diag_video_decoder), telemetry.videoDecoder ?: stringResource(R.string.playback_diag_not_initialized))
+        DiagnosticLine(stringResource(R.string.playback_diag_audio_pipeline), if (videoOnly) stringResource(R.string.playback_diag_disabled_before_prepare) else stringResource(R.string.playback_diag_enabled))
+        DiagnosticLine(stringResource(R.string.playback_diag_audio_track), telemetry.audioFormat ?: if (videoOnly) stringResource(R.string.playback_diag_disabled) else stringResource(R.string.playback_diag_not_selected))
+        DiagnosticLine(stringResource(R.string.playback_diag_audio_decoder), telemetry.audioDecoder ?: if (videoOnly) stringResource(R.string.playback_diag_disabled) else stringResource(R.string.playback_diag_not_initialized))
+        DiagnosticLine(stringResource(R.string.playback_diag_first_frame), telemetry.firstFrameMs?.let { "$it ms" } ?: stringResource(R.string.playback_diag_waiting))
+        DiagnosticLine(stringResource(R.string.playback_diag_dropped_frames), telemetry.droppedFrames.toString())
         if (request.kind == PlaybackKind.LIVE) {
-            DiagnosticLine("Timeline", "real-time RTSP; rewind unavailable")
+            DiagnosticLine(stringResource(R.string.playback_diag_timeline), stringResource(R.string.playback_diag_realtime_rtsp))
             DiagnosticLine(
-                "Automatic reconnect",
-                "$automaticRetryAttempts/$MAX_LIVE_AUTOMATIC_RETRIES attempts in current outage",
+                stringResource(R.string.playback_diag_auto_reconnect),
+                stringResource(R.string.playback_diag_reconnect_attempts, automaticRetryAttempts, MAX_LIVE_AUTOMATIC_RETRIES),
             )
             DiagnosticLine(
-                "RTP transport",
+                stringResource(R.string.playback_diag_rtp_transport),
                 when {
-                    automaticTcpFallback -> "TCP (automatic UDP fallback)"
-                    forceTcp -> "TCP (preferred default)"
-                    else -> "automatic (UDP; TCP fallback armed)"
+                    automaticTcpFallback -> stringResource(R.string.playback_diag_tcp_auto_fallback)
+                    forceTcp -> stringResource(R.string.playback_diag_tcp_preferred)
+                    else -> stringResource(R.string.playback_diag_rtp_automatic)
                 },
             )
             if (startupFallbackActive) {
-                DiagnosticLine("Stream fallback", "Low bandwidth after 8 s without a first frame")
+                DiagnosticLine(stringResource(R.string.playback_diag_stream_fallback), stringResource(R.string.playback_diag_low_bandwidth))
             }
         } else {
-            DiagnosticLine("Source", "Frigate fMP4 HLS")
+            DiagnosticLine(stringResource(R.string.playback_diag_source), "Frigate fMP4 HLS")
         }
         telemetry.safeError?.let { error ->
             Spacer(Modifier.height(5.dp))
@@ -1666,6 +1691,8 @@ private fun PlaybackControls(
     onSeekPositionChanged: ((Long) -> Unit)? = null,
 ) {
     val isRecorded = request.kind == PlaybackKind.RECORDED
+    val resources = LocalContext.current.resources
+    val recordingSavedLabel = stringResource(R.string.playback_controls_recording_saved)
     val availability = playbackControlAvailability(
         kind = request.kind,
         hasPrevious = onPrevious != null,
@@ -1679,16 +1706,19 @@ private fun PlaybackControls(
         Unit
     }
     var focusedControlLabel by remember {
-        mutableStateOf(if (telemetry.playWhenReady) "Pause video" else "Play video")
+        mutableStateOf(
+            if (telemetry.playWhenReady) stringResource(R.string.playback_controls_pause_video) else stringResource(R.string.playback_controls_play_video)
+        )
     }
     LaunchedEffect(activityRecordingSaved) {
-        if (activityRecordingSaved) focusedControlLabel = "Recording saved"
+        if (activityRecordingSaved) focusedControlLabel = recordingSavedLabel
     }
     LaunchedEffect(muted, audioHelpActive) {
         focusedControlLabel = refreshedPlaybackAudioCaption(
             currentLabel = focusedControlLabel,
             muted = muted,
             videoOnly = audioHelpActive,
+            resources = resources,
         )
     }
     val togglePlayback = {
@@ -1732,7 +1762,7 @@ private fun PlaybackControls(
                 if (isRecorded) {
                     CompactPlaybackAction(
                         iconRes = R.drawable.ic_replay,
-                        label = "Back 10 seconds",
+                        label = stringResource(R.string.playback_controls_back_10),
                         enabled = canSeekRecording,
                         onFocused = { focusedControlLabel = it },
                         onClick = {
@@ -1760,11 +1790,11 @@ private fun PlaybackControls(
                         R.drawable.ic_play
                     },
                     label = if (isRecorded) {
-                        recordedPlaybackButtonLabel(telemetry.playWhenReady, telemetry.ended)
+                        recordedPlaybackButtonLabel(telemetry.playWhenReady, telemetry.ended, resources)
                     } else if (telemetry.playWhenReady) {
-                        "Pause live video"
+                        stringResource(R.string.playback_controls_pause_live)
                     } else {
-                        "Resume live video"
+                        stringResource(R.string.playback_controls_resume_live)
                     },
                     focusRequester = playFocusRequester,
                     onFocused = { focusedControlLabel = it },
@@ -1773,7 +1803,7 @@ private fun PlaybackControls(
                 if (isRecorded) {
                     CompactPlaybackAction(
                         iconRes = R.drawable.ic_forward,
-                        label = "Forward 10 seconds",
+                        label = stringResource(R.string.playback_controls_forward_10),
                         enabled = canSeekRecording,
                         onFocused = { focusedControlLabel = it },
                         onClick = {
@@ -1806,7 +1836,7 @@ private fun PlaybackControls(
                 if (telemetry.safeError != null) {
                     CompactPlaybackAction(
                         iconRes = R.drawable.ic_retry,
-                        label = "Retry video",
+                        label = stringResource(R.string.playback_controls_retry),
                         onClick = onRetry,
                         onFocused = { focusedControlLabel = it },
                     )
@@ -1814,7 +1844,7 @@ private fun PlaybackControls(
                 if (availability.earlier && onOpenEarlier != null) {
                     CompactPlaybackAction(
                         iconRes = R.drawable.ic_replay,
-                        label = "Go back 30 seconds",
+                        label = stringResource(R.string.playback_controls_back_30),
                         onClick = onOpenEarlier,
                         onFocused = { focusedControlLabel = it },
                     )
@@ -1822,7 +1852,7 @@ private fun PlaybackControls(
                 if (isRecorded && onReturnToLive != null) {
                     CompactPlaybackAction(
                         iconRes = R.drawable.ic_videocam,
-                        label = "Return to live",
+                        label = stringResource(R.string.playback_controls_return_live),
                         onClick = onReturnToLive,
                         onFocused = { focusedControlLabel = it },
                     )
@@ -1830,7 +1860,7 @@ private fun PlaybackControls(
                 if (!isRecorded && onInstantSnapshot != null) {
                     CompactPlaybackAction(
                         iconRes = R.drawable.ic_videocam,
-                        label = if (snapshotCapturing) "Capturing snapshot" else "Take snapshot",
+                        label = if (snapshotCapturing) stringResource(R.string.playback_controls_capturing_snapshot) else stringResource(R.string.playback_controls_take_snapshot),
                         enabled = !snapshotCapturing,
                         onClick = onInstantSnapshot,
                         onFocused = { focusedControlLabel = it },
@@ -1840,9 +1870,9 @@ private fun PlaybackControls(
                     CompactPlaybackAction(
                         iconRes = R.drawable.ic_save_recording,
                         label = when {
-                            onDemandRecordingBusy -> "Updating recording"
-                            onDemandRecordingActive -> "Stop recording"
-                            else -> "Start recording"
+                            onDemandRecordingBusy -> stringResource(R.string.playback_controls_updating_recording)
+                            onDemandRecordingActive -> stringResource(R.string.playback_controls_stop_recording)
+                            else -> stringResource(R.string.playback_controls_start_recording)
                         },
                         enabled = !onDemandRecordingBusy,
                         selected = onDemandRecordingActive,
@@ -1854,9 +1884,9 @@ private fun PlaybackControls(
                     CompactPlaybackAction(
                         iconRes = R.drawable.ic_mark_reviewed,
                         label = when {
-                            markingActivityReviewed -> "Saving review status"
-                            activityReviewed == true -> "Mark as not reviewed"
-                            else -> "Mark as reviewed"
+                            markingActivityReviewed -> stringResource(R.string.playback_controls_saving_review)
+                            activityReviewed == true -> stringResource(R.string.playback_controls_mark_not_reviewed)
+                            else -> stringResource(R.string.playback_controls_mark_reviewed)
                         },
                         enabled = !markingActivityReviewed,
                         selected = activityReviewed == true,
@@ -1868,9 +1898,9 @@ private fun PlaybackControls(
                     CompactPlaybackAction(
                         iconRes = R.drawable.ic_save_recording,
                         label = when {
-                            savingActivityRecording -> "Saving recording"
-                            activityRecordingSaved -> "Recording saved"
-                            else -> "Save recording"
+                            savingActivityRecording -> stringResource(R.string.playback_controls_saving_recording)
+                            activityRecordingSaved -> recordingSavedLabel
+                            else -> stringResource(R.string.playback_controls_save_recording)
                         },
                         enabled = !savingActivityRecording && !activityRecordingSaved,
                         selected = activityRecordingSaved,
@@ -1881,7 +1911,7 @@ private fun PlaybackControls(
                 if (onToggleStretchVideo != null) {
                     CompactPlaybackAction(
                         iconRes = R.drawable.ic_stretch,
-                        label = if (stretchVideo) "Fit video to screen" else "Stretch video to screen",
+                        label = if (stretchVideo) stringResource(R.string.playback_controls_fit_video) else stringResource(R.string.playback_controls_stretch_video),
                         selected = stretchVideo,
                         onClick = onToggleStretchVideo,
                         onFocused = { focusedControlLabel = it },
@@ -1893,7 +1923,7 @@ private fun PlaybackControls(
                     } else {
                         R.drawable.ic_volume_on
                     },
-                    label = playbackMuteControlLabel(muted, audioHelpActive),
+                    label = playbackMuteControlLabel(muted, audioHelpActive, resources),
                     enabled = !audioHelpActive,
                     onClick = onToggleMute,
                     selected = muted,
@@ -1901,7 +1931,7 @@ private fun PlaybackControls(
                 )
                 CompactPlaybackAction(
                     iconRes = R.drawable.ic_audio_help,
-                    label = playbackAlternateAudioControlLabel(audioHelpActive),
+                    label = playbackAlternateAudioControlLabel(audioHelpActive, resources),
                     onClick = onToggleAudioHelp,
                     selected = audioHelpActive,
                     onFocused = { focusedControlLabel = it },
@@ -1909,7 +1939,7 @@ private fun PlaybackControls(
                 if (pictureInPictureVisible) {
                     CompactPlaybackAction(
                         iconRes = R.drawable.ic_picture_in_picture,
-                        label = "Pop out video",
+                        label = stringResource(R.string.playback_controls_pop_out),
                         enabled = !pipRequested,
                         onClick = onPictureInPicture,
                         onFocused = { focusedControlLabel = it },
@@ -1918,7 +1948,7 @@ private fun PlaybackControls(
                 if (diagnosticsAvailable) {
                     CompactPlaybackAction(
                         iconRes = R.drawable.ic_playback_info,
-                        label = if (diagnosticsVisible) "Hide playback information" else "Playback information",
+                        label = if (diagnosticsVisible) stringResource(R.string.playback_controls_hide_info) else stringResource(R.string.playback_controls_show_info),
                         onClick = onToggleDiagnostics,
                         selected = diagnosticsVisible,
                         onFocused = { focusedControlLabel = it },
@@ -1949,7 +1979,7 @@ private fun CameraNeighborButton(
     onFocused: (String) -> Unit,
 ) {
     if (cameraName == null || onClick == null) return
-    val accessibilityLabel = cameraNeighborAccessibilityLabel(cameraName, previous)
+    val accessibilityLabel = cameraNeighborAccessibilityLabel(cameraName, previous, LocalContext.current.resources)
     FocusCard(
         focusKey = "playback:${if (previous) "previous" else "next"}:$cameraName",
         restoreFocusKey = null,
@@ -1969,8 +1999,8 @@ private fun CameraNeighborButton(
 internal fun cameraNeighborVisibleLabel(cameraName: String, previous: Boolean): String =
     cameraName
 
-internal fun cameraNeighborAccessibilityLabel(cameraName: String, previous: Boolean): String =
-    if (previous) "Previous camera, $cameraName" else "Next camera, $cameraName"
+internal fun cameraNeighborAccessibilityLabel(cameraName: String, previous: Boolean, resources: Resources): String =
+    if (previous) resources.getString(R.string.playback_controls_prev_camera, cameraName) else resources.getString(R.string.playback_controls_next_camera, cameraName)
 
 @Composable
 private fun PlaybackChevron(@DrawableRes iconRes: Int) {
@@ -2049,6 +2079,9 @@ private fun RecordedTimeline(
     modifier: Modifier = Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val timelineDescription = stringResource(R.string.playback_timeline_description, formatPlaybackTime(positionMs), formatPlaybackTime(durationMs))
+    val timelineLoadingDescription = stringResource(R.string.playback_timeline_loading)
+    val loadingText = stringResource(R.string.playback_controls_loading)
     val positionFraction = timelineFraction(positionMs, durationMs)
     val bufferedFraction = timelineFraction(bufferedPositionMs, durationMs)
     val shape = RoundedCornerShape(10.dp)
@@ -2073,9 +2106,9 @@ private fun RecordedTimeline(
             .clearAndSetSemantics {
                 role = Role.Button
                 contentDescription = if (enabled) {
-                    "Playback timeline, ${formatPlaybackTime(positionMs)} of ${formatPlaybackTime(durationMs)}. Left and right seek ten seconds."
+                    timelineDescription
                 } else {
-                    "Playback timeline loading"
+                    timelineLoadingDescription
                 }
                 onClick {
                     if (enabled) onTogglePlayback()
@@ -2107,7 +2140,7 @@ private fun RecordedTimeline(
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = if (durationMs > 0L) formatPlaybackTime(durationMs) else "Loading…",
+                text = if (durationMs > 0L) formatPlaybackTime(durationMs) else loadingText,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelMedium,
             )
@@ -2176,24 +2209,24 @@ internal fun formatPlaybackTime(positionMs: Long): String {
     }
 }
 
-internal fun recordedPlaybackButtonLabel(playWhenReady: Boolean, ended: Boolean): String = when {
-    ended -> "Replay"
-    playWhenReady -> "Pause"
-    else -> "Play"
+internal fun recordedPlaybackButtonLabel(playWhenReady: Boolean, ended: Boolean, resources: Resources): String = when {
+    ended -> resources.getString(R.string.playback_controls_replay)
+    playWhenReady -> resources.getString(R.string.playback_controls_pause)
+    else -> resources.getString(R.string.playback_controls_play)
 }
 
-private fun selectedTrackDescription(tracks: Tracks, trackType: Int): String? {
+private fun selectedTrackDescription(tracks: Tracks, trackType: Int, resources: Resources): String? {
     tracks.groups.forEach { group ->
         if (group.type != trackType) return@forEach
         for (index in 0 until group.length) {
-            if (group.isTrackSelected(index)) return formatDescription(group.getTrackFormat(index))
+            if (group.isTrackSelected(index)) return formatDescription(group.getTrackFormat(index), resources)
         }
     }
     return null
 }
 
-private fun formatDescription(format: Format): String = buildString {
-    append(format.sampleMimeType ?: "unknown codec")
+private fun formatDescription(format: Format, resources: Resources): String = buildString {
+    append(format.sampleMimeType ?: resources.getString(R.string.native_unknown_codec))
     if (format.width > 0 && format.height > 0) append(" ${format.width}×${format.height}")
     if (format.frameRate > 0) append(" ${"%.1f".format(format.frameRate)} fps")
     if (format.channelCount > 0) append(" ${format.channelCount} ch")
@@ -2290,46 +2323,46 @@ private val DECODER_PLAYBACK_ERROR_CODES = setOf(
     PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED,
 )
 
-internal fun safePlaybackError(error: PlaybackException, kind: PlaybackKind): String {
+internal fun safePlaybackError(context: Context, error: PlaybackException, kind: PlaybackKind): String {
     val classified = DefaultMedia3PlaybackFailureClassifier.classify(
             Media3PlaybackFailureEvidenceExtractor.extract(error),
         )
     if (kind == PlaybackKind.LIVE && classified.diagnosticCode.isMissingRtspSetup) {
         return if (classified.diagnosticCode == PlaybackDiagnosticCode.RTSP_MISSING_FMTP)
-            "The camera did not provide the setup information needed for this connection"
-        else "The camera did not provide the video setup information needed for this connection"
+            context.getString(R.string.playback_error_missing_rtsp_setup)
+        else context.getString(R.string.playback_error_missing_video_setup)
     }
     if (classified.category == FailureCategory.UNSUPPORTED_VIDEO_SIZE)
-        return "This stream is too large for the TV to play"
+        return context.getString(R.string.playback_error_stream_too_large)
     val httpStatus = error.httpStatusCode()
     if (kind == PlaybackKind.RECORDED && httpStatus == 404) {
-        return "This recording is no longer available. Try another activity item."
+        return context.getString(R.string.playback_error_recording_unavailable)
     }
     if (error.errorCode in DECODER_PLAYBACK_ERROR_CODES) {
         return if (kind == PlaybackKind.RECORDED) {
-            "This TV couldn't play this recording"
+            context.getString(R.string.playback_error_cannot_play_recording)
         } else {
-            "This TV couldn't play this camera stream"
+            context.getString(R.string.playback_error_cannot_play_stream)
         }
     }
-    return safePlaybackGuidance(error.errorCode)
+    return safePlaybackGuidance(context, error.errorCode)
 }
 
-internal fun safePlaybackGuidance(errorCode: Int): String = when (errorCode) {
+internal fun safePlaybackGuidance(context: Context, errorCode: Int): String = when (errorCode) {
         PlaybackException.ERROR_CODE_DISCONNECTED,
         PlaybackException.ERROR_CODE_TIMEOUT,
         PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
         PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
         PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
-        -> "Video couldn't connect. Check the camera, your server, and network, then try again."
+        -> context.getString(R.string.playback_error_cannot_connect)
 
         PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
         PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED,
-        -> "This video could not be read. Try a different video quality."
+        -> context.getString(R.string.playback_error_cannot_read)
 
         PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
         PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED,
-        -> "This video format isn't supported. Try a different video quality."
+        -> context.getString(R.string.playback_error_format_unsupported)
 
         PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
         PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
@@ -2337,13 +2370,13 @@ internal fun safePlaybackGuidance(errorCode: Int): String = when (errorCode) {
         PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
         PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
         PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED,
-        -> "This device couldn't play the video. Try a lower video quality."
+        -> context.getString(R.string.playback_error_device_cannot_play)
 
         PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
         PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED,
         PlaybackException.ERROR_CODE_AUDIO_TRACK_OFFLOAD_INIT_FAILED,
         PlaybackException.ERROR_CODE_AUDIO_TRACK_OFFLOAD_WRITE_FAILED,
-        -> "Audio could not start. Try Video only from More."
+        -> context.getString(R.string.playback_error_audio_cannot_start)
 
-        else -> "Video couldn't play. Try again or choose another camera."
+        else -> context.getString(R.string.playback_error_generic)
 }

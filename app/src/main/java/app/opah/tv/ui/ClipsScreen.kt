@@ -1,6 +1,7 @@
 package app.opah.tv.ui
 
 import android.graphics.Bitmap
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -38,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,6 +47,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import app.opah.tv.R
 import app.opah.tv.data.model.ExportIncident
 import app.opah.tv.data.model.FrigateFeature
 import app.opah.tv.data.model.RecordingExport
@@ -54,9 +57,9 @@ import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
-private enum class ClipsPage(val label: String) {
-    CLIPS("Clips"),
-    INCIDENTS("Incidents"),
+private enum class ClipsPage(@StringRes val labelRes: Int) {
+    CLIPS(R.string.clips_title),
+    INCIDENTS(R.string.clips_incidents),
 }
 
 @Composable
@@ -127,12 +130,12 @@ internal fun ClipsScreen(
     ) {
         Row(verticalAlignment = Alignment.Bottom) {
             Column {
-                Text("Clips", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text("Video you chose to keep", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.clips_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.clips_subtitle), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.weight(1f))
             if (exports.loading || exports.operationBusy) {
-                Text("Updating…", color = MaterialTheme.colorScheme.secondary)
+                Text(stringResource(R.string.clips_updating), color = MaterialTheme.colorScheme.secondary)
             }
         }
         if (incidentsAvailable) {
@@ -140,7 +143,7 @@ internal fun ClipsScreen(
                 ClipsPage.entries.forEach { option ->
                     SegmentedTab(
                         focusKey = "clips:page:${option.name}",
-                        label = option.label,
+                        label = stringResource(option.labelRes),
                         onClick = { page = option },
                         selected = page == option,
                         restoreFocusKey = restoreFocusKey,
@@ -175,8 +178,8 @@ internal fun ClipsScreen(
                     )
                 }
                 when {
-                    exports.loading && exports.items.isEmpty() -> ScreenMessage("Loading clips…", isError = false)
-                    exports.loadedOnce && exports.items.isEmpty() -> ScreenMessage("There are no clips yet", isError = false)
+                    exports.loading && exports.items.isEmpty() -> ScreenMessage(stringResource(R.string.clips_loading), isError = false)
+                    exports.loadedOnce && exports.items.isEmpty() -> ScreenMessage(stringResource(R.string.clips_empty), isError = false)
                     else -> LazyVerticalGrid(
                         columns = GridCells.Fixed(CLIP_GRID_COLUMNS),
                         modifier = Modifier.fillMaxWidth().weight(1f),
@@ -281,7 +284,7 @@ internal fun ClipsScreen(
     }
     renameClip?.let { export ->
         NameDialog(
-            title = "Rename clip",
+            title = stringResource(R.string.clips_rename_title),
             initialName = clipTitle(export),
             initialDescription = null,
             includeDescription = false,
@@ -315,7 +318,7 @@ internal fun ClipsScreen(
     }
     if (createIncidentVisible) {
         NameDialog(
-            title = "Create Incident",
+            title = stringResource(R.string.clips_create_incident),
             initialName = "",
             initialDescription = "",
             includeDescription = true,
@@ -328,7 +331,7 @@ internal fun ClipsScreen(
     }
     editIncident?.let { incident ->
         NameDialog(
-            title = "Edit Incident",
+            title = stringResource(R.string.clips_edit_incident_title),
             initialName = incident.name,
             initialDescription = incident.description.orEmpty(),
             includeDescription = true,
@@ -427,14 +430,14 @@ private fun ClipHero(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                incident?.let { "Incident: ${it.name}" } ?: clipStateLabel(export),
+                incident?.let { stringResource(R.string.clips_incident_label, it.name) } ?: clipStateLabel(export),
                 color = if (export.inProgress) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PrimaryAction(
                     focusKey = "clips:play",
-                    label = if (export.inProgress) "Still saving" else "Play",
+                    label = if (export.inProgress) stringResource(R.string.clips_still_saving) else stringResource(R.string.clips_play),
                     onClick = onPlay,
                     enabled = !export.inProgress && !deleting,
                     externalFocusRequester = playFocusRequester,
@@ -447,7 +450,7 @@ private fun ClipHero(
                 if (canMutate) {
                     SecondaryAction(
                         focusKey = "clips:more",
-                        label = "More",
+                        label = stringResource(R.string.clips_more),
                         onClick = onMore,
                         enabled = !export.inProgress && !deleting,
                         onFocused = onHeroFocused,
@@ -483,14 +486,14 @@ private fun IncidentsContent(
         ) {
             if (canMutate) {
                 item {
-                    PrimaryAction("incidents:create", "Create Incident", onCreate)
+                    PrimaryAction("incidents:create", stringResource(R.string.clips_create_incident), onCreate)
                 }
             }
             items(incidents, key = ExportIncident::id) { incident ->
                 val count = clips.count { it.incidentId == incident.id }
                 MediaTile(
                     focusKey = "incidents:item:${incident.id}",
-                    accessibilityLabel = "${incident.name}, $count clips",
+                    accessibilityLabel = "${incident.name}, ${stringResource(R.string.clips_clip_count, count)}",
                     onClick = { onSelected(incident.id) },
                     onFocused = { onSelected(incident.id) },
                     selected = incident.id == selectedIncidentId,
@@ -498,7 +501,7 @@ private fun IncidentsContent(
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(incident.name, fontWeight = FontWeight.Bold, maxLines = 1)
-                        Text("$count clips", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.clips_clip_count, count), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -506,25 +509,25 @@ private fun IncidentsContent(
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             errorMessage?.let { ScreenMessage(it, isError = true) }
             when {
-                selected == null && incidents.isEmpty() -> ScreenMessage("There are no Incidents yet", isError = false)
+                selected == null && incidents.isEmpty() -> ScreenMessage(stringResource(R.string.clips_no_incidents), isError = false)
                 selected != null -> {
                     Row(verticalAlignment = Alignment.Top) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(selected.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             Text(
-                                selected.description ?: "Clips kept together for the same moment",
+                                selected.description ?: stringResource(R.string.clips_incident_description_default),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         if (canMutate) {
-                            SecondaryAction("incidents:edit", "Edit", { onEdit(selected) })
+                            SecondaryAction("incidents:edit", stringResource(R.string.clips_edit), { onEdit(selected) })
                             Spacer(Modifier.width(8.dp))
-                            SecondaryAction("incidents:delete", "Delete", { onDelete(selected) })
+                            SecondaryAction("incidents:delete", stringResource(R.string.ha_action_delete), { onDelete(selected) })
                         }
                     }
                     val incidentClips = clips.filter { it.incidentId == selected.id }
                     if (incidentClips.isEmpty()) {
-                        ScreenMessage("This Incident has no clips yet", isError = false)
+                        ScreenMessage(stringResource(R.string.clips_incident_empty), isError = false)
                     } else {
                         LazyVerticalGrid(
                             columns = GridCells.Fixed(3),
@@ -575,15 +578,15 @@ private fun ClipActionsDialog(
             Button(
                 onClick = onRename,
                 modifier = Modifier.fillMaxWidth().focusRequester(firstActionFocusRequester),
-            ) { Text("Rename") }
+            ) { Text(stringResource(R.string.clips_rename)) }
             if (canUseIncidents) {
                 Button(onClick = onIncident, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (export.incidentId == null) "Add to Incident" else "Change Incident")
+                    Text(if (export.incidentId == null) stringResource(R.string.clips_add_to_incident) else stringResource(R.string.clips_change_incident))
                 }
             }
-            Button(onClick = onShare, modifier = Modifier.fillMaxWidth()) { Text("Share") }
-            Button(onClick = onDelete, modifier = Modifier.fillMaxWidth()) { Text("Delete") }
-            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Close") }
+            Button(onClick = onShare, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.clips_share)) }
+            Button(onClick = onDelete, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ha_action_delete)) }
+            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.clips_close)) }
         }
     }
     LaunchedEffect(export.id) {
@@ -614,26 +617,26 @@ private fun NameDialog(
         ) {
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             ProductionTvInput(
-                label = "Name",
+                label = stringResource(R.string.clips_name_label),
                 value = name,
                 onValueChange = { name = it.take(100) },
-                placeholder = "For example: Package arrival",
+                placeholder = stringResource(R.string.clips_name_placeholder),
                 enabled = true,
                 requestInitialFocus = true,
             )
             if (includeDescription) {
                 ProductionTvInput(
-                    label = "Description",
+                    label = stringResource(R.string.clips_description_label),
                     value = description,
                     onValueChange = { description = it.take(1_000) },
-                    placeholder = "Optional",
+                    placeholder = stringResource(R.string.clips_description_placeholder),
                     enabled = true,
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onDismiss) { Text("Cancel") }
+                Button(onClick = onDismiss) { Text(stringResource(R.string.ha_action_cancel)) }
                 Button(onClick = { onSave(name, description.takeIf(String::isNotBlank)) }, enabled = name.isNotBlank()) {
-                    Text("Save")
+                    Text(stringResource(R.string.clips_save))
                 }
             }
         }
@@ -654,10 +657,10 @@ private fun IncidentPickerDialog(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item { Text("Choose Incident", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
+            item { Text(stringResource(R.string.clips_choose_incident), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
             item {
                 Button(onClick = { onSelected(null) }, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (selectedIncidentId == null) "No Incident ✓" else "No Incident")
+                    Text(if (selectedIncidentId == null) "${stringResource(R.string.clips_no_incident)} ✓" else stringResource(R.string.clips_no_incident))
                 }
             }
             items(incidents, key = ExportIncident::id) { incident ->
@@ -682,11 +685,11 @@ private fun ConfirmClipDeleteDialog(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Delete clip?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("${clipTitle(export)} will be permanently deleted from Frigate")
+            Text(stringResource(R.string.clips_delete_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.clips_delete_message, clipTitle(export)))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onDismiss) { Text("Keep clip") }
-                Button(onClick = onConfirm) { Text("Delete clip") }
+                Button(onClick = onDismiss) { Text(stringResource(R.string.clips_keep_clip)) }
+                Button(onClick = onConfirm) { Text(stringResource(R.string.clips_delete_clip)) }
             }
         }
     }
@@ -705,18 +708,20 @@ private fun IncidentDeleteDialog(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Delete ${incident.name}?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("Choose whether the clips inside should stay in Frigate")
-            Button(onClick = { onConfirm(false) }, modifier = Modifier.fillMaxWidth()) { Text("Delete Incident, keep clips") }
-            Button(onClick = { onConfirm(true) }, modifier = Modifier.fillMaxWidth()) { Text("Delete Incident and clips") }
-            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
+            Text(stringResource(R.string.clips_delete_incident_title, incident.name), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.clips_delete_incident_message))
+            Button(onClick = { onConfirm(false) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.clips_delete_incident_keep)) }
+            Button(onClick = { onConfirm(true) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.clips_delete_incident_and_clips)) }
+            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ha_action_cancel)) }
         }
     }
 }
 
 private fun clipTitle(export: RecordingExport): String = export.name.replace('_', ' ')
 
-private fun clipStateLabel(export: RecordingExport): String = if (export.inProgress) "Saving…" else "Ready"
+@Composable
+private fun clipStateLabel(export: RecordingExport): String =
+    if (export.inProgress) stringResource(R.string.clips_state_saving) else stringResource(R.string.clips_state_ready)
 
 private fun clipCameraLabel(export: RecordingExport, state: Phase0UiState): String =
     state.snapshot?.authorizedCameraNames?.get(export.camera)

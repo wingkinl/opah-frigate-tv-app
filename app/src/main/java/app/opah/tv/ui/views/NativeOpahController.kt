@@ -48,6 +48,7 @@ import app.opah.tv.data.model.CustomThemeColors
 import app.opah.tv.data.model.ThemeColorPolicy
 import app.opah.tv.data.model.FrigateFeature
 import app.opah.tv.data.model.FrigateCapabilityAvailability
+import app.opah.tv.data.model.LanguagePreference
 import app.opah.tv.data.model.ReviewItem
 import app.opah.tv.data.model.RecordingExport
 import app.opah.tv.data.model.StartupTarget
@@ -100,6 +101,7 @@ import app.opah.tv.ui.historyDateChoices
 import app.opah.tv.ui.historyHourChoices
 import app.opah.tv.ui.shiftHistoryDate
 import app.opah.tv.ui.motionRegionLabel
+import app.opah.tv.ui.motionRegionLabelRes
 import app.opah.tv.ui.nextActivityControlState
 import app.opah.tv.ui.nextReviewPlaybackItem
 import app.opah.tv.ui.projectForPrivacy
@@ -547,9 +549,9 @@ internal class NativeOpahController(
         root.post {
             if (!activity.isFinishing && !activity.isDestroyed) {
                 showChoiceDialog(
-                    title = "Opah needs attention",
+                    title = activity.getString(R.string.native_opah_needs_attention),
                     explanation = message,
-                    choices = listOf(Triple("dismiss", "Dismiss", "Return to Opah")),
+                    choices = listOf(Triple("dismiss", activity.getString(R.string.native_dismiss), activity.getString(R.string.native_return_to_opah))),
                 ) { viewModel.clearError() }
             }
         }
@@ -588,7 +590,7 @@ internal class NativeOpahController(
         val pending = PendingProtectedAction(scope, title, action)
         pendingProtectedAction = pending
         showPinDialog(
-            title = "Unlock $title",
+            title = activity.getString(R.string.native_unlock, title),
             onCancelled = {
                 if (pendingProtectedAction?.submitted == false) pendingProtectedAction = null
             },
@@ -611,11 +613,11 @@ internal class NativeOpahController(
         root.post {
             if (activity.isFinishing || activity.isDestroyed) return@post
             showChoiceDialog(
-                title = "PIN not accepted",
+                title = activity.getString(R.string.native_pin_not_accepted),
                 explanation = error,
                 choices = listOf(
-                    Triple("retry", "Try again", "Enter the PIN again"),
-                    Triple("cancel", "Cancel", "Do not continue with ${pending.title.lowercase()}"),
+                    Triple("retry", activity.getString(R.string.native_try_again), activity.getString(R.string.native_enter_the_pin_again)),
+                    Triple("cancel", activity.getString(R.string.ha_action_cancel), activity.getString(R.string.native_do_not_continue_with, pending.title.lowercase())),
                 ),
             ) { choice ->
                 if (choice == "retry") runProtectedAction(pending.scope, pending.title, pending.action)
@@ -654,7 +656,7 @@ internal class NativeOpahController(
                         NativeHomeTile(
                             key = key,
                             title = saved.name,
-                            subtitle = "Saved view • ${saved.cameraNames.size} cameras",
+                            subtitle = activity.getString(R.string.native_saved_view_cameras, saved.cameraNames.size),
                             kind = NativeHomeTileKind.SAVED_VIEW,
                             sourceId = saved.id,
                             previewCameraName = saved.cameraNames.firstOrNull(),
@@ -673,9 +675,9 @@ internal class NativeOpahController(
                             key = key,
                             title = group.displayName,
                             subtitle = if (cameraCount <= 4) {
-                                "Camera group • $cameraCount cameras"
+                                activity.getString(R.string.native_camera_group_cameras, cameraCount)
                             } else {
-                                "Camera group • $cameraCount cameras • Choose up to four"
+                                activity.getString(R.string.native_camera_group_cameras_choose_up_to_four, cameraCount)
                             },
                             kind = NativeHomeTileKind.CAMERA_GROUP,
                             sourceId = group.name,
@@ -689,8 +691,8 @@ internal class NativeOpahController(
                 add(
                     NativeHomeTile(
                         key = "birdseye",
-                        title = "All cameras",
-                        subtitle = "Birdseye",
+                        title = activity.getString(R.string.native_all_cameras),
+                        subtitle = activity.getString(R.string.native_birdseye),
                         kind = NativeHomeTileKind.BIRDSEYE,
                         previewCameraName = cameras.firstOrNull()?.name,
                     ),
@@ -716,11 +718,11 @@ internal class NativeOpahController(
             add(
                 NativeHomeQuickAction(
                     key = "activity",
-                    title = "Activity",
-                    detail = if (unreviewed > 0) "Unreviewed alerts from the last 24 hours" else "Review recent camera activity",
+                    title = activity.getString(R.string.native_activity_title),
+                    detail = if (unreviewed > 0) activity.getString(R.string.native_unreviewed_alerts_from_the_last_24_hours) else activity.getString(R.string.native_review_recent_camera_activity),
                     iconRes = R.drawable.ic_review,
                     accentColor = NativeTheme.palette.activityBadge,
-                    value = if (unreviewed > 0) "$unreviewed new" else "Caught up",
+                    value = if (unreviewed > 0) activity.getString(R.string.native_new, unreviewed) else activity.getString(R.string.native_caught_up),
                     badge = if (unreviewed > 0) "$unreviewed" else null,
                     onClick = { navigate(NativeDestination.ACTIVITY) },
                 ),
@@ -729,11 +731,11 @@ internal class NativeOpahController(
                 add(
                     NativeHomeQuickAction(
                         key = "briefing",
-                        title = "Highlights",
+                        title = activity.getString(R.string.native_highlights),
                         detail = state.briefing.errorMessage ?: "${briefing.headline} • ${briefing.detail}",
                         iconRes = R.drawable.ic_play,
                         accentColor = NativeTheme.palette.focus,
-                        value = if (state.briefing.loading) "Saving" else "${briefing.entries.size} clips",
+                        value = if (state.briefing.loading) activity.getString(R.string.native_saving) else activity.getString(R.string.native_clips, briefing.entries.size),
                         enabled = !state.briefing.loading,
                         onClick = ::showBriefingActions,
                     ),
@@ -743,11 +745,11 @@ internal class NativeOpahController(
                 add(
                     NativeHomeQuickAction(
                         key = "mode",
-                        title = "Mode",
-                        detail = state.modes.statusMessage ?: state.modes.errorMessage ?: "Change how Frigate is operating",
+                        title = activity.getString(R.string.native_mode),
+                        detail = state.modes.statusMessage ?: state.modes.errorMessage ?: activity.getString(R.string.native_change_how_frigate_is_operating),
                         iconRes = R.drawable.ic_mode,
                         accentColor = NativeTheme.palette.activityBadge,
-                        value = state.modes.activeMode?.humanize() ?: if (state.modes.loading) "Loading" else "Choose",
+                        value = state.modes.activeMode?.humanize() ?: if (state.modes.loading) activity.getString(R.string.native_loading) else activity.getString(R.string.native_choose),
                         enabled = !state.modes.loading && !state.modes.switching,
                         onClick = ::showModeActions,
                     ),
@@ -757,28 +759,28 @@ internal class NativeOpahController(
                 add(
                     NativeHomeQuickAction(
                         key = "create-view",
-                        title = "New view",
-                        detail = "Put two to four cameras together",
+                        title = activity.getString(R.string.native_new_view),
+                        detail = activity.getString(R.string.native_put_two_to_four_cameras_together),
                         iconRes = R.drawable.ic_videocam,
                         accentColor = NativeTheme.palette.text,
-                        value = "Create",
+                        value = activity.getString(R.string.native_create),
                         onClick = ::showCreateCameraViewDialog,
                     ),
                 )
                 add(
                     NativeHomeQuickAction(
                         key = "monitor",
-                        title = "Monitor",
-                        detail = "Automatically bring important activity forward",
+                        title = activity.getString(R.string.native_monitor),
+                        detail = activity.getString(R.string.native_automatically_bring_important_activity_forward),
                         iconRes = R.drawable.ic_picture_in_picture,
                         accentColor = NativeTheme.palette.focus,
-                        value = "Start",
+                        value = activity.getString(R.string.native_start),
                         onClick = {
                             val cameraNames = cameras.map(Camera::name)
                             if (cameraNames.size <= 4) {
-                                viewModel.startMonitorModeForView("All cameras", cameraNames)
+                                viewModel.startMonitorModeForView(activity.getString(R.string.native_all_cameras), cameraNames)
                             } else {
-                                showCameraGroupChooserDialog("Monitor mode", cameraNames, preferMonitor = true)
+                                showCameraGroupChooserDialog(activity.getString(R.string.native_monitor_mode), cameraNames, preferMonitor = true)
                             }
                         },
                     ),
@@ -788,18 +790,18 @@ internal class NativeOpahController(
                 add(
                     NativeHomeQuickAction(
                         key = "restore",
-                        title = "Restore",
-                        detail = "Restore the default camera layout",
+                        title = activity.getString(R.string.native_restore),
+                        detail = activity.getString(R.string.native_restore_the_default_camera_layout),
                         iconRes = R.drawable.ic_retry,
                         accentColor = NativeTheme.palette.secondaryText,
-                        value = "Cameras",
+                        value = activity.getString(R.string.native_cameras),
                         onClick = viewModel::restoreHomeDefaults,
                     ),
                 )
             }
         }
         val homeState = NativeHomeUiState(
-            subtitle = "${snapshot.cameras.size} cameras • ${state.review.counts.unreviewedAlerts} new alerts",
+            subtitle = activity.getString(R.string.native_cameras_new_alerts, snapshot.cameras.size, state.review.counts.unreviewedAlerts),
             tiles = tiles.sortedBy { if (it.kind == NativeHomeTileKind.CAMERA) 0 else 1 },
             quickActions = quickActions,
             // Stage 1 hero: most recent unreviewed alert camera, else the first camera.
@@ -857,23 +859,23 @@ internal class NativeOpahController(
                 val favoriteIndex = state.settings.favoriteCameraNames.indexOf(cameraName)
                 val choices = buildList {
                     if (viewModel.canPlayUsingHttps(camera)) {
-                        add(Triple("https-live", "Play using another connection",
+                        add(Triple("https-live", activity.getString(R.string.native_play_using_another_connection),
                             if (app.opah.tv.playback.isLocalHttpLiveBase(state.activeProfile?.apiBaseUrl))
-                                "This local connection is not encrypted and does not use Frigate account permissions"
-                            else "Use this connection for this viewing session"))
+                                activity.getString(R.string.native_this_local_connection_is_not_encrypted_and_does)
+                            else activity.getString(R.string.native_use_this_connection_for_this_viewing_session)))
                     }
-                    add(Triple("refresh", "Refresh preview", ""))
-                    add(Triple("favorite", if (tile.favorite) "Remove favorite" else "Pin as favorite", ""))
-                    if (favoriteIndex > 0) add(Triple("earlier", "Move favorite earlier", ""))
+                    add(Triple("refresh", activity.getString(R.string.native_refresh_preview), ""))
+                    add(Triple("favorite", if (tile.favorite) activity.getString(R.string.native_remove_favorite) else activity.getString(R.string.native_pin_as_favorite), ""))
+                    if (favoriteIndex > 0) add(Triple("earlier", activity.getString(R.string.native_move_favorite_earlier), ""))
                     if (favoriteIndex >= 0 && favoriteIndex < state.settings.favoriteCameraNames.lastIndex) {
-                        add(Triple("later", "Move favorite later", ""))
+                        add(Triple("later", activity.getString(R.string.native_move_favorite_later), ""))
                     }
                     if (state.snapshot.ptzCameras.containsKey(cameraName)) {
-                        add(Triple("controls", "Camera controls", "Pan, tilt, zoom, and presets"))
+                        add(Triple("controls", activity.getString(R.string.native_camera_controls), activity.getString(R.string.native_pan_tilt_zoom_and_presets)))
                     }
-                    add(Triple("hide", "Hide from Cameras", "You can restore hidden cameras from Cameras"))
+                    add(Triple("hide", activity.getString(R.string.native_hide_from_cameras), activity.getString(R.string.native_you_can_restore_hidden_cameras_from_cameras)))
                 }
-                showChoiceDialog(camera.displayName, "Camera options", choices) { choice ->
+                showChoiceDialog(camera.displayName, activity.getString(R.string.native_camera_options), choices) { choice ->
                     when (choice) {
                         "https-live" -> viewModel.playUsingHttps(camera)
                         "refresh" -> activeHome?.refreshPreview(tile.key)
@@ -882,7 +884,7 @@ internal class NativeOpahController(
                         "later" -> viewModel.moveFavoriteCamera(cameraName, 1)
                         "controls" -> runProtectedAction(
                             PinScope.ADMINISTRATIVE_ACTIONS,
-                            "camera controls",
+                            activity.getString(R.string.native_camera_controls_2),
                         ) { viewModel.openPtzControls(camera) }
                         "hide" -> viewModel.hideCameraFromHome(cameraName)
                     }
@@ -893,18 +895,18 @@ internal class NativeOpahController(
             -> {
                 val favoriteIndex = state.settings.favoriteViewIds.indexOf(tile.key)
                 val choices = buildList {
-                    add(Triple("refresh", "Refresh preview", ""))
-                    add(Triple("favorite", if (tile.favorite) "Remove favorite" else "Pin as favorite", ""))
-                    if (favoriteIndex > 0) add(Triple("earlier", "Move favorite earlier", ""))
+                    add(Triple("refresh", activity.getString(R.string.native_refresh_preview), ""))
+                    add(Triple("favorite", if (tile.favorite) activity.getString(R.string.native_remove_favorite) else activity.getString(R.string.native_pin_as_favorite), ""))
+                    if (favoriteIndex > 0) add(Triple("earlier", activity.getString(R.string.native_move_favorite_earlier), ""))
                     if (favoriteIndex >= 0 && favoriteIndex < state.settings.favoriteViewIds.lastIndex) {
-                        add(Triple("later", "Move favorite later", ""))
+                        add(Triple("later", activity.getString(R.string.native_move_favorite_later), ""))
                     }
-                    add(Triple("monitor", "Start Monitor mode", "Automatically bring important activity forward"))
+                    add(Triple("monitor", activity.getString(R.string.native_start_monitor_mode), activity.getString(R.string.native_automatically_bring_important_activity_forward)))
                     if (tile.kind == NativeHomeTileKind.SAVED_VIEW) {
-                        add(Triple("delete", "Delete saved view", "The cameras themselves are not changed"))
+                        add(Triple("delete", activity.getString(R.string.native_delete_saved_view), activity.getString(R.string.native_the_cameras_themselves_are_not_changed)))
                     }
                 }
-                showChoiceDialog(tile.title, "View options", choices) { choice ->
+                showChoiceDialog(tile.title, activity.getString(R.string.native_view_options), choices) { choice ->
                     when (choice) {
                         "refresh" -> activeHome?.refreshPreview(tile.key)
                         "favorite" -> viewModel.toggleFavoriteView(tile.key)
@@ -916,15 +918,15 @@ internal class NativeOpahController(
                             showCameraGroupChooserDialog(tile.title, tile.cameraNames, preferMonitor = true)
                         }
                         "delete" -> tile.sourceId?.let { viewId ->
-                            runProtectedAction(PinScope.DESTRUCTIVE_ACTIONS, "deleting saved views") {
+                            runProtectedAction(PinScope.DESTRUCTIVE_ACTIONS, activity.getString(R.string.native_deleting_saved_views)) {
                                 viewModel.deleteCameraView(viewId)
                             }
                         }
                     }
                 }
             }
-            NativeHomeTileKind.BIRDSEYE -> showChoiceDialog(tile.title, "View options",
-                listOf(Triple("refresh", "Refresh preview", ""))) { activeHome?.refreshPreview(tile.key) }
+            NativeHomeTileKind.BIRDSEYE -> showChoiceDialog(tile.title, activity.getString(R.string.native_view_options),
+                listOf(Triple("refresh", activity.getString(R.string.native_refresh_preview), ""))) { activeHome?.refreshPreview(tile.key) }
         }
     }
 
@@ -935,9 +937,9 @@ internal class NativeOpahController(
             title = briefing.headline,
             explanation = currentState.briefing.errorMessage ?: briefing.detail,
             choices = listOf(
-                Triple("play", "Play highlights", "${briefing.entries.size} clips play automatically"),
-                Triple("review", "Review as a list", "Open the highlighted activity"),
-                Triple("dismiss", "Dismiss this summary", "It will not be shown again"),
+                Triple("play", activity.getString(R.string.native_play_highlights), activity.getString(R.string.native_clips_play_automatically, briefing.entries.size)),
+                Triple("review", activity.getString(R.string.native_review_as_a_list), activity.getString(R.string.native_open_the_highlighted_activity)),
+                Triple("dismiss", activity.getString(R.string.native_dismiss_this_summary), activity.getString(R.string.native_it_will_not_be_shown_again)),
             ),
         ) { choice ->
             when (choice) {
@@ -981,13 +983,13 @@ internal class NativeOpahController(
             itemAnimator = null
             overScrollMode = View.OVER_SCROLL_NEVER
         }
-        val watchButton = dialogButton("Watch") {
+        val watchButton = dialogButton(activity.getString(R.string.native_watch)) {
             if (selected.size in 2..4) {
                 dialog.dismiss()
                 viewModel.openCameraGroup(title, selected.toList())
             }
         }
-        val monitorButton = dialogButton("Start Monitor mode") {
+        val monitorButton = dialogButton(activity.getString(R.string.native_start_monitor_mode)) {
             if (selected.size in 2..4) {
                 dialog.dismiss()
                 viewModel.startMonitorModeForView(title, selected.toList())
@@ -1010,7 +1012,7 @@ internal class NativeOpahController(
                 NativeRowModel(
                     key = "camera:${camera.name}",
                     title = camera.displayName,
-                    description = if (chosen) "Included in this view" else "Not included",
+                    description = if (chosen) activity.getString(R.string.native_included_in_this_view) else activity.getString(R.string.native_not_included),
                     kind = NativeRowKind.CHOICE,
                     enabled = chosen || selected.size < 4,
                     selected = chosen,
@@ -1055,7 +1057,7 @@ internal class NativeOpahController(
             addView(
                 LinearLayout(activity).apply {
                     gravity = Gravity.END
-                    addView(dialogButton("Cancel") { dialog.dismiss() })
+                    addView(dialogButton(activity.getString(R.string.ha_action_cancel)) { dialog.dismiss() })
                     addView(watchButton)
                     addView(monitorButton)
                 },
@@ -1069,7 +1071,7 @@ internal class NativeOpahController(
         dialog.setOnShowListener {
             dialog.window?.setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             updateChoices()
-            if (preferMonitor) monitorButton.contentDescription = "Start Monitor mode after choosing two to four cameras"
+            if (preferMonitor) monitorButton.contentDescription = activity.getString(R.string.native_start_monitor_mode_after_choosing_two_to_four_ca)
         }
         dialog.show()
     }
@@ -1083,21 +1085,21 @@ internal class NativeOpahController(
         val canSwitch = currentState.snapshot?.capabilities?.supports(FrigateFeature.PROFILE_MODE_SWITCH) == true
         if (!canSwitch || modes.switching) return
         val choices = buildList {
-            add(Triple("__default__", "Default", if (modes.activeMode == null) "Selected" else ""))
+            add(Triple("__default__", activity.getString(R.string.native_default), if (modes.activeMode == null) activity.getString(R.string.native_selected) else ""))
             modes.modes.forEach { mode ->
-                add(Triple(mode.name, mode.displayName, if (modes.activeMode == mode.name) "Selected" else ""))
+                add(Triple(mode.name, mode.displayName, if (modes.activeMode == mode.name) activity.getString(R.string.native_selected) else ""))
             }
-            if (modes.undoAvailable) add(Triple("__undo__", "Undo last mode change", ""))
+            if (modes.undoAvailable) add(Triple("__undo__", activity.getString(R.string.native_undo_last_mode_change), ""))
         }
-        showChoiceDialog("Choose a Mode", "Modes change Frigate behavior", choices) { choice ->
+        showChoiceDialog(activity.getString(R.string.native_choose_a_mode), activity.getString(R.string.native_modes_change_frigate_behavior), choices) { choice ->
             when (choice) {
-                "__default__" -> runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, "Mode changes") {
+                "__default__" -> runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, activity.getString(R.string.native_mode_changes)) {
                     viewModel.switchMode(null)
                 }
-                "__undo__" -> runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, "Mode changes") {
+                "__undo__" -> runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, activity.getString(R.string.native_mode_changes)) {
                     viewModel.undoModeSwitch()
                 }
-                else -> runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, "Mode changes") {
+                else -> runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, activity.getString(R.string.native_mode_changes)) {
                     viewModel.switchMode(choice)
                 }
             }
@@ -1112,8 +1114,8 @@ internal class NativeOpahController(
         ) {
             showProtectedContentGate(
                 surfaceKey = "activity-tools",
-                title = "Activity tools are locked",
-                description = "Enter the Opah PIN to use history and search on this TV",
+                title = activity.getString(R.string.native_activity_tools_are_locked),
+                description = activity.getString(R.string.native_enter_the_opah_pin_to_use_history_and_search_on),
             )
             return
         }
@@ -1139,14 +1141,14 @@ internal class NativeOpahController(
         val rows = buildList {
             visibleItems.forEach { item -> add(reviewRow("activity:item", item, state, visibleItemIds)) }
             if (!state.review.queueActive && (state.review.hasMore || state.review.loadingMore)) {
-                add(action("activity:load-more", if (state.review.loadingMore) "Loading more activity" else "Load more activity",
+                add(action("activity:load-more", if (state.review.loadingMore) activity.getString(R.string.native_loading_more_activity) else activity.getString(R.string.native_load_more_activity),
                     enabled = !state.review.loadingMore) { viewModel.loadMoreReview() })
             }
         }
         val details = visibleItems.associate { item ->
             val objectLabel = (item.objects + item.audio).distinct().take(4)
                 .joinToString(", ") { it.replace('_', ' ').replaceFirstChar(Char::uppercase) }
-                .ifBlank { "Camera activity" }
+                .ifBlank { activity.getString(R.string.native_camera_activity) }
             val relative = DateUtils.getRelativeTimeSpanString(
                 (item.startTime * 1_000.0).toLong(),
                 System.currentTimeMillis(),
@@ -1154,7 +1156,7 @@ internal class NativeOpahController(
             ).toString()
             val actions = buildList {
                 state.review.actionErrorFor(item.id)?.takeIf { it.canRetry }?.let { failure ->
-                    add(action("activity:detail:retry:${item.id}", "Retry", failure.message,
+                    add(action("activity:detail:retry:${item.id}", activity.getString(R.string.native_retry), failure.message,
                         enabled = !state.review.hasPendingWrite()) {
                         retryReviewAction(item, failure)
                     })
@@ -1162,15 +1164,15 @@ internal class NativeOpahController(
                 add(
                     action(
                         "activity:detail:play:${item.id}",
-                        "Play recording",
+                        activity.getString(R.string.native_play_recording),
                         enabled = item.recordingAvailable != false,
                     ) { viewModel.playReview(item, visibleActivityItemIds = visibleItemIds) },
                 )
                 add(
                     action(
                         "activity:detail:reviewed:${item.id}",
-                        if (item.hasBeenReviewed) "Mark unreviewed" else "Mark reviewed",
-                        value = if (item.hasBeenReviewed) "Reviewed" else "New",
+                        if (item.hasBeenReviewed) activity.getString(R.string.native_mark_unreviewed) else activity.getString(R.string.native_mark_reviewed),
+                        value = if (item.hasBeenReviewed) activity.getString(R.string.native_reviewed) else activity.getString(R.string.native_new_2),
                         enabled = !state.review.hasPendingWrite(),
                     ) { viewModel.setReviewReviewed(item, !item.hasBeenReviewed) },
                 )
@@ -1179,11 +1181,11 @@ internal class NativeOpahController(
                     add(
                         action(
                             "activity:detail:save:${item.id}",
-                            if (saved) "Recording saved" else "Save recording",
+                            if (saved) activity.getString(R.string.native_recording_saved) else activity.getString(R.string.native_save_recording),
                             enabled = !saved && !state.review.hasPendingWrite(),
                             selected = saved,
                         ) {
-                            runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, "saving recordings") {
+                            runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, activity.getString(R.string.native_saving_recordings)) {
                                 viewModel.saveReviewClip(item)
                             }
                         },
@@ -1195,8 +1197,8 @@ internal class NativeOpahController(
                         add(
                             action(
                                 "activity:detail:save-all:${item.id}",
-                                "Save all camera angles",
-                                "Choose cameras covering the same moment",
+                                activity.getString(R.string.native_save_all_camera_angles),
+                                activity.getString(R.string.native_choose_cameras_covering_the_same_moment),
                                 enabled = !state.review.hasPendingWrite(),
                             ) { showSaveAllAnglesDialog(item) },
                         )
@@ -1204,7 +1206,7 @@ internal class NativeOpahController(
                 }
                 if (state.snapshot?.capabilities?.supports(FrigateFeature.SEMANTIC_SEARCH) == true &&
                     item.activitySimilaritySeed() != null) {
-                    add(action("activity:detail:similar:${item.id}", "Find similar activity") {
+                    add(action("activity:detail:similar:${item.id}", activity.getString(R.string.native_find_similar_activity)) {
                         if (viewModel.findSimilarActivity(item)) {
                             activitySearchDraftFilters = null
                             activityPage = NativeActivityPage.SEARCH
@@ -1214,9 +1216,9 @@ internal class NativeOpahController(
                 }
             }
             val body = buildList {
-                item.zones.takeIf(List<String>::isNotEmpty)?.let { add("Zones: ${it.joinToString { zone -> zone.humanize() }}") }
+                item.zones.takeIf(List<String>::isNotEmpty)?.let { add(activity.getString(R.string.native_zones, it.joinToString { zone -> zone.humanize() })) }
                 item.summary?.shortSummary?.takeIf(String::isNotBlank)?.let(::add)
-                add(if (item.hasBeenReviewed) "Reviewed" else "Not reviewed")
+                add(if (item.hasBeenReviewed) activity.getString(R.string.native_reviewed) else activity.getString(R.string.native_not_reviewed))
             }.joinToString(" • ")
             "activity:item:${item.id}" to NativeBrowserDetail(
                 key = item.id,
@@ -1228,18 +1230,18 @@ internal class NativeOpahController(
                 actions = actions,
             )
         }
-        val pageLabel = if (reviewed) "Reviewed" else "New"
+        val pageLabel = if (reviewed) activity.getString(R.string.native_reviewed) else activity.getString(R.string.native_new_2)
         val count = visibleItems.size
         showMediaBrowser(
             surfaceKey = "activity:${if (reviewed) "reviewed" else "new"}",
             state = NativeBrowserUiState(
-                title = "Activity",
+                title = activity.getString(R.string.native_activity_title),
                 subtitle = when {
-                    state.review.loading -> "Loading activity"
+                    state.review.loading -> activity.getString(R.string.native_loading_activity)
                     state.review.errorMessage != null -> state.review.errorMessage
-                    state.review.queueActive -> "${state.review.queueTitle} • $count ${if (count == 1) "item" else "items"} in this review"
-                    state.review.queueCompleted -> "Review complete"
-                    else -> "$count ${pageLabel.lowercase()} ${if (count == 1) "item" else "items"} • ${state.review.filters.timeRange.displayName}"
+                    state.review.queueActive -> activity.getString(R.string.native_in_this_review, state.review.queueTitle, count, if (count == 1) activity.getString(R.string.native_item) else activity.getString(R.string.native_items))
+                    state.review.queueCompleted -> activity.getString(R.string.native_review_complete)
+                    else -> "$count ${pageLabel.lowercase()} ${if (count == 1) activity.getString(R.string.native_item) else activity.getString(R.string.native_items)} • ${activity.getString(state.review.filters.timeRange.displayNameRes)}"
                 },
                 tabs = activityTabs(state),
                 tools = activityTools(state),
@@ -1249,11 +1251,11 @@ internal class NativeOpahController(
                 // The first load may begin after this render's state snapshot was collected.
                 loading = state.review.loading || (!state.review.loadedOnce &&
                     (viewModel.state.value.review.loading || viewModel.state.value.review.loadedOnce)),
-                emptyTitle = if (state.review.loading) "Loading activity" else "No ${pageLabel.lowercase()} activity",
+                emptyTitle = if (state.review.loading) activity.getString(R.string.native_loading_activity) else activity.getString(R.string.native_no_activity, pageLabel.lowercase()),
                 emptyBody = if (reviewed) {
-                    "Activity you review or finish playing will appear here"
+                    activity.getString(R.string.native_activity_you_review_or_finish_playing_will_appea)
                 } else {
-                    "New camera activity will appear here"
+                    activity.getString(R.string.native_new_camera_activity_will_appear_here)
                 },
             ),
         )
@@ -1263,11 +1265,11 @@ internal class NativeOpahController(
         if (error.itemId != item.id) return
         when (error.action) {
             ReviewAction.MARK_REVIEWED -> viewModel.setReviewReviewed(item, error.reviewed)
-            ReviewAction.SAVE_CLIP -> runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, "saving recordings") {
+            ReviewAction.SAVE_CLIP -> runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, activity.getString(R.string.native_saving_recordings)) {
                 viewModel.saveReviewClip(item)
             }
             ReviewAction.SAVE_ALL_ANGLES -> if (error.cameraNames.isEmpty()) showSaveAllAnglesDialog(item) else {
-                runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, "saving recordings") {
+                runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, activity.getString(R.string.native_saving_recordings)) {
                     viewModel.saveReviewAllAngles(item, error.cameraNames)
                 }
             }
@@ -1305,13 +1307,13 @@ internal class NativeOpahController(
         }
         handlers["activity:filter"] = ::showActivityFilterActions
         return buildList {
-            add(page("activity:page:new", "New", NativeActivityPage.NEW))
-            add(page("activity:page:reviewed", "Reviewed", NativeActivityPage.REVIEWED))
-            add(page("activity:page:history", "History", NativeActivityPage.HISTORY))
-            add(page("activity:page:search", "Search", NativeActivityPage.SEARCH))
+            add(page("activity:page:new", activity.getString(R.string.native_new_2), NativeActivityPage.NEW))
+            add(page("activity:page:reviewed", activity.getString(R.string.native_reviewed), NativeActivityPage.REVIEWED))
+            add(page("activity:page:history", activity.getString(R.string.native_history), NativeActivityPage.HISTORY))
+            add(page("activity:page:search", activity.getString(R.string.native_search), NativeActivityPage.SEARCH))
             add(page(
                 "activity:page:motion",
-                "Motion",
+                activity.getString(R.string.native_motion),
                 NativeActivityPage.MOTION,
                 state.snapshot?.capabilities?.supports(FrigateFeature.MOTION_SEARCH) == true,
             ))
@@ -1321,30 +1323,30 @@ internal class NativeOpahController(
     private fun activityTools(state: Phase0UiState): List<NativeBrowserTool> = when {
         state.review.queueActive && activityPage in listOf(NativeActivityPage.NEW, NativeActivityPage.REVIEWED) -> {
             handlers["activity:leave-queue"] = { viewModel.endReviewQueue(); viewModel.loadReview() }
-            listOf(NativeBrowserTool("activity:leave-queue", "All activity", "Leave this review"))
+            listOf(NativeBrowserTool("activity:leave-queue", activity.getString(R.string.native_all_activity), activity.getString(R.string.native_leave_this_review)))
         }
         else -> when (activityPage) {
         NativeActivityPage.NEW -> {
             val count = state.review.unreviewedShownActivity().size
             handlers["activity:mark-all"] = { showMarkShownActivityReviewedConfirmation(count) }
             listOf(
-                NativeBrowserTool("activity:filter", "Filter", state.review.filters.summaryWithoutStatus()),
+                NativeBrowserTool("activity:filter", activity.getString(R.string.native_filter), state.review.filters.summaryWithoutStatus()),
                 NativeBrowserTool(
                     "activity:mark-all",
-                    if (state.review.markingAllReviewed) "Saving" else "Mark all reviewed",
-                    if (count > 0) "$count new" else "Caught up",
+                    if (state.review.markingAllReviewed) activity.getString(R.string.native_saving) else activity.getString(R.string.native_mark_all_reviewed),
+                    if (count > 0) activity.getString(R.string.native_new, count) else activity.getString(R.string.native_caught_up),
                     enabled = count > 0 && !state.review.hasPendingWrite(),
                     primary = true,
                 ),
-                NativeBrowserTool("activity:refresh", "Refresh", enabled = !state.review.loading),
+                NativeBrowserTool("activity:refresh", activity.getString(R.string.native_refresh), enabled = !state.review.loading),
             )
         }
         NativeActivityPage.REVIEWED -> listOf(
-            NativeBrowserTool("activity:filter", "Filter", state.review.filters.summaryWithoutStatus()),
-            NativeBrowserTool("activity:refresh", "Refresh", enabled = !state.review.loading),
+            NativeBrowserTool("activity:filter", activity.getString(R.string.native_filter), state.review.filters.summaryWithoutStatus()),
+            NativeBrowserTool("activity:refresh", activity.getString(R.string.native_refresh), enabled = !state.review.loading),
         )
         NativeActivityPage.HISTORY -> listOf(
-            NativeBrowserTool("activity:refresh", "Refresh", enabled = !state.history.loading),
+            NativeBrowserTool("activity:refresh", activity.getString(R.string.native_refresh), enabled = !state.history.loading),
         )
         NativeActivityPage.SEARCH -> emptyList()
         NativeActivityPage.MOTION -> emptyList()
@@ -1356,23 +1358,23 @@ internal class NativeOpahController(
         val selected = filters.severity
         val unreviewedShownCount = currentState.review.unreviewedShownActivity().size
         showChoiceDialog(
-            "Show activity",
-            "Choose the activity type, camera, object, area, and time",
+            activity.getString(R.string.native_show_activity),
+            activity.getString(R.string.native_choose_the_activity_type_camera_object_area_and),
             buildList {
-                add(Triple("alerts", "Alerts", if (selected == app.opah.tv.data.model.ReviewSeverity.ALERT) "Selected" else ""))
-                add(Triple("detections", "Detections", if (selected == app.opah.tv.data.model.ReviewSeverity.DETECTION) "Selected" else ""))
-                add(Triple("motion", "Significant motion", if (selected == app.opah.tv.data.model.ReviewSeverity.SIGNIFICANT_MOTION) "Selected" else ""))
-                add(Triple("all", "All activity", if (selected == null) "Selected" else ""))
-                add(Triple("camera", "Camera", filters.camera?.let { cameraDisplayName(it, currentState) } ?: "All cameras"))
-                add(Triple("label", "Object", filters.label?.humanize() ?: "All objects"))
-                add(Triple("zone", "Area", filters.zone?.humanize() ?: "All areas"))
-                add(Triple("time", "Time", filters.timeRange.displayName))
-                add(Triple("clear", "Clear detailed filters", "Keep the selected activity type"))
+                add(Triple("alerts", activity.getString(R.string.native_alerts), if (selected == app.opah.tv.data.model.ReviewSeverity.ALERT) activity.getString(R.string.native_selected) else ""))
+                add(Triple("detections", activity.getString(R.string.native_detections), if (selected == app.opah.tv.data.model.ReviewSeverity.DETECTION) activity.getString(R.string.native_selected) else ""))
+                add(Triple("motion", activity.getString(R.string.native_significant_motion), if (selected == app.opah.tv.data.model.ReviewSeverity.SIGNIFICANT_MOTION) activity.getString(R.string.native_selected) else ""))
+                add(Triple("all", activity.getString(R.string.native_all_activity), if (selected == null) activity.getString(R.string.native_selected) else ""))
+                add(Triple("camera", activity.getString(R.string.native_camera), filters.camera?.let { cameraDisplayName(it, currentState) } ?: activity.getString(R.string.native_all_cameras)))
+                add(Triple("label", activity.getString(R.string.native_object), filters.label?.humanize() ?: activity.getString(R.string.native_all_objects)))
+                add(Triple("zone", activity.getString(R.string.native_area), filters.zone?.humanize() ?: activity.getString(R.string.native_all_areas)))
+                add(Triple("time", activity.getString(R.string.native_time), activity.getString(filters.timeRange.displayNameRes)))
+                add(Triple("clear", activity.getString(R.string.native_clear_detailed_filters), activity.getString(R.string.native_keep_the_selected_activity_type)))
                 if (unreviewedShownCount > 0 && !currentState.review.queueActive) {
-                    add(Triple("queue", "Review all new activity", "$unreviewedShownCount items"))
+                    add(Triple("queue", activity.getString(R.string.native_review_all_new_activity), activity.getString(R.string.native_items_2, unreviewedShownCount)))
                 }
                 if (currentState.review.hasMore && !currentState.review.loadingMore) {
-                    add(Triple("more", "Load more", "More activity is available"))
+                    add(Triple("more", activity.getString(R.string.native_load_more), activity.getString(R.string.native_more_activity_is_available)))
                 }
             },
         ) { choice ->
@@ -1407,11 +1409,11 @@ internal class NativeOpahController(
     private fun showMarkShownActivityReviewedConfirmation(count: Int) {
         if (count <= 0 || currentState.review.hasPendingWrite()) return
         showChoiceDialog(
-            title = "Mark $count ${if (count == 1) "item" else "items"} reviewed?",
-            explanation = "This updates the new activity currently shown in Frigate",
+            title = activity.getString(R.string.native_mark_reviewed_2, count, if (count == 1) activity.getString(R.string.native_item) else activity.getString(R.string.native_items)),
+            explanation = activity.getString(R.string.native_this_updates_the_new_activity_currently_shown_in),
             choices = listOf(
-                Triple("cancel", "Keep as new", "Nothing changes"),
-                Triple("confirm", "Mark reviewed", "You can change individual items later"),
+                Triple("cancel", activity.getString(R.string.native_keep_as_new), activity.getString(R.string.native_nothing_changes)),
+                Triple("confirm", activity.getString(R.string.native_mark_reviewed), activity.getString(R.string.native_you_can_change_individual_items_later)),
             ),
         ) { choice ->
             if (choice == "confirm") viewModel.markAllShownActivityReviewed()
@@ -1420,33 +1422,33 @@ internal class NativeOpahController(
 
     private fun showReviewCameraFilter() {
         val selected = currentState.review.filters.camera
-        val choices = listOf(Triple("__all__", "All cameras", if (selected == null) "Selected" else "")) +
+        val choices = listOf(Triple("__all__", activity.getString(R.string.native_all_cameras), if (selected == null) activity.getString(R.string.native_selected) else "")) +
             currentState.snapshot?.cameras.orEmpty().map { camera ->
-                Triple(camera.name, camera.displayName, if (selected == camera.name) "Selected" else "")
+                Triple(camera.name, camera.displayName, if (selected == camera.name) activity.getString(R.string.native_selected) else "")
             }
-        showChoiceDialog("Choose camera", "Only show activity from one camera", choices) { value ->
+        showChoiceDialog(activity.getString(R.string.native_choose_camera), activity.getString(R.string.native_only_show_activity_from_one_camera), choices) { value ->
             viewModel.applyReviewFilters(currentState.review.filters.copy(camera = value.takeUnless { it == "__all__" }))
         }
     }
 
     private fun showReviewLabelFilter() {
         val selected = currentState.review.filters.label
-        val choices = listOf(Triple("__all__", "All objects", if (selected == null) "Selected" else "")) +
+        val choices = listOf(Triple("__all__", activity.getString(R.string.native_all_objects), if (selected == null) activity.getString(R.string.native_selected) else "")) +
             currentState.review.knownLabels.sorted().map { label ->
-                Triple(label, label.humanize(), if (selected == label) "Selected" else "")
+                Triple(label, label.humanize(), if (selected == label) activity.getString(R.string.native_selected) else "")
             }
-        showChoiceDialog("Choose object", "Filter using object labels already seen by this TV", choices) { value ->
+        showChoiceDialog(activity.getString(R.string.native_choose_object), activity.getString(R.string.native_filter_using_object_labels_already_seen_by_this), choices) { value ->
             viewModel.applyReviewFilters(currentState.review.filters.copy(label = value.takeUnless { it == "__all__" }))
         }
     }
 
     private fun showReviewZoneFilter() {
         val selected = currentState.review.filters.zone
-        val choices = listOf(Triple("__all__", "All areas", if (selected == null) "Selected" else "")) +
+        val choices = listOf(Triple("__all__", activity.getString(R.string.native_all_areas), if (selected == null) activity.getString(R.string.native_selected) else "")) +
             currentState.review.knownZones.sorted().map { zone ->
-                Triple(zone, zone.humanize(), if (selected == zone) "Selected" else "")
+                Triple(zone, zone.humanize(), if (selected == zone) activity.getString(R.string.native_selected) else "")
             }
-        showChoiceDialog("Choose area", "Filter using Frigate zones already seen by this TV", choices) { value ->
+        showChoiceDialog(activity.getString(R.string.native_choose_area), activity.getString(R.string.native_filter_using_frigate_zones_already_seen_by_this), choices) { value ->
             viewModel.applyReviewFilters(currentState.review.filters.copy(zone = value.takeUnless { it == "__all__" }))
         }
     }
@@ -1454,10 +1456,10 @@ internal class NativeOpahController(
     private fun showReviewTimeFilter() {
         val selected = currentState.review.filters.timeRange
         showChoiceDialog(
-            "Choose recent period",
-            "How far back Activity should look",
+            activity.getString(R.string.native_choose_recent_period),
+            activity.getString(R.string.native_how_far_back_activity_should_look),
             ReviewTimeRange.entries.map { range ->
-                Triple(range.name, range.displayName, if (selected == range) "Selected" else "")
+                Triple(range.name, activity.getString(range.displayNameRes), if (selected == range) activity.getString(R.string.native_selected) else "")
             },
         ) { value ->
             viewModel.applyReviewFilters(currentState.review.filters.copy(timeRange = ReviewTimeRange.valueOf(value)))
@@ -1473,33 +1475,33 @@ internal class NativeOpahController(
             add(
                 Triple(
                     "__save__",
-                    "Save ${selected.size} ${if (selected.size == 1) "angle" else "angles"}",
+                    activity.getString(R.string.native_save, selected.size, if (selected.size == 1) activity.getString(R.string.native_angle) else activity.getString(R.string.native_angles)),
                     selected.joinToString(" • ") { displayNames[it] ?: it },
                 ),
             )
             cameras.forEach { camera ->
                 if (camera.name == item.camera) {
-                    add(Triple("required:${camera.name}", camera.displayName, "Current camera • always included"))
+                    add(Triple("required:${camera.name}", camera.displayName, activity.getString(R.string.native_current_camera_always_included)))
                 } else {
                     add(
                         Triple(
                             "camera:${camera.name}",
                             camera.displayName,
-                            if (camera.name in selected) "Included • select to remove" else "Not included • select to add",
+                            if (camera.name in selected) activity.getString(R.string.native_included_select_to_remove) else activity.getString(R.string.native_not_included_select_to_add),
                         ),
                     )
                 }
             }
         }
         showChoiceDialog(
-            "Save all angles",
-            "Choose cameras covering the same moment",
+            activity.getString(R.string.native_save_all_angles),
+            activity.getString(R.string.native_choose_cameras_covering_the_same_moment),
             choices,
         ) { choice ->
             when {
                 choice == "__save__" -> runProtectedAction(
                     PinScope.ADMINISTRATIVE_ACTIONS,
-                    "saving recordings",
+                    activity.getString(R.string.native_saving_recordings),
                 ) { viewModel.saveReviewAllAngles(item, selected) }
                 choice.startsWith("camera:") -> {
                     val cameraName = choice.removePrefix("camera:")
@@ -1516,7 +1518,7 @@ internal class NativeOpahController(
     private fun showActivityHistory(state: Phase0UiState) {
         if (!state.history.loadedOnce && !state.history.loading) viewModel.loadHistory()
         val cameraName = state.history.cameraName
-        val cameraLabel = cameraName?.let { cameraDisplayName(it, state) } ?: "Camera"
+        val cameraLabel = cameraName?.let { cameraDisplayName(it, state) } ?: activity.getString(R.string.native_camera)
         val hourStart = state.history.hourStartSeconds
         val slots = if (hourStart != null) {
             historySlots(hourStart, state.history.segments, System.currentTimeMillis() / 1_000.0)
@@ -1528,8 +1530,8 @@ internal class NativeOpahController(
             action(
                 key = key,
                 title = "${formatTime(slot.startTime)}–${formatTime(slot.endTime)}",
-                description = if (slot.available) "Recording available" else "No recording in this period",
-                value = if (slot.available) "Play" else "Unavailable",
+                description = if (slot.available) activity.getString(R.string.native_recording_available) else activity.getString(R.string.native_no_recording_in_this_period),
+                value = if (slot.available) activity.getString(R.string.native_play) else activity.getString(R.string.native_unavailable),
                 enabled = slot.available,
             ) { viewModel.playHistorySlot(slot) }
         }
@@ -1542,11 +1544,11 @@ internal class NativeOpahController(
                 key = key,
                 title = cameraLabel,
                 subtitle = "${formatDate(slot.startTime)} • ${formatTime(slot.startTime)}–${formatTime(slot.endTime)}",
-                body = if (slot.available) "Recording available • ${motion.toInt()} motion points" else "Frigate reported no recording for this period",
+                body = if (slot.available) activity.getString(R.string.native_recording_available_motion_points, motion.toInt()) else activity.getString(R.string.native_frigate_reported_no_recording_for_this_period),
                 actions = buildList {
-                    add(action("$key:play", "Play this period", enabled = slot.available) { viewModel.playHistorySlot(slot) })
+                    add(action("$key:play", activity.getString(R.string.native_play_this_period), enabled = slot.available) { viewModel.playHistorySlot(slot) })
                     if (cameraName != null && slot.available) {
-                        add(action("$key:motion", "Find motion near here") {
+                        add(action("$key:motion", activity.getString(R.string.native_find_motion_near_here)) {
                             viewModel.startMotionSearch(cameraName, slot.startTime)
                             activityPage = NativeActivityPage.MOTION
                             render(currentState)
@@ -1562,28 +1564,28 @@ internal class NativeOpahController(
         showMediaBrowser(
             "activity:history",
             NativeBrowserUiState(
-                title = "Activity",
+                title = activity.getString(R.string.native_activity_title),
                 subtitle = when {
-                    state.history.loading -> "Loading recording history"
+                    state.history.loading -> activity.getString(R.string.native_loading_recording_history)
                     state.history.errorMessage != null -> state.history.errorMessage
                     hourStart != null -> "$cameraLabel • ${formatDate(hourStart)} • ${formatTime(hourStart)}"
-                    else -> "Choose a camera to browse recordings"
+                    else -> activity.getString(R.string.native_choose_a_camera_to_browse_recordings)
                 },
                 tabs = activityTabs(state),
                 tools = listOf(
-                    NativeBrowserTool("activity:history:camera", "Camera", cameraLabel, field = true),
-                    NativeBrowserTool("activity:history:date", "Date & time", enabled = !state.history.loading),
-                    NativeBrowserTool("activity:history:earlier", "Earlier", enabled = !state.history.loading),
-                    NativeBrowserTool("activity:history:later", "Later", enabled = !state.history.loading &&
+                    NativeBrowserTool("activity:history:camera", activity.getString(R.string.native_camera), cameraLabel, field = true),
+                    NativeBrowserTool("activity:history:date", activity.getString(R.string.native_date_time), enabled = !state.history.loading),
+                    NativeBrowserTool("activity:history:earlier", activity.getString(R.string.native_earlier), enabled = !state.history.loading),
+                    NativeBrowserTool("activity:history:later", activity.getString(R.string.native_later), enabled = !state.history.loading &&
                         hourStart != null && hourStart + 3_600.0 <= System.currentTimeMillis() / 1_000.0),
-                    NativeBrowserTool("activity:refresh", "Refresh", enabled = !state.history.loading),
+                    NativeBrowserTool("activity:refresh", activity.getString(R.string.native_refresh), enabled = !state.history.loading),
                 ),
                 rows = rows,
                 details = details,
                 loading = state.history.loading || (!state.history.loadedOnce &&
                     (viewModel.state.value.history.loading || viewModel.state.value.history.loadedOnce)),
-                emptyTitle = if (state.history.loading) "Loading history" else "No recording periods found",
-                emptyBody = "Choose another camera or hour",
+                emptyTitle = if (state.history.loading) activity.getString(R.string.native_loading_history) else activity.getString(R.string.native_no_recording_periods_found),
+                emptyBody = activity.getString(R.string.native_choose_another_camera_or_hour),
             ),
         )
     }
@@ -1591,9 +1593,9 @@ internal class NativeOpahController(
     private fun showHistoryCameraChoices() {
         val cameras = currentState.snapshot?.cameras.orEmpty()
         showChoiceDialog(
-            "History camera",
-            "Choose which camera recording history to browse",
-            cameras.map { camera -> Triple(camera.name, camera.displayName, if (camera.name == currentState.history.cameraName) "Selected" else "") },
+            activity.getString(R.string.native_history_camera),
+            activity.getString(R.string.native_choose_which_camera_recording_history_to_browse),
+            cameras.map { camera -> Triple(camera.name, camera.displayName, if (camera.name == currentState.history.cameraName) activity.getString(R.string.native_selected) else "") },
         ) { cameraName -> viewModel.loadHistory(cameraName) }
     }
 
@@ -1611,21 +1613,21 @@ internal class NativeOpahController(
             historyDateChoices((it * 1_000).toLong(), now, zone).firstOrNull()
         }
         val choices = buildList {
-            if (dates.first() != today) add(Triple("today", "Today", "Jump to today's recordings"))
+            if (dates.first() != today) add(Triple("today", activity.getString(R.string.native_today), activity.getString(R.string.native_jump_to_today_s_recordings)))
             dates.forEach { day ->
                 val label = when (day) {
-                    today -> "Today"
-                    yesterday -> "Yesterday"
+                    today -> activity.getString(R.string.native_today)
+                    yesterday -> activity.getString(R.string.native_yesterday)
                     else -> DateFormat.getDateInstance(DateFormat.FULL).apply { timeZone = zone }.format(Date(day))
                 }
-                add(Triple("history:date:$day", label, if (day == selectedDate) "Selected date" else "Choose an hour"))
+                add(Triple("history:date:$day", label, if (day == selectedDate) activity.getString(R.string.native_selected_date) else activity.getString(R.string.native_choose_an_hour)))
             }
             if (shiftHistoryDate(dates.last(), -1, zone) >= 0L) {
-                add(Triple("older", "Earlier dates", "Previous seven days"))
+                add(Triple("older", activity.getString(R.string.native_earlier_dates), activity.getString(R.string.native_previous_seven_days)))
             }
-            if (dates.first() != today) add(Triple("newer", "More recent dates", "Next seven days"))
+            if (dates.first() != today) add(Triple("newer", activity.getString(R.string.native_more_recent_dates), activity.getString(R.string.native_next_seven_days)))
         }
-        showChoiceDialog("Recording date", "Choose a date in ${zone.id.replace('_', ' ')}", choices) { choice ->
+        showChoiceDialog(activity.getString(R.string.native_recording_date), activity.getString(R.string.native_choose_a_date_in, zone.id.replace('_', ' ')), choices) { choice ->
             when (choice) {
                 "today" -> showHistoryHourChoices(today)
                 "older" -> showHistoryDateChoices(shiftHistoryDate(dates.last(), -1, zone))
@@ -1640,10 +1642,10 @@ internal class NativeOpahController(
         val hours = historyHourChoices(dayMillis, System.currentTimeMillis(), zone)
         val date = DateFormat.getDateInstance(DateFormat.FULL).apply { timeZone = zone }.format(Date(dayMillis))
         showChoiceDialog(
-            "Recording time",
+            activity.getString(R.string.native_recording_time),
             "$date • ${zone.id.replace('_', ' ')}",
             hours.map { hour -> Triple("history:hour:${hour.startMillis}", hour.label, hour.zoneLabel) } +
-                Triple("date", "Choose another date", "Return to dates"),
+                Triple("date", activity.getString(R.string.native_choose_another_date), activity.getString(R.string.native_return_to_dates)),
         ) { choice ->
             if (choice == "date") {
                 showHistoryDateChoices(dayMillis)
@@ -1669,7 +1671,7 @@ internal class NativeOpahController(
                 key = key,
                 title = cameraDisplayName(event.camera, state),
                 description = "${event.label.humanize()} • ${formatDateTime(event.startTime)}",
-                value = if (event.hasClip) "Play" else "Details",
+                value = if (event.hasClip) activity.getString(R.string.native_play) else activity.getString(R.string.native_details),
                 thumbnail = NativeThumbnailRequest(NativeThumbnailKind.SEARCH, event.id),
             ) {
                 if (event.hasClip) viewModel.playSearchEvent(event) else activeBrowser?.focusDetailActions()
@@ -1684,13 +1686,13 @@ internal class NativeOpahController(
                 body = buildList {
                     event.subLabel?.takeIf(String::isNotBlank)?.let { add(it.humanize()) }
                     event.description?.takeIf(String::isNotBlank)?.let(::add)
-                    if (event.zones.isNotEmpty()) add("Zones: ${event.zones.joinToString { it.humanize() }}")
-                    event.recognizedLicensePlate?.let { add("Plate: $it") }
+                    if (event.zones.isNotEmpty()) add(activity.getString(R.string.native_zones, event.zones.joinToString { it.humanize() }))
+                    event.recognizedLicensePlate?.let { add(activity.getString(R.string.native_plate, it)) }
                 }.joinToString(" • "),
                 thumbnail = NativeThumbnailRequest(NativeThumbnailKind.SEARCH, event.id),
                 actions = listOf(
-                    action("$key:play", "Play recording", enabled = event.hasClip) { viewModel.playSearchEvent(event) },
-                    action("$key:history", "Open recording history") {
+                    action("$key:play", activity.getString(R.string.native_play_recording), enabled = event.hasClip) { viewModel.playSearchEvent(event) },
+                    action("$key:history", activity.getString(R.string.native_open_recording_history)) {
                         viewModel.openHistoryAt(event.camera, event.startTime)
                         activityPage = NativeActivityPage.HISTORY
                         render(currentState)
@@ -1708,8 +1710,8 @@ internal class NativeOpahController(
             add(
                 NativeBrowserTool(
                     key = "activity:search:query",
-                    label = "Search activity",
-                    value = search.searchDescription.ifBlank { "Describe what you want to find" },
+                    label = activity.getString(R.string.native_search_activity),
+                    value = search.searchDescription(activity).ifBlank { activity.getString(R.string.native_describe_what_you_want_to_find) },
                     field = true,
                     primary = true,
                 ),
@@ -1717,12 +1719,12 @@ internal class NativeOpahController(
             add(
                 NativeBrowserTool(
                     "activity:search:filters",
-                    if (filterCount == 0) "Filters" else "Filters ($filterCount)",
+                    if (filterCount == 0) activity.getString(R.string.native_filters) else activity.getString(R.string.native_filters_2, filterCount),
                 ),
             )
-            add(NativeBrowserTool("activity:search:suggestions", "Ideas"))
+            add(NativeBrowserTool("activity:search:suggestions", activity.getString(R.string.native_ideas)))
             if (state.settings.recentActivitySearches.isNotEmpty()) {
-                add(NativeBrowserTool("activity:search:recent", "Recent"))
+                add(NativeBrowserTool("activity:search:recent", activity.getString(R.string.native_recent)))
             }
         } else {
             emptyList()
@@ -1731,8 +1733,8 @@ internal class NativeOpahController(
             listOf(
                 action(
                     "activity:search:more",
-                    if (search.loadingMore) "Loading more results" else "Load more results",
-                    "Continue this search",
+                    if (search.loadingMore) activity.getString(R.string.native_loading_more_results) else activity.getString(R.string.native_load_more_results),
+                    activity.getString(R.string.native_continue_this_search),
                     enabled = !search.loadingMore,
                 ) { viewModel.loadMoreActivitySearch() },
             )
@@ -1744,33 +1746,33 @@ internal class NativeOpahController(
             mapOf(
                 "activity:search:more" to NativeBrowserDetail(
                     key = "search-more",
-                    title = "More results",
-                    subtitle = "Continue the current search",
+                    title = activity.getString(R.string.native_more_results),
+                    subtitle = activity.getString(R.string.native_continue_the_current_search),
                 ),
             )
         } else {
             emptyMap()
         }
         val unavailableMessage = when (capability?.availability) {
-            FrigateCapabilityAvailability.NOT_CONFIGURED -> "Activity search is not turned on in Frigate"
-            FrigateCapabilityAvailability.NOT_PERMITTED -> "This Frigate account cannot use activity search"
-            FrigateCapabilityAvailability.NOT_SUPPORTED -> "This Frigate server does not offer activity search"
-            else -> "Activity search is not available from this server"
+            FrigateCapabilityAvailability.NOT_CONFIGURED -> activity.getString(R.string.native_activity_search_is_not_turned_on_in_frigate)
+            FrigateCapabilityAvailability.NOT_PERMITTED -> activity.getString(R.string.native_this_frigate_account_cannot_use_activity_search)
+            FrigateCapabilityAvailability.NOT_SUPPORTED -> activity.getString(R.string.native_this_frigate_server_does_not_offer_activity_sear)
+            else -> activity.getString(R.string.native_activity_search_is_not_available_from_this_serve)
         }
         showMediaBrowser(
             "activity:search",
             NativeBrowserUiState(
-                title = "Activity",
+                title = activity.getString(R.string.native_activity_title),
                 subtitle = when {
                     !available -> unavailableMessage
-                    search.searching -> if (search.isSimilaritySearch) "Finding similar activity" else "Searching Frigate"
+                    search.searching -> if (search.isSimilaritySearch) activity.getString(R.string.native_finding_similar_activity) else activity.getString(R.string.native_searching_frigate)
                     search.errorMessage != null -> search.errorMessage
                     search.searchedOnce -> buildString {
-                        append("${search.results.size} ${if (search.results.size == 1) "result" else "results"}")
-                        append(if (search.isSimilaritySearch) " • ${search.searchDescription}" else " for ${search.query.ifBlank { "activity" }}")
+                        append("${search.results.size} ${if (search.results.size == 1) activity.getString(R.string.native_result) else activity.getString(R.string.native_results)}")
+                        append(if (search.isSimilaritySearch) " • ${search.searchDescription(activity)}" else " " + activity.getString(R.string.native_search_for_query, search.query.ifBlank { activity.getString(R.string.native_activity) }))
                         filters.summary(state).takeIf(String::isNotBlank)?.let { append(" • $it") }
                     }
-                    else -> "Search descriptions, objects, people, plates, and more"
+                    else -> activity.getString(R.string.native_search_descriptions_objects_people_plates_and_mo)
                 },
                 tabs = activityTabs(state),
                 tools = tools,
@@ -1778,14 +1780,14 @@ internal class NativeOpahController(
                 details = details,
                 loading = available && search.searching,
                 emptyTitle = when {
-                    !available -> "Search unavailable"
-                    search.searching -> "Searching"
-                    search.searchedOnce -> if (search.isSimilaritySearch) "No similar activity" else "No matching activity"
-                    else -> "Start a search"
+                    !available -> activity.getString(R.string.native_search_unavailable)
+                    search.searching -> activity.getString(R.string.native_searching)
+                    search.searchedOnce -> if (search.isSimilaritySearch) activity.getString(R.string.native_no_similar_activity) else activity.getString(R.string.native_no_matching_activity)
+                    else -> activity.getString(R.string.native_start_a_search)
                 },
                 emptyBody = if (available) {
-                    if (search.isSimilaritySearch) "Try another activity item or change the filters"
-                    else "Enter a search or choose a suggestion"
+                    if (search.isSimilaritySearch) activity.getString(R.string.native_try_another_activity_item_or_change_the_filters)
+                    else activity.getString(R.string.native_enter_a_search_or_choose_a_suggestion)
                 } else {
                     unavailableMessage
                 },
@@ -1794,7 +1796,7 @@ internal class NativeOpahController(
     }
 
     private fun showSearchTextDialog(initial: String) {
-        showTextEntryDialog("Search activity", "Describe what you want to find", initial) { query ->
+        showTextEntryDialog(activity.getString(R.string.native_search_activity), activity.getString(R.string.native_describe_what_you_want_to_find), initial) { query ->
             if (query.isNotBlank()) {
                 val filters = activitySearchDraftFilters ?: currentState.activitySearch.filters
                 activitySearchDraftFilters = filters
@@ -1805,10 +1807,10 @@ internal class NativeOpahController(
 
     private fun showSearchSuggestions() {
         showChoiceDialog(
-            "Search suggestions",
-            "Choose a common search or enter your own words",
+            activity.getString(R.string.native_search_suggestions),
+            activity.getString(R.string.native_choose_a_common_search_or_enter_your_own_words),
             listOf("person", "car", "package", "animal", "activity").map { query -> Triple(query, query.humanize(), "") } +
-                Triple("__custom__", "Enter my own search", ""),
+                Triple("__custom__", activity.getString(R.string.native_enter_my_own_search), ""),
         ) { choice ->
             if (choice == "__custom__") showSearchTextDialog("")
             else {
@@ -1823,9 +1825,9 @@ internal class NativeOpahController(
         val searches = currentState.settings.recentActivitySearches
         if (searches.isEmpty()) return
         showChoiceDialog(
-            "Recent searches",
-            "Choose a previous search",
-            searches.mapIndexed { index, query -> Triple(index.toString(), query, "Search again") },
+            activity.getString(R.string.native_recent_searches),
+            activity.getString(R.string.native_choose_a_previous_search),
+            searches.mapIndexed { index, query -> Triple(index.toString(), query, activity.getString(R.string.native_search_again)) },
         ) { index ->
             val query = searches.getOrNull(index.toIntOrNull() ?: -1) ?: return@showChoiceDialog
             val filters = activitySearchDraftFilters ?: currentState.activitySearch.filters
@@ -1842,54 +1844,54 @@ internal class NativeOpahController(
         val zones = (currentState.review.knownZones + results.flatMap { it.zones }).distinct().sorted()
         val plates = results.mapNotNull { it.recognizedLicensePlate?.trim()?.takeIf(String::isNotBlank) }.distinct().sorted()
         val choices = buildList {
-            add(Triple("camera", "Camera", filters.cameraName?.let { cameraDisplayName(it, currentState) } ?: "All cameras"))
-            if (labels.isNotEmpty()) add(Triple("label", "Object", filters.label?.humanize() ?: "All objects"))
-            if (subLabels.isNotEmpty()) add(Triple("recognized", "Recognized", filters.subLabel?.humanize() ?: "All"))
-            if (zones.isNotEmpty()) add(Triple("zone", "Area", filters.zone?.humanize() ?: "All areas"))
-            if (plates.isNotEmpty()) add(Triple("plate", "License plate", filters.recognizedLicensePlate ?: "All"))
-            add(Triple("time", "Time", filters.timeRange.displayName))
-            add(Triple("clear", "Clear filters", "Show activity from every camera and time"))
+            add(Triple("camera", activity.getString(R.string.native_camera), filters.cameraName?.let { cameraDisplayName(it, currentState) } ?: activity.getString(R.string.native_all_cameras)))
+            if (labels.isNotEmpty()) add(Triple("label", activity.getString(R.string.native_object), filters.label?.humanize() ?: activity.getString(R.string.native_all_objects)))
+            if (subLabels.isNotEmpty()) add(Triple("recognized", activity.getString(R.string.native_recognized), filters.subLabel?.humanize() ?: activity.getString(R.string.native_all)))
+            if (zones.isNotEmpty()) add(Triple("zone", activity.getString(R.string.native_area), filters.zone?.humanize() ?: activity.getString(R.string.native_all_areas)))
+            if (plates.isNotEmpty()) add(Triple("plate", activity.getString(R.string.native_license_plate), filters.recognizedLicensePlate ?: activity.getString(R.string.native_all)))
+            add(Triple("time", activity.getString(R.string.native_time), activity.getString(filters.timeRange.displayNameRes)))
+            add(Triple("clear", activity.getString(R.string.native_clear_filters), activity.getString(R.string.native_show_activity_from_every_camera_and_time)))
             if (currentState.activitySearch.query.isNotBlank() || currentState.activitySearch.isSimilaritySearch) {
-                add(Triple("apply", "Search with these filters", filters.summary(currentState).ifBlank { "No filters selected" }))
+                add(Triple("apply", activity.getString(R.string.native_search_with_these_filters), filters.summary(currentState).ifBlank { activity.getString(R.string.native_no_filters_selected) }))
             }
         }
-        showChoiceDialog("Search filters", "Choose only the details that matter for this search", choices) { choice ->
+        showChoiceDialog(activity.getString(R.string.native_search_filters), activity.getString(R.string.native_choose_only_the_details_that_matter_for_this_sea), choices) { choice ->
             when (choice) {
                 "camera" -> showActivitySearchFilterChoice(
-                    title = "Camera",
-                    allLabel = "All cameras",
+                    title = activity.getString(R.string.native_camera),
+                    allLabel = activity.getString(R.string.native_all_cameras),
                     current = filters.cameraName,
                     values = currentState.snapshot?.cameras.orEmpty().map { it.name to it.displayName },
                 ) { updateActivitySearchDraft(filters.copy(cameraName = it)) }
                 "label" -> showActivitySearchFilterChoice(
-                    "Object",
-                    "All objects",
+                    activity.getString(R.string.native_object),
+                    activity.getString(R.string.native_all_objects),
                     filters.label,
                     labels.map { it to it.humanize() },
                 ) { updateActivitySearchDraft(filters.copy(label = it)) }
                 "recognized" -> showActivitySearchFilterChoice(
-                    "Recognized",
-                    "All",
+                    activity.getString(R.string.native_recognized),
+                    activity.getString(R.string.native_all),
                     filters.subLabel,
                     subLabels.map { it to it.humanize() },
                 ) { updateActivitySearchDraft(filters.copy(subLabel = it)) }
                 "zone" -> showActivitySearchFilterChoice(
-                    "Area",
-                    "All areas",
+                    activity.getString(R.string.native_area),
+                    activity.getString(R.string.native_all_areas),
                     filters.zone,
                     zones.map { it to it.humanize() },
                 ) { updateActivitySearchDraft(filters.copy(zone = it)) }
                 "plate" -> showActivitySearchFilterChoice(
-                    "License plate",
-                    "All plates",
+                    activity.getString(R.string.native_license_plate),
+                    activity.getString(R.string.native_all_plates),
                     filters.recognizedLicensePlate,
                     plates.map { it to it },
                 ) { updateActivitySearchDraft(filters.copy(recognizedLicensePlate = it)) }
                 "time" -> showChoiceDialog(
-                    "Time",
-                    "Choose when activity happened",
+                    activity.getString(R.string.native_time),
+                    activity.getString(R.string.native_choose_when_activity_happened),
                     ActivitySearchTimeRange.entries.map { range ->
-                        Triple(range.name, range.displayName, if (range == filters.timeRange) "Selected" else "")
+                        Triple(range.name, activity.getString(range.displayNameRes), if (range == filters.timeRange) activity.getString(R.string.native_selected) else "")
                     },
                 ) { value -> updateActivitySearchDraft(filters.copy(timeRange = ActivitySearchTimeRange.valueOf(value))) }
                 "clear" -> updateActivitySearchDraft(ActivitySearchFilters())
@@ -1907,9 +1909,9 @@ internal class NativeOpahController(
     ) {
         showChoiceDialog(
             title,
-            "Choose one option",
-            listOf(Triple("__all__", allLabel, if (current == null) "Selected" else "")) +
-                values.map { (value, label) -> Triple(value, label, if (value == current) "Selected" else "") },
+            activity.getString(R.string.native_choose_one_option),
+            listOf(Triple("__all__", allLabel, if (current == null) activity.getString(R.string.native_selected) else "")) +
+                values.map { (value, label) -> Triple(value, label, if (value == current) activity.getString(R.string.native_selected) else "") },
         ) { value -> onSelected(value.takeUnless { it == "__all__" }) }
     }
 
@@ -1926,8 +1928,8 @@ internal class NativeOpahController(
             action(
                 key = key,
                 title = formatDateTime(result.timestamp),
-                description = "${result.changedAreaPercent.toInt()}% of ${motionRegionLabel(motion.regionIndex).lowercase(Locale.US)} changed",
-                value = "Open history",
+                description = activity.getString(R.string.native_of_changed, result.changedAreaPercent.toInt(), activity.getString(motionRegionLabelRes(motion.regionIndex)).lowercase(Locale.US)),
+                value = activity.getString(R.string.native_open_history),
             ) {
                 cameraName?.let { viewModel.openHistoryAt(it, result.timestamp) }
                 activityPage = NativeActivityPage.HISTORY
@@ -1936,10 +1938,10 @@ internal class NativeOpahController(
         }
         val uiState = NativeMotionSearchUiState(
             subtitle = when {
-                motion.searching -> "Searching recordings${motion.progress?.let { " • ${(it * 100).toInt()}%" }.orEmpty()}"
+                motion.searching -> activity.getString(R.string.native_searching_recordings, motion.progress?.let { " • ${(it * 100).toInt()}%" }.orEmpty())
                 motion.errorMessage != null -> motion.errorMessage
-                motion.searchedOnce -> "${motion.results.size} motion matches"
-                else -> "Choose a camera and an area directly on the picture"
+                motion.searchedOnce -> activity.getString(R.string.native_motion_matches, motion.results.size)
+                else -> activity.getString(R.string.native_choose_a_camera_and_an_area_directly_on_the_pict)
             },
             tabs = activityTabs(state),
             cameras = state.snapshot?.cameras.orEmpty().map { camera ->
@@ -1951,9 +1953,9 @@ internal class NativeOpahController(
             progress = motion.progress,
             resultRows = rows,
             emptyMessage = when {
-                motion.searching -> "Searching the selected area"
-                motion.searchedOnce -> "No motion was found in this area"
-                else -> "Results will appear here"
+                motion.searching -> activity.getString(R.string.native_searching_the_selected_area)
+                motion.searchedOnce -> activity.getString(R.string.native_no_motion_was_found_in_this_area)
+                else -> activity.getString(R.string.native_results_will_appear_here)
             },
         )
         if (activeSurfaceKey == "activity:motion:visual" && activeMotionSearch != null) {
@@ -1994,14 +1996,14 @@ internal class NativeOpahController(
     private fun showMotionSearchLegacy(state: Phase0UiState) {
         val motion = state.motionReview
         val cameraName = motion.cameraName ?: state.snapshot?.cameras?.firstOrNull()?.name
-        val cameraLabel = cameraName?.let { cameraDisplayName(it, state) } ?: "Choose camera"
+        val cameraLabel = cameraName?.let { cameraDisplayName(it, state) } ?: activity.getString(R.string.native_choose_camera)
         val rows = motion.results.mapIndexed { index, result ->
             val key = "activity:motion:result:$index"
             action(
                 key,
                 formatDateTime(result.timestamp),
-                "${result.changedAreaPercent.toInt()}% of the selected area changed",
-                "Open",
+                activity.getString(R.string.native_of_the_selected_area_changed, result.changedAreaPercent.toInt()),
+                activity.getString(R.string.native_open),
             ) {
                 cameraName?.let { viewModel.openHistoryAt(it, result.timestamp) }
                 activityPage = NativeActivityPage.HISTORY
@@ -2014,9 +2016,9 @@ internal class NativeOpahController(
                 key = key,
                 title = cameraLabel,
                 subtitle = formatDateTime(result.timestamp),
-                body = "${result.changedAreaPercent.toInt()}% of ${motionRegionLabel(motion.regionIndex).lowercase(Locale.US)} changed",
+                body = activity.getString(R.string.native_of_changed, result.changedAreaPercent.toInt(), activity.getString(motionRegionLabelRes(motion.regionIndex)).lowercase(Locale.US)),
                 actions = listOf(
-                    action("$key:open", "Open recording history") {
+                    action("$key:open", activity.getString(R.string.native_open_recording_history)) {
                         cameraName?.let { viewModel.openHistoryAt(it, result.timestamp) }
                         activityPage = NativeActivityPage.HISTORY
                         render(currentState)
@@ -2032,28 +2034,28 @@ internal class NativeOpahController(
         showMediaBrowser(
             "activity:motion",
             NativeBrowserUiState(
-                title = "Activity",
+                title = activity.getString(R.string.native_activity_title),
                 subtitle = when {
-                    motion.searching -> "Searching recordings${motion.progress?.let { " • ${(it * 100).toInt()}%" }.orEmpty()}"
+                    motion.searching -> activity.getString(R.string.native_searching_recordings, motion.progress?.let { " • ${(it * 100).toInt()}%" }.orEmpty())
                     motion.errorMessage != null -> motion.errorMessage
-                    motion.searchedOnce -> "${motion.results.size} motion matches • ${motionRegionLabel(motion.regionIndex)}"
-                    else -> "Choose a camera and screen area, then search recorded video"
+                    motion.searchedOnce -> activity.getString(R.string.native_motion_matches_2, motion.results.size, activity.getString(motionRegionLabelRes(motion.regionIndex)))
+                    else -> activity.getString(R.string.native_choose_a_camera_and_screen_area_then_search_reco)
                 },
                 tabs = activityTabs(state),
                 tools = listOf(
-                    NativeBrowserTool("activity:motion:camera", "Camera", cameraLabel, enabled = !motion.searching, field = true),
-                    NativeBrowserTool("activity:motion:region", "Area", motionRegionLabel(motion.regionIndex), enabled = !motion.searching),
+                    NativeBrowserTool("activity:motion:camera", activity.getString(R.string.native_camera), cameraLabel, enabled = !motion.searching, field = true),
+                    NativeBrowserTool("activity:motion:region", activity.getString(R.string.native_area), activity.getString(motionRegionLabelRes(motion.regionIndex)), enabled = !motion.searching),
                     NativeBrowserTool(
                         "activity:motion:start",
-                        if (motion.searching) "Cancel search" else "Find motion",
+                        if (motion.searching) activity.getString(R.string.native_motion_cancel_search) else activity.getString(R.string.native_motion_find),
                         primary = true,
                     ),
                 ),
                 rows = rows,
                 details = details,
                 loading = motion.searching,
-                emptyTitle = if (motion.searching) "Searching for motion" else if (motion.searchedOnce) "No motion matches" else "Motion search",
-                emptyBody = "Use the controls above to search a selected area",
+                emptyTitle = if (motion.searching) activity.getString(R.string.native_searching_for_motion) else if (motion.searchedOnce) activity.getString(R.string.native_no_motion_matches) else activity.getString(R.string.native_motion_search),
+                emptyBody = activity.getString(R.string.native_use_the_controls_above_to_search_a_selected_area),
             ),
         )
     }
@@ -2061,17 +2063,17 @@ internal class NativeOpahController(
     private fun showMotionCameraChoices() {
         val cameras = currentState.snapshot?.cameras.orEmpty()
         showChoiceDialog(
-            "Motion search camera",
-            "Choose a camera",
-            cameras.map { Triple(it.name, it.displayName, if (it.name == currentState.motionReview.cameraName) "Selected" else "") },
+            activity.getString(R.string.native_motion_search_camera),
+            activity.getString(R.string.native_choose_a_camera),
+            cameras.map { Triple(it.name, it.displayName, if (it.name == currentState.motionReview.cameraName) activity.getString(R.string.native_selected) else "") },
         ) { viewModel.chooseMotionSearchCamera(it) }
     }
 
     private fun showMotionRegionChoices() {
         showChoiceDialog(
-            "Screen area",
-            "Choose which part of the picture should be checked for motion",
-            (0..8).map { Triple(it.toString(), motionRegionLabel(it), if (it == currentState.motionReview.regionIndex) "Selected" else "") },
+            activity.getString(R.string.native_screen_area),
+            activity.getString(R.string.native_choose_which_part_of_the_picture_should_be_check),
+            (0..8).map { Triple(it.toString(), activity.getString(motionRegionLabelRes(it)), if (it == currentState.motionReview.regionIndex) activity.getString(R.string.native_selected) else "") },
         ) { viewModel.chooseMotionSearchRegion(it.toInt()) }
     }
 
@@ -2108,8 +2110,8 @@ internal class NativeOpahController(
         ) {
             showProtectedContentGate(
                 surfaceKey = "clips",
-                title = "Clips are locked",
-                description = "Enter the Opah PIN to open saved recordings and incidents",
+                title = activity.getString(R.string.native_clips_are_locked),
+                description = activity.getString(R.string.native_enter_the_opah_pin_to_open_saved_recordings_and),
             )
             return
         }
@@ -2132,16 +2134,16 @@ internal class NativeOpahController(
         handlers["clips:page:recordings"] = { clipsPage = NativeClipsPage.RECORDINGS; render(currentState) }
         handlers["clips:refresh"] = { viewModel.loadExports(force = true) }
         return buildList {
-            add(NativeBrowserTab("clips:page:recordings", "Recordings", clipsPage == NativeClipsPage.RECORDINGS))
+            add(NativeBrowserTab("clips:page:recordings", activity.getString(R.string.native_recordings), clipsPage == NativeClipsPage.RECORDINGS))
             if (incidentsAvailable) {
                 handlers["clips:page:incidents"] = { clipsPage = NativeClipsPage.INCIDENTS; render(currentState) }
-                add(NativeBrowserTab("clips:page:incidents", "Incidents", clipsPage == NativeClipsPage.INCIDENTS))
+                add(NativeBrowserTab("clips:page:incidents", activity.getString(R.string.native_incidents), clipsPage == NativeClipsPage.INCIDENTS))
                 if (mutationsAvailable) {
                     handlers["clips:create-incident"] = { showCreateIncidentDialog() }
                     add(
                         NativeBrowserTab(
                             "clips:create-incident",
-                            "New incident",
+                            activity.getString(R.string.native_new_incident),
                             selected = false,
                             enabled = !state.exports.operationBusy,
                         ),
@@ -2151,7 +2153,7 @@ internal class NativeOpahController(
             add(
                 NativeBrowserTab(
                     "clips:refresh",
-                    "Refresh",
+                    activity.getString(R.string.native_refresh),
                     selected = false,
                     enabled = !state.exports.loading && !state.exports.operationBusy,
                 ),
@@ -2168,7 +2170,7 @@ internal class NativeOpahController(
                 "clips:item:${clip.id}",
                 clip.name.replace('_', ' '),
                 "${cameraDisplayName(clip.camera, state)} • ${formatDateTime(clip.createdAt)}",
-                if (clip.inProgress) "Saving" else "Play",
+                if (clip.inProgress) activity.getString(R.string.native_saving) else activity.getString(R.string.native_play),
                 enabled = !clip.inProgress,
                 thumbnail = NativeThumbnailRequest(NativeThumbnailKind.CLIP, clip.id),
             ) { viewModel.playExport(clip) }
@@ -2181,18 +2183,18 @@ internal class NativeOpahController(
                 title = clip.name.replace('_', ' '),
                 subtitle = "${cameraDisplayName(clip.camera, state)} • ${formatDateTime(clip.createdAt)}",
                 body = buildList {
-                    add(if (clip.inProgress) "Frigate is still saving this recording" else "Saved in Frigate")
-                    incident?.let { add("Incident: ${it.name}") }
+                    add(if (clip.inProgress) activity.getString(R.string.native_frigate_is_still_saving_this_recording) else activity.getString(R.string.native_saved_in_frigate))
+                    incident?.let { add(activity.getString(R.string.native_incident, it.name)) }
                     state.exports.operationMessage?.let(::add)
                 }.joinToString(" • "),
                 thumbnail = NativeThumbnailRequest(NativeThumbnailKind.CLIP, clip.id),
                 actions = buildList {
-                    add(action("$key:play", "Play recording", enabled = !clip.inProgress) { viewModel.playExport(clip) })
+                    add(action("$key:play", activity.getString(R.string.native_play_recording), enabled = !clip.inProgress) { viewModel.playExport(clip) })
                     if (mutationsAvailable) {
-                        add(action("$key:rename", "Rename", enabled = !state.exports.operationBusy) { showRenameClipDialog(clip) })
+                        add(action("$key:rename", activity.getString(R.string.native_rename), enabled = !state.exports.operationBusy) { showRenameClipDialog(clip) })
                         add(action(
                             "$key:incident",
-                            if (incident == null) "Add to incident" else "Change incident",
+                            if (incident == null) activity.getString(R.string.native_add_to_incident) else activity.getString(R.string.native_change_incident),
                             enabled = !state.exports.operationBusy,
                         ) {
                             showAssignIncidentDialog(clip)
@@ -2201,7 +2203,7 @@ internal class NativeOpahController(
                     add(
                         action(
                             "$key:share",
-                            "Share recording",
+                            activity.getString(R.string.native_share_recording),
                             enabled = !clip.inProgress && !state.exports.operationBusy,
                         ) { actions.onShareClip(clip) },
                     )
@@ -2209,7 +2211,7 @@ internal class NativeOpahController(
                         add(
                             action(
                                 "$key:delete",
-                                if (state.exports.deletingItemId == clip.id) "Deleting recording" else "Delete recording",
+                                if (state.exports.deletingItemId == clip.id) activity.getString(R.string.native_deleting_recording) else activity.getString(R.string.native_delete_recording),
                                 enabled = state.exports.deletingItemId == null && !state.exports.operationBusy,
                             ) { showDeleteClipDialog(clip) },
                         )
@@ -2220,19 +2222,19 @@ internal class NativeOpahController(
         showMediaBrowser(
             "clips:recordings",
             NativeBrowserUiState(
-                title = "Clips",
+                title = activity.getString(R.string.native_clips_2),
                 subtitle = when {
-                    state.exports.loading -> "Loading saved recordings"
+                    state.exports.loading -> activity.getString(R.string.native_loading_saved_recordings)
                     state.exports.errorMessage != null -> state.exports.errorMessage
-                    else -> "${state.exports.items.size} saved recordings"
+                    else -> activity.getString(R.string.native_saved_recordings, state.exports.items.size)
                 },
                 tabs = clipsTabs(state),
                 rows = rows,
                 details = details,
                 loading = state.exports.loading || (!state.exports.loadedOnce &&
                     (viewModel.state.value.exports.loading || viewModel.state.value.exports.loadedOnce)),
-                emptyTitle = if (state.exports.loading) "Loading clips" else "No saved recordings",
-                emptyBody = "Recordings saved from Activity or live video will appear here",
+                emptyTitle = if (state.exports.loading) activity.getString(R.string.native_loading_clips) else activity.getString(R.string.native_no_saved_recordings),
+                emptyBody = activity.getString(R.string.native_recordings_saved_from_activity_or_live_video_wil),
             ),
         )
     }
@@ -2244,8 +2246,8 @@ internal class NativeOpahController(
             action(
                 "clips:incident:${incident.id}",
                 incident.name,
-                incident.description ?: "Group related saved recordings",
-                "$clipCount ${if (clipCount == 1) "clip" else "clips"}",
+                incident.description ?: activity.getString(R.string.native_group_related_saved_recordings),
+                "$clipCount ${if (clipCount == 1) activity.getString(R.string.native_clip) else activity.getString(R.string.native_clips_3)}",
             ) {
                 activeBrowser?.focusDetailActions()
             }
@@ -2257,15 +2259,15 @@ internal class NativeOpahController(
                 key = incident.id,
                 title = incident.name,
                 subtitle = state.exports.incidentsErrorMessage
-                    ?: "${assigned.size} ${if (assigned.size == 1) "recording" else "recordings"}",
-                body = incident.description ?: "Group related recordings together",
+                    ?: "${assigned.size} ${if (assigned.size == 1) activity.getString(R.string.native_recording) else activity.getString(R.string.native_recordings_2)}",
+                body = incident.description ?: activity.getString(R.string.native_group_related_recordings_together),
                 thumbnail = assigned.firstOrNull()?.let { NativeThumbnailRequest(NativeThumbnailKind.CLIP, it.id) },
                 actions = buildList {
                     assigned.forEachIndexed { index, clip ->
                         add(
                             action(
                                 "$key:play:$index:${clip.id}",
-                                "Play ${clip.name.replace('_', ' ')}",
+                                activity.getString(R.string.native_play_2, clip.name.replace('_', ' ')),
                                 "${cameraDisplayName(clip.camera, state)} • ${formatDateTime(clip.createdAt)}",
                                 enabled = !clip.inProgress,
                                 thumbnail = NativeThumbnailRequest(NativeThumbnailKind.CLIP, clip.id),
@@ -2276,21 +2278,21 @@ internal class NativeOpahController(
                         add(
                             action(
                                 "$key:edit",
-                                "Edit incident",
-                                "Change its name or description",
+                                activity.getString(R.string.native_edit_incident),
+                                activity.getString(R.string.native_change_its_name_or_description),
                                 enabled = !state.exports.operationBusy,
                             ) { showEditIncidentDialog(incident) },
                         )
                         add(
                             action(
                                 "$key:delete",
-                                "Delete incident",
+                                activity.getString(R.string.native_delete_incident),
                                 enabled = !state.exports.operationBusy,
                             ) { showDeleteIncidentDialog(incident, assigned.isNotEmpty()) },
                         )
                     }
                     if (isEmpty()) {
-                        add(info("$key:empty", "No recordings in this incident", "Add a saved recording from the Recordings tab"))
+                        add(info("$key:empty", activity.getString(R.string.native_no_recordings_in_this_incident), activity.getString(R.string.native_add_a_saved_recording_from_the_recordings_tab)))
                     }
                 },
             )
@@ -2298,24 +2300,24 @@ internal class NativeOpahController(
         showMediaBrowser(
             "clips:incidents",
             NativeBrowserUiState(
-                title = "Clips",
+                title = activity.getString(R.string.native_clips_2),
                 subtitle = state.exports.incidentsErrorMessage
-                    ?: "${state.exports.incidents.size} ${if (state.exports.incidents.size == 1) "incident" else "incidents"} • organize related recordings",
+                    ?: activity.getString(R.string.native_organize_related_recordings, state.exports.incidents.size, if (state.exports.incidents.size == 1) activity.getString(R.string.native_incident_2) else activity.getString(R.string.native_incidents_2)),
                 tabs = clipsTabs(state),
                 rows = rows,
                 details = details,
                 loading = state.exports.loading || (!state.exports.loadedOnce &&
                     (viewModel.state.value.exports.loading || viewModel.state.value.exports.loadedOnce)),
-                emptyTitle = "No incidents",
-                emptyBody = "Create an incident to group related recordings",
+                emptyTitle = activity.getString(R.string.native_no_incidents),
+                emptyBody = activity.getString(R.string.native_create_an_incident_to_group_related_recordings),
             ),
         )
     }
 
     private fun showRenameClipDialog(clip: RecordingExport) {
-        showTextEntryDialog("Rename recording", "Choose a short name", clip.name.replace('_', ' ')) { name ->
+        showTextEntryDialog(activity.getString(R.string.native_rename_recording), activity.getString(R.string.native_choose_a_short_name), clip.name.replace('_', ' ')) { name ->
             if (name.isNotBlank()) {
-                runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, "renaming recordings") {
+                runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, activity.getString(R.string.native_renaming_recordings)) {
                     viewModel.renameExport(clip, name)
                 }
             }
@@ -2323,17 +2325,17 @@ internal class NativeOpahController(
     }
 
     private fun showAssignIncidentDialog(clip: RecordingExport) {
-        val choices = listOf(Triple("__none__", "No incident", if (clip.incidentId == null) "Selected" else "")) +
+        val choices = listOf(Triple("__none__", activity.getString(R.string.native_no_incident), if (clip.incidentId == null) activity.getString(R.string.native_selected) else "")) +
             currentState.exports.incidents.map { incident ->
-                Triple(incident.id, incident.name, if (clip.incidentId == incident.id) "Selected" else "")
-            } + Triple("__new__", "Create a new incident", "")
-        showChoiceDialog("Assign incident", clip.name.replace('_', ' '), choices) { choice ->
+                Triple(incident.id, incident.name, if (clip.incidentId == incident.id) activity.getString(R.string.native_selected) else "")
+            } + Triple("__new__", activity.getString(R.string.native_create_a_new_incident), "")
+        showChoiceDialog(activity.getString(R.string.native_assign_incident), clip.name.replace('_', ' '), choices) { choice ->
             when (choice) {
-                "__none__" -> runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, "moving recordings") {
+                "__none__" -> runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, activity.getString(R.string.native_moving_recordings)) {
                     viewModel.assignExportToIncident(clip, null)
                 }
                 "__new__" -> showCreateIncidentDialog()
-                else -> runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, "moving recordings") {
+                else -> runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, activity.getString(R.string.native_moving_recordings)) {
                     viewModel.assignExportToIncident(clip, choice)
                 }
             }
@@ -2342,12 +2344,12 @@ internal class NativeOpahController(
 
     private fun showDeleteClipDialog(clip: RecordingExport) {
         showChoiceDialog(
-            "Delete recording?",
-            "${clip.name.replace('_', ' ')} will be removed from Frigate",
-            listOf(Triple("cancel", "Keep recording", ""), Triple("delete", "Delete permanently", "This cannot be undone")),
+            activity.getString(R.string.native_delete_recording_2),
+            activity.getString(R.string.native_will_be_removed_from_frigate, clip.name.replace('_', ' ')),
+            listOf(Triple("cancel", activity.getString(R.string.native_keep_recording), ""), Triple("delete", activity.getString(R.string.native_delete_permanently), activity.getString(R.string.native_this_cannot_be_undone))),
         ) { choice ->
             if (choice == "delete") {
-                runProtectedAction(PinScope.DESTRUCTIVE_ACTIONS, "deleting recordings") {
+                runProtectedAction(PinScope.DESTRUCTIVE_ACTIONS, activity.getString(R.string.native_deleting_recordings)) {
                     viewModel.deleteExport(clip)
                 }
             }
@@ -2355,15 +2357,15 @@ internal class NativeOpahController(
     }
 
     private fun showCreateIncidentDialog() {
-        showTextEntryDialog("New incident", "Name this group of related recordings", "") { name ->
+        showTextEntryDialog(activity.getString(R.string.native_new_incident), activity.getString(R.string.native_name_this_group_of_related_recordings), "") { name ->
             if (name.isNotBlank()) {
                 showTextEntryDialog(
-                    "Incident description",
-                    "Optional: add a short note explaining what happened",
+                    activity.getString(R.string.native_incident_description),
+                    activity.getString(R.string.native_optional_add_a_short_note_explaining_what_happen),
                     "",
                     multiline = true,
                 ) { description ->
-                    runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, "creating Incidents") {
+                    runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, activity.getString(R.string.native_creating_incidents)) {
                         viewModel.createIncident(name, description.takeIf(String::isNotBlank))
                     }
                 }
@@ -2372,15 +2374,15 @@ internal class NativeOpahController(
     }
 
     private fun showEditIncidentDialog(incident: app.opah.tv.data.model.ExportIncident) {
-        showTextEntryDialog("Incident name", "Choose a short, recognizable name", incident.name) { name ->
+        showTextEntryDialog(activity.getString(R.string.native_incident_name), activity.getString(R.string.native_choose_a_short_recognizable_name), incident.name) { name ->
             if (name.isNotBlank()) {
                 showTextEntryDialog(
-                    "Incident description",
-                    "Optional: add a short note explaining what happened",
+                    activity.getString(R.string.native_incident_description),
+                    activity.getString(R.string.native_optional_add_a_short_note_explaining_what_happen),
                     incident.description.orEmpty(),
                     multiline = true,
                 ) { description ->
-                    runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, "updating Incidents") {
+                    runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, activity.getString(R.string.native_updating_incidents)) {
                         viewModel.updateIncident(incident, name, description.takeIf(String::isNotBlank))
                     }
                 }
@@ -2390,16 +2392,16 @@ internal class NativeOpahController(
 
     private fun showDeleteIncidentDialog(incident: app.opah.tv.data.model.ExportIncident, hasClips: Boolean) {
         val choices = buildList {
-            add(Triple("cancel", "Keep incident", ""))
-            add(Triple("incident", "Delete incident only", if (hasClips) "Recordings remain saved" else ""))
-            if (hasClips) add(Triple("all", "Delete incident and recordings", "This cannot be undone"))
+            add(Triple("cancel", activity.getString(R.string.native_keep_incident), ""))
+            add(Triple("incident", activity.getString(R.string.native_delete_incident_only), if (hasClips) activity.getString(R.string.native_recordings_remain_saved) else ""))
+            if (hasClips) add(Triple("all", activity.getString(R.string.native_delete_incident_and_recordings), activity.getString(R.string.native_this_cannot_be_undone)))
         }
-        showChoiceDialog("Delete ${incident.name}?", "Choose what happens to its recordings", choices) { choice ->
+        showChoiceDialog(activity.getString(R.string.native_delete, incident.name), activity.getString(R.string.native_choose_what_happens_to_its_recordings), choices) { choice ->
             when (choice) {
-                "incident" -> runProtectedAction(PinScope.DESTRUCTIVE_ACTIONS, "deleting Incidents") {
+                "incident" -> runProtectedAction(PinScope.DESTRUCTIVE_ACTIONS, activity.getString(R.string.native_deleting_incidents)) {
                     viewModel.deleteIncident(incident, false)
                 }
-                "all" -> runProtectedAction(PinScope.DESTRUCTIVE_ACTIONS, "deleting Incidents") {
+                "all" -> runProtectedAction(PinScope.DESTRUCTIVE_ACTIONS, activity.getString(R.string.native_deleting_incidents)) {
                     viewModel.deleteIncident(incident, true)
                 }
             }
@@ -2415,20 +2417,21 @@ internal class NativeOpahController(
             val rows = listOf(
                 info(
                     "settings:locked:info",
-                    "Settings are locked",
-                    "Enter the Opah PIN to open settings on this TV",
+                    activity.getString(R.string.native_settings_are_locked),
+                    activity.getString(R.string.native_enter_the_opah_pin_to_open_settings_on_this_tv),
                 ),
-                action("settings:locked:unlock", "Unlock settings", value = "Enter PIN") {
-                    showPinDialog("Unlock settings") { pin -> viewModel.unlockPrivacy(pin) }
+                action("settings:locked:unlock", activity.getString(R.string.native_unlock_settings), value = activity.getString(R.string.native_enter_pin)) {
+                    showPinDialog(activity.getString(R.string.native_unlock_settings)) { pin -> viewModel.unlockPrivacy(pin) }
                 },
             )
-            showList("settings:locked", "Settings", "Protected with your Opah PIN", rows)
+            showList("settings:locked", activity.getString(R.string.native_settings), activity.getString(R.string.native_protected_with_your_opah_pin), rows)
             return
         }
         when (route.settingsPage) {
             SettingsPage.MAIN -> showSettingsHub(state)
             SettingsPage.UPDATE -> showUpdateSettings(state)
             SettingsPage.APPEARANCE -> showAppearanceSettings(state)
+            SettingsPage.LANGUAGE -> showLanguageSettings(state)
             SettingsPage.PLAYBACK -> showPlaybackSettings(state)
             SettingsPage.PLAYBACK_TEST -> showPlaybackTest(state)
             SettingsPage.CAMERA_DIAGNOSTICS -> showCameraDiagnostics(state)
@@ -2447,8 +2450,8 @@ internal class NativeOpahController(
     private fun showProtectedContentGate(surfaceKey: String, title: String, description: String) {
         val rows = listOf(
             info("protected:$surfaceKey:info", title, description),
-            action("protected:$surfaceKey:unlock", "Unlock", "Use the PIN configured on this TV", "Enter PIN") {
-                showPinDialog("Unlock $surfaceKey") { pin -> viewModel.unlockPrivacy(pin) }
+            action("protected:$surfaceKey:unlock", activity.getString(R.string.native_unlock_2), activity.getString(R.string.native_use_the_pin_configured_on_this_tv), activity.getString(R.string.native_enter_pin)) {
+                showPinDialog(activity.getString(R.string.native_unlock, surfaceKey)) { pin -> viewModel.unlockPrivacy(pin) }
             },
         )
         showList("protected:$surfaceKey", title, description, rows)
@@ -2463,69 +2466,69 @@ internal class NativeOpahController(
             add(
                 info(
                     "alert:privacy-gate:explanation",
-                    "This alert is protected",
-                    "Enter the Opah PIN before activity from a protected camera can appear on this TV",
+                    activity.getString(R.string.native_this_alert_is_protected),
+                    activity.getString(R.string.native_enter_the_opah_pin_before_activity_from_a_protec),
                 ),
             )
             privacy.errorMessage?.let { message ->
-                add(info("alert:privacy-gate:error", "The PIN did not work", message))
+                add(info("alert:privacy-gate:error", activity.getString(R.string.native_the_pin_did_not_work), message))
             }
             if (privacy.pinConfigured) {
                 add(
                     action(
                         "alert:privacy-gate:unlock",
-                        if (privacy.busy) "Checking PIN" else "Enter PIN",
-                        "Use the PIN configured on this TV",
-                        if (privacy.busy) "Please wait" else "Open keypad",
+                        if (privacy.busy) activity.getString(R.string.native_checking_pin) else activity.getString(R.string.native_enter_pin),
+                        activity.getString(R.string.native_use_the_pin_configured_on_this_tv),
+                        if (privacy.busy) activity.getString(R.string.native_please_wait) else activity.getString(R.string.native_open_keypad),
                         enabled = !privacy.busy,
                     ) {
-                        showPinDialog("Open protected alert") { pin -> viewModel.unlockTvAlert(pin) }
+                        showPinDialog(activity.getString(R.string.native_open_protected_alert)) { pin -> viewModel.unlockTvAlert(pin) }
                     },
                 )
             } else {
                 add(
                     info(
                         "alert:privacy-gate:no-pin",
-                        "No PIN is configured",
-                        "Return to Opah and review the Privacy settings before opening this alert",
+                        activity.getString(R.string.native_no_pin_is_configured),
+                        activity.getString(R.string.native_return_to_opah_and_review_the_privacy_settings_b),
                     ),
                 )
             }
             add(
                 action(
                     "alert:privacy-gate:cancel",
-                    "Return to Opah",
-                    "Leave the protected alert closed",
-                    "Cancel",
+                    activity.getString(R.string.native_return_to_opah),
+                    activity.getString(R.string.native_leave_the_protected_alert_closed),
+                    activity.getString(R.string.ha_action_cancel),
                     enabled = !privacy.busy,
                 ) { viewModel.cancelTvAlertPrivacyGate() },
             )
         }
         showList(
             surfaceKey = "alert:privacy-gate",
-            title = "PIN required",
-            subtitle = "Protected camera activity stays hidden until it is unlocked",
+            title = activity.getString(R.string.native_pin_required),
+            subtitle = activity.getString(R.string.native_protected_camera_activity_stays_hidden_until_it),
             rows = rows,
         )
     }
 
     private fun showSettingsHub(state: Phase0UiState) {
         val rows = buildList {
-            add(section("settings:overview:status", "At a glance", "Choose a category on the left to make changes"))
-            add(info("settings:overview:server", "Server", state.activeProfile?.apiBaseUrl ?: "Not connected", state.snapshot?.frigateVersion.orEmpty()))
-            add(info("settings:overview:cameras", "Cameras", "${state.snapshot?.cameras?.size ?: 0} available"))
-            add(info("settings:overview:alerts", "TV alerts", if (state.tvAlerts.enabled) "On" else "Off"))
-            add(info("settings:overview:privacy", "Privacy PIN", if (state.privacy.pinConfigured) "Configured" else "Not configured"))
-            add(action("settings:connections", "Connections", "Manage Frigate and Home Assistant", "Open") {
+            add(section("settings:overview:status", activity.getString(R.string.native_at_a_glance), activity.getString(R.string.native_choose_a_category_on_the_left_to_make_changes)))
+            add(info("settings:overview:server", activity.getString(R.string.native_server), state.activeProfile?.apiBaseUrl ?: activity.getString(R.string.native_not_connected), state.snapshot?.frigateVersion.orEmpty()))
+            add(info("settings:overview:cameras", activity.getString(R.string.native_cameras), activity.getString(R.string.native_available, state.snapshot?.cameras?.size ?: 0)))
+            add(info("settings:overview:alerts", activity.getString(R.string.native_tv_alerts), if (state.tvAlerts.enabled) activity.getString(R.string.native_state_on) else activity.getString(R.string.native_state_off)))
+            add(info("settings:overview:privacy", activity.getString(R.string.native_privacy_pin), if (state.privacy.pinConfigured) activity.getString(R.string.native_configured) else activity.getString(R.string.native_not_configured)))
+            add(action("settings:connections", activity.getString(R.string.native_connections), activity.getString(R.string.native_manage_frigate_and_home_assistant), activity.getString(R.string.native_open)) {
                 openConnections(NativeConnectionPage.FRIGATE)
             })
             if (state.appUpdate.updateAvailable) {
-                add(action("settings:overview:update", "Opah update ready", "A newer version is ready to download", "Open") {
+                add(action("settings:overview:update", activity.getString(R.string.native_opah_update_ready), activity.getString(R.string.native_a_newer_version_is_ready_to_download), activity.getString(R.string.native_open)) {
                     openSettingsPage(SettingsPage.UPDATE)
                 })
             }
         }
-        showSettingsPane("Settings", "Make Opah work the way you want", rows, state)
+        showSettingsPane(activity.getString(R.string.native_settings), activity.getString(R.string.native_make_opah_work_the_way_you_want), rows, state)
     }
 
     private fun showUpdateSettings(state: Phase0UiState) {
@@ -2534,16 +2537,16 @@ internal class NativeOpahController(
             add(
                 info(
                     "update:version",
-                    "Installed version",
+                    activity.getString(R.string.native_installed_version),
                     displayedVersionName(),
-                    if (update.updateAvailable) "Update ready" else "Current",
+                    if (update.updateAvailable) activity.getString(R.string.native_update_ready) else activity.getString(R.string.native_current),
                 ),
             )
             add(
                 action(
                     "update:check",
-                    if (update.checking) "Checking for updates" else "Check again",
-                    "Stay on this page while Opah checks",
+                    if (update.checking) activity.getString(R.string.native_checking_for_updates) else activity.getString(R.string.native_check_again),
+                    activity.getString(R.string.native_stay_on_this_page_while_opah_checks),
                 ) {
                     // The row deliberately stays enabled while a check runs.
                     // Disabling the focused row makes Android drop focus from
@@ -2557,31 +2560,31 @@ internal class NativeOpahController(
                 add(
                     info(
                         "update:status",
-                        if (update.checking) "Checking now" else "Update check finished",
+                        if (update.checking) activity.getString(R.string.native_checking_now) else activity.getString(R.string.native_update_check_finished),
                         message,
                     ),
                 )
             }
-            add(toggle("update:auto", "Check automatically", state.settings.automaticUpdateChecksEnabled) {
+            add(toggle("update:auto", activity.getString(R.string.native_check_automatically), state.settings.automaticUpdateChecksEnabled) {
                 viewModel.updateAutomaticUpdateChecks(!state.settings.automaticUpdateChecksEnabled)
             })
-            update.errorMessage?.let { add(info("update:error", "Update check", it)) }
+            update.errorMessage?.let { add(info("update:error", activity.getString(R.string.native_update_check), it)) }
             if (update.updateAvailable) {
-                add(info("update:available", "Version ${update.latestVersion ?: "available"}", update.releaseNotes))
+                add(info("update:available", activity.getString(R.string.native_version, update.latestVersion ?: activity.getString(R.string.native_available_2)), update.releaseNotes))
                 when {
                     update.preparedApkPath != null -> add(
-                        action("update:install", "Install update", value = "Open installer") {
+                        action("update:install", activity.getString(R.string.native_install_update), value = activity.getString(R.string.native_open_installer)) {
                             actions.onInstallUpdate(update.preparedApkPath)
                         },
                     )
-                    update.downloading -> add(info("update:downloading", "Preparing update", "Download in progress"))
-                    else -> add(action("update:download", "Download update", value = "Download") {
+                    update.downloading -> add(info("update:downloading", activity.getString(R.string.native_preparing_update), activity.getString(R.string.native_download_in_progress)))
+                    else -> add(action("update:download", activity.getString(R.string.native_download_update), value = activity.getString(R.string.native_download)) {
                         viewModel.downloadUpdate()
                     })
                 }
             }
         }
-        showSettingsList("update", "Update", "See whether a newer version of Opah is ready", rows)
+        showSettingsList("update", activity.getString(R.string.native_update), activity.getString(R.string.native_see_whether_a_newer_version_of_opah_is_ready), rows)
     }
 
     private fun showAppearanceSettings(state: Phase0UiState) {
@@ -2609,8 +2612,8 @@ internal class NativeOpahController(
         )
         surface.update(uiState)
         showSettingsPane(
-            title = "Appearance",
-            subtitle = "Preview and tune the look directly",
+            title = activity.getString(R.string.native_appearance),
+            subtitle = activity.getString(R.string.native_preview_and_tune_the_look_directly),
             rows = emptyList(),
             state = state,
             detailContent = surface,
@@ -2625,26 +2628,26 @@ internal class NativeOpahController(
             add(
                 NativeRowModel(
                     key = "appearance:preview",
-                    title = "Live preview",
+                    title = activity.getString(R.string.native_live_preview),
                     kind = NativeRowKind.THEME_PREVIEW,
                     enabled = false,
                     previewAccent = NativeTheme.palette.focus,
                     previewBackground = NativeTheme.palette.background,
                 ),
             )
-            add(section("appearance:theme", "Color theme", "Choose a comfortable look for this TV"))
+            add(section("appearance:theme", activity.getString(R.string.native_color_theme), activity.getString(R.string.native_choose_a_comfortable_look_for_this_tv)))
             AppearanceMode.entries.forEach { mode ->
                 add(
                     choice(
                         "appearance:mode:${mode.name}",
                         if (mode == AppearanceMode.CUSTOM) {
-                            "Custom colors"
+                            activity.getString(R.string.native_custom_colors)
                         } else {
                             mode.name.lowercase().replaceFirstChar(Char::uppercase)
                         },
                         selected = state.settings.appearanceMode == mode,
                         description = if (mode == AppearanceMode.CUSTOM) {
-                            "Adjust the accent and background yourself"
+                            activity.getString(R.string.native_adjust_the_accent_and_background_yourself)
                         } else {
                             ""
                         },
@@ -2654,19 +2657,19 @@ internal class NativeOpahController(
             if (state.settings.appearanceMode == AppearanceMode.CUSTOM) {
                 val safeColors = ThemeColorPolicy.sanitize(state.settings.customThemeColors)
                 val presets = listOf(
-                    "Coral" to CustomThemeColors(0xFFFF7048.toInt(), 0xFF07111F.toInt()),
-                    "Ocean" to CustomThemeColors(0xFF53B7FF.toInt(), 0xFF071522.toInt()),
-                    "Forest" to CustomThemeColors(0xFF65D68A.toInt(), 0xFF08170F.toInt()),
-                    "Plum" to CustomThemeColors(0xFFD29BFF.toInt(), 0xFF180D20.toInt()),
-                    "Sunset" to CustomThemeColors(0xFFFFB454.toInt(), 0xFF211108.toInt()),
-                    "Slate" to CustomThemeColors(0xFF7DD8D2.toInt(), 0xFF11171A.toInt()),
+                    activity.getString(R.string.native_coral) to CustomThemeColors(0xFFFF7048.toInt(), 0xFF07111F.toInt()),
+                    activity.getString(R.string.native_ocean) to CustomThemeColors(0xFF53B7FF.toInt(), 0xFF071522.toInt()),
+                    activity.getString(R.string.native_forest) to CustomThemeColors(0xFF65D68A.toInt(), 0xFF08170F.toInt()),
+                    activity.getString(R.string.native_plum) to CustomThemeColors(0xFFD29BFF.toInt(), 0xFF180D20.toInt()),
+                    activity.getString(R.string.native_sunset) to CustomThemeColors(0xFFFFB454.toInt(), 0xFF211108.toInt()),
+                    activity.getString(R.string.native_slate) to CustomThemeColors(0xFF7DD8D2.toInt(), 0xFF11171A.toInt()),
                 )
                 val accentHsl = ThemeColorPolicy.toHsl(safeColors.accentArgb)
                 val backgroundHsl = ThemeColorPolicy.toHsl(safeColors.backgroundArgb)
-                add(section("appearance:adjust", "Customize colors", "Use left and right to see each change immediately"))
+                add(section("appearance:adjust", activity.getString(R.string.native_customize_colors), activity.getString(R.string.native_use_left_and_right_to_see_each_change_immediatel)))
                 add(adjustment(
                     key = "appearance:adjust:accent-hue",
-                    title = "Accent color",
+                    title = activity.getString(R.string.native_accent_color),
                     value = themeHueName(accentHsl.hue),
                     adjustmentRange = NativeAdjustmentRange(0f, 359f, accentHsl.hue.toFloat(), wraps = true),
                     indicatorColor = safeColors.accentArgb,
@@ -2683,7 +2686,7 @@ internal class NativeOpahController(
                 ))
                 add(adjustment(
                     key = "appearance:adjust:accent-strength",
-                    title = "Accent intensity",
+                    title = activity.getString(R.string.native_accent_intensity),
                     value = themeIntensityLabel(accentHsl.saturation),
                     adjustmentRange = NativeAdjustmentRange(0f, 100f, accentHsl.saturation.toFloat()),
                     indicatorColor = safeColors.accentArgb,
@@ -2700,7 +2703,7 @@ internal class NativeOpahController(
                 ))
                 add(adjustment(
                     key = "appearance:adjust:accent-brightness",
-                    title = "Accent brightness",
+                    title = activity.getString(R.string.native_accent_brightness),
                     value = themeBrightnessLabel(accentHsl.lightness),
                     adjustmentRange = NativeAdjustmentRange(minOf(5f, accentHsl.lightness.toFloat()), maxOf(95f, accentHsl.lightness.toFloat()), accentHsl.lightness.toFloat()),
                     indicatorColor = safeColors.accentArgb,
@@ -2717,7 +2720,7 @@ internal class NativeOpahController(
                 ))
                 add(adjustment(
                     key = "appearance:adjust:background-hue",
-                    title = "Background tint",
+                    title = activity.getString(R.string.native_background_tint),
                     value = themeHueName(backgroundHsl.hue),
                     adjustmentRange = NativeAdjustmentRange(0f, 359f, backgroundHsl.hue.toFloat(), wraps = true),
                     indicatorColor = safeColors.backgroundArgb,
@@ -2734,7 +2737,7 @@ internal class NativeOpahController(
                 ))
                 add(adjustment(
                     key = "appearance:adjust:background-strength",
-                    title = "Background intensity",
+                    title = activity.getString(R.string.native_background_intensity),
                     value = themeIntensityLabel(backgroundHsl.saturation),
                     adjustmentRange = NativeAdjustmentRange(0f, 100f, backgroundHsl.saturation.toFloat()),
                     indicatorColor = safeColors.backgroundArgb,
@@ -2751,7 +2754,7 @@ internal class NativeOpahController(
                 ))
                 add(adjustment(
                     key = "appearance:adjust:background-brightness",
-                    title = "Background brightness",
+                    title = activity.getString(R.string.native_background_brightness),
                     value = themeBrightnessLabel(backgroundHsl.lightness),
                     adjustmentRange = NativeAdjustmentRange(minOf(5f, backgroundHsl.lightness.toFloat()), maxOf(95f, backgroundHsl.lightness.toFloat()), backgroundHsl.lightness.toFloat()),
                     indicatorColor = safeColors.backgroundArgb,
@@ -2766,7 +2769,7 @@ internal class NativeOpahController(
                         )
                     },
                 ))
-                add(section("appearance:presets", "Optional starting styles", "Choose one only if you want a ready-made combination"))
+                add(section("appearance:presets", activity.getString(R.string.native_optional_starting_styles), activity.getString(R.string.native_choose_one_only_if_you_want_a_ready_made_combina)))
                 presets.forEach { (name, colors) ->
                     val sanitizedPreset = ThemeColorPolicy.sanitize(colors)
                     add(
@@ -2774,30 +2777,30 @@ internal class NativeOpahController(
                             "appearance:preset:${name.lowercase()}",
                             name,
                             selected = safeColors == sanitizedPreset,
-                            description = "Ready-made custom colors",
+                            description = activity.getString(R.string.native_ready_made_custom_colors),
                         ) { viewModel.updateCustomTheme(sanitizedPreset) },
                     )
                 }
             }
-            add(section("appearance:accessibility", "Accessibility"))
-            add(toggle("appearance:motion", "Reduce motion", state.settings.reducedMotion) {
+            add(section("appearance:accessibility", activity.getString(R.string.native_accessibility)))
+            add(toggle("appearance:motion", activity.getString(R.string.native_reduce_motion), state.settings.reducedMotion) {
                 viewModel.updateReducedMotion(!state.settings.reducedMotion)
             })
-            add(toggle("appearance:contrast", "High contrast", state.settings.highContrast) {
+            add(toggle("appearance:contrast", activity.getString(R.string.native_high_contrast), state.settings.highContrast) {
                 viewModel.updateHighContrast(!state.settings.highContrast)
             })
         }
-        showSettingsList("appearance", "Appearance", "Choose how Opah looks", rows)
+        showSettingsList("appearance", activity.getString(R.string.native_appearance), activity.getString(R.string.native_choose_how_opah_looks), rows)
     }
 
     private fun showPlaybackSettings(state: Phase0UiState) {
         val rows = buildList {
-            add(section("playback:quality", "Default live video", "Automatic works best for most people"))
+            add(section("playback:quality", activity.getString(R.string.native_default_live_video), activity.getString(R.string.native_automatic_works_best_for_most_people)))
             StreamPreference.entries.forEach { preference ->
                 val label = when (preference) {
-                    StreamPreference.AUTOMATIC -> "Automatic"
-                    StreamPreference.MAIN -> "Best quality"
-                    StreamPreference.LOW_BANDWIDTH -> "Low bandwidth"
+                    StreamPreference.AUTOMATIC -> activity.getString(R.string.native_automatic)
+                    StreamPreference.MAIN -> activity.getString(R.string.native_best_quality)
+                    StreamPreference.LOW_BANDWIDTH -> activity.getString(R.string.native_low_bandwidth)
                 }
                 add(
                     choice(
@@ -2807,7 +2810,7 @@ internal class NativeOpahController(
                     ) { viewModel.updateStreamPreference(preference) },
                 )
             }
-            add(section("playback:opening", "When video opens", "These choices apply next time video opens"))
+            add(section("playback:opening", activity.getString(R.string.native_when_video_opens), activity.getString(R.string.native_these_choices_apply_next_time_video_opens)))
             // The toggle is shown whenever this server can offer automatic
             // recovery, without waiting for the snapshot version. The version
             // is still enforced where the fallback is actually used (the
@@ -2821,43 +2824,72 @@ internal class NativeOpahController(
             // RTSP cannot work) the user could never turn the fallback on.
             if (state.savedProfile != null && state.savedProfile == state.activeProfile &&
                 app.opah.tv.data.automaticLiveRecoveryBinding(state.savedProfile) != null) {
-                add(toggle("playback:automatic-connection", "Try another connection automatically",
+                add(toggle("playback:automatic-connection", activity.getString(R.string.native_try_another_connection_automatically),
                     state.automaticLiveRecovery.enabledFor(state.savedProfile),
-                    description = "For this server · When supported, try another connection before using a smaller stream") {
+                    description = activity.getString(R.string.native_for_this_server_when_supported_try_another_conne)) {
                     viewModel.updateAutomaticLiveRecovery(!state.automaticLiveRecovery.enabledFor(state.savedProfile))
                 })
             }
-            add(toggle("playback:tcp", "Prefer a reliable connection", state.settings.preferRtpTcp) {
+            add(toggle("playback:tcp", activity.getString(R.string.native_prefer_a_reliable_connection), state.settings.preferRtpTcp) {
                 viewModel.updatePreferRtpTcp(!state.settings.preferRtpTcp)
             })
-            add(toggle("playback:muted", "Start live video muted", state.settings.startLiveMuted) {
+            add(toggle("playback:muted", activity.getString(R.string.native_start_live_video_muted), state.settings.startLiveMuted) {
                 viewModel.updateStartLiveMuted(!state.settings.startLiveMuted)
             })
-            add(toggle("playback:details", "Show playback details", state.settings.diagnosticsEnabled) {
+            add(toggle("playback:details", activity.getString(R.string.native_show_playback_details), state.settings.diagnosticsEnabled) {
                 viewModel.updateDiagnosticsEnabled(!state.settings.diagnosticsEnabled)
             })
-            add(toggle("playback:reviewed", "Mark activity reviewed after playback", state.settings.autoMarkReviewedAfterPlayback) {
+            add(toggle("playback:reviewed", activity.getString(R.string.native_mark_activity_reviewed_after_playback), state.settings.autoMarkReviewedAfterPlayback) {
                 viewModel.updateAutoMarkReviewedAfterPlayback(!state.settings.autoMarkReviewedAfterPlayback)
             })
-            add(section("playback:tools", "Camera tools"))
+            add(section("playback:tools", activity.getString(R.string.native_camera_tools)))
             add(
                 action(
                     "playback:test",
-                    "Check camera compatibility",
-                    "Opah safely tries playback choices and remembers the verified choice for that camera",
-                    "Open",
+                    activity.getString(R.string.native_check_camera_compatibility),
+                    activity.getString(R.string.native_opah_safely_tries_playback_choices_and_remembers),
+                    activity.getString(R.string.native_open),
                 ) { openSettingsPage(SettingsPage.PLAYBACK_TEST) },
             )
             add(
                 action(
                     "playback:diagnostics",
-                    "Diagnostic data",
-                    "Technical camera and decoder details for advanced troubleshooting",
-                    "Open",
+                    activity.getString(R.string.native_diagnostic_data),
+                    activity.getString(R.string.native_technical_camera_and_decoder_details_for_advance),
+                    activity.getString(R.string.native_open),
                 ) { openSettingsPage(SettingsPage.CAMERA_DIAGNOSTICS) },
             )
         }
-        showSettingsList("playback", "Cameras and Playback", "Choose how cameras and video start and play", rows)
+        showSettingsList("playback", activity.getString(R.string.native_cameras_and_playback), activity.getString(R.string.native_choose_how_cameras_and_video_start_and_play), rows)
+    }
+
+    private fun showLanguageSettings(state: Phase0UiState) {
+        val rows = buildList {
+            add(section("language:mode", activity.getString(R.string.native_language_section)))
+            LanguagePreference.entries.forEach { preference ->
+                val label = when (preference) {
+                    LanguagePreference.SYSTEM -> activity.getString(R.string.native_language_system)
+                    LanguagePreference.ENGLISH -> activity.getString(R.string.native_language_english)
+                    LanguagePreference.CHINESE -> activity.getString(R.string.native_language_chinese)
+                }
+                add(
+                    choice(
+                        "language:mode:${preference.name}",
+                        label,
+                        selected = state.settings.languagePreference == preference,
+                    ) {
+                        if (state.settings.languagePreference != preference) {
+                            viewModel.updateLanguagePreference(preference)
+                            // The DataStore write is async; delay the recreate
+                            // briefly so the new value is persisted before the
+                            // activity restarts and re-reads it in attachBaseContext.
+                            activity.window.decorView.postDelayed({ activity.recreate() }, 300)
+                        }
+                    },
+                )
+            }
+        }
+        showSettingsList("language", activity.getString(R.string.native_language_title), activity.getString(R.string.native_language_subtitle), rows)
     }
 
     private fun showPlaybackTest(state: Phase0UiState) {
@@ -2867,13 +2899,13 @@ internal class NativeOpahController(
             add(
                 info(
                     "playback-test:explanation",
-                    "What the check does",
-                    "Opah opens the camera, tries safe transport, audio, and decoder choices without needing your input, then saves the verified choice for that camera",
+                    activity.getString(R.string.native_what_the_check_does),
+                    activity.getString(R.string.native_opah_opens_the_camera_tries_safe_transport_audio),
                 ),
             )
-            state.playbackCompatibilityMessage?.let { add(info("playback-test:status", "Last check", it)) }
+            state.playbackCompatibilityMessage?.let { add(info("playback-test:status", activity.getString(R.string.native_last_check), it)) }
             if (cameras.isEmpty()) {
-                add(info("playback-test:empty", "No cameras available", "This account does not currently have access to a camera Opah can check"))
+                add(info("playback-test:empty", activity.getString(R.string.native_no_cameras_available), activity.getString(R.string.native_this_account_does_not_currently_have_access_to_a)))
             }
             cameras.forEach { camera ->
                 val saved = state.playbackCompatibilityChoices[camera.name]
@@ -2887,19 +2919,19 @@ internal class NativeOpahController(
                     action(
                         "playback-test:camera:${camera.name}",
                         camera.displayName,
-                        saved?.let { "Saved choice: $it" } ?: "No saved choice yet",
-                        "Check",
+                        saved?.let { activity.getString(R.string.native_saved_choice, it) } ?: activity.getString(R.string.native_no_saved_choice_yet),
+                        activity.getString(R.string.native_check),
                     ) { showCompatibilityModeDialog(camera) }.copy(
                         secondaryActionKey = resetKey.takeIf { saved != null },
-                        secondaryActionLabel = if (saved != null) "Reset" else "",
+                        secondaryActionLabel = if (saved != null) activity.getString(R.string.native_reset) else "",
                     ),
                 )
             }
         }
         showSettingsList(
             "playback-test",
-            "Check camera compatibility",
-            "Choose a camera to inspect or change the playback choice used everywhere in Opah",
+            activity.getString(R.string.native_check_camera_compatibility),
+            activity.getString(R.string.native_choose_a_camera_to_inspect_or_change_the_playbac),
             rows,
         )
     }
@@ -2910,8 +2942,8 @@ internal class NativeOpahController(
             add(
                 info(
                     "camera-diagnostics:notice",
-                    "Technical support data",
-                    "This page shows what the server and this TV reported. It does not change camera settings",
+                    activity.getString(R.string.native_technical_support_data),
+                    activity.getString(R.string.native_this_page_shows_what_the_server_and_this_tv_repo),
                 ),
             )
             state.snapshot?.cameras.orEmpty().forEach { camera ->
@@ -2922,17 +2954,17 @@ internal class NativeOpahController(
                     settings = state.settings,
                     savedPlaybackChoice = state.playbackCompatibilityChoices[camera.name],
                 )
-                add(section("camera-diagnostics:${camera.name}", camera.displayName, "Camera ID: ${report.cameraId}"))
+                add(section("camera-diagnostics:${camera.name}", camera.displayName, activity.getString(R.string.native_camera_id, report.cameraId)))
                 add(
                     info(
                         "camera-diagnostics:${camera.name}:defaults",
-                        "Playback configuration",
-                        "${report.configuredStreamCount} configured streams • ${report.defaultStreamPreference} • ${report.defaultConnection}",
-                        "Saved choice: ${report.savedPlaybackChoice}",
+                        activity.getString(R.string.native_playback_configuration),
+                        activity.getString(R.string.native_configured_streams, report.configuredStreamCount, report.defaultStreamPreference, report.defaultConnection),
+                        activity.getString(R.string.native_saved_choice, report.savedPlaybackChoice),
                     ),
                 )
                 if (report.streams.isEmpty()) {
-                    add(info("camera-diagnostics:${camera.name}:none", "Live streams", "None reported"))
+                    add(info("camera-diagnostics:${camera.name}:none", activity.getString(R.string.native_live_streams), activity.getString(R.string.native_none_reported)))
                 }
                 report.streams.forEachIndexed { index, stream ->
                     add(
@@ -2940,44 +2972,44 @@ internal class NativeOpahController(
                             "camera-diagnostics:${camera.name}:stream:$index",
                             stream.optionLabel,
                             buildList {
-                                add("Stream ID: ${stream.streamId}")
-                                add("Frigate: ${stream.frigateStatus}")
-                                add("Video: ${stream.videoFormat}")
-                                add("Resolution: ${stream.resolution}")
+                                add(activity.getString(R.string.native_stream_id, stream.streamId))
+                                add(activity.getString(R.string.native_frigate, stream.frigateStatus))
+                                add(activity.getString(R.string.native_video, stream.videoFormat))
+                                add(activity.getString(R.string.native_resolution, stream.resolution))
                                 add(stream.videoDecoderSupport)
-                                add("Audio: ${stream.audioFormat}")
+                                add(activity.getString(R.string.native_audio, stream.audioFormat))
                                 add(stream.audioDecoderSupport)
                             }.joinToString(" • "),
-                            "Video decoders: ${stream.videoDecoderNames}\nAudio decoders: ${stream.audioDecoderNames}",
+                            activity.getString(R.string.native_video_decoders_audio_decoders, stream.videoDecoderNames, stream.audioDecoderNames),
                         ),
                     )
                 }
             }
             state.device?.let { device ->
-                add(section("camera-diagnostics:device", "This TV", "${device.manufacturer} ${device.model}"))
+                add(section("camera-diagnostics:device", activity.getString(R.string.native_this_tv), "${device.manufacturer} ${device.model}"))
                 device.codecs.forEachIndexed { index, codec ->
                     add(
                         info(
                             "camera-diagnostics:codec:$index",
                             codec.mimeType,
-                            "${codec.decoders.size} decoder choices${if (codec.hasHardwareDecoder) " • hardware available" else ""}",
+                            activity.getString(R.string.native_decoder_choices, codec.decoders.size, if (codec.hasHardwareDecoder) " • " + activity.getString(R.string.native_hardware_available) else ""),
                             codec.decoders.joinToString("\n") { decoder ->
                                 buildList {
                                     add(decoder.name)
                                     when {
-                                        decoder.hardwareAccelerated == true -> add("hardware")
-                                        decoder.softwareOnly == true -> add("software")
+                                        decoder.hardwareAccelerated == true -> add(activity.getString(R.string.native_hardware))
+                                        decoder.softwareOnly == true -> add(activity.getString(R.string.native_software))
                                     }
-                                    if (decoder.adaptivePlayback) add("adaptive")
-                                    decoder.maxSupportedInstances?.let { add("up to $it instances") }
+                                    if (decoder.adaptivePlayback) add(activity.getString(R.string.native_adaptive))
+                                    decoder.maxSupportedInstances?.let { add(activity.getString(R.string.native_up_to_instances, it)) }
                                 }.joinToString(" • ")
-                            }.ifBlank { "No decoder names advertised" },
+                            }.ifBlank { activity.getString(R.string.native_no_decoder_names_advertised) },
                         ),
                     )
                 }
             }
         }
-        showSettingsList("camera-diagnostics", "Diagnostic data", "Camera, stream, and TV playback details", rows)
+        showSettingsList("camera-diagnostics", activity.getString(R.string.native_diagnostic_data), activity.getString(R.string.native_camera_stream_and_tv_playback_details), rows)
     }
 
     private fun showTvAlerts(state: Phase0UiState) {
@@ -2985,20 +3017,20 @@ internal class NativeOpahController(
         if (alerts.loading) {
             showSettingsList(
                 "tv-alerts",
-                "TV alerts",
-                "See camera activity while another TV app is open",
-                listOf(info("alerts:loading", "Loading TV alert settings", "This should take only a moment")),
+                activity.getString(R.string.native_tv_alerts),
+                activity.getString(R.string.native_see_camera_activity_while_another_tv_app_is_open),
+                listOf(info("alerts:loading", activity.getString(R.string.native_loading_tv_alert_settings), activity.getString(R.string.native_this_should_take_only_a_moment))),
             )
             return
         }
         if (!alerts.available) {
             showSettingsList(
                 "tv-alerts",
-                "TV alerts",
-                "See camera activity while another TV app is open",
+                activity.getString(R.string.native_tv_alerts),
+                activity.getString(R.string.native_see_camera_activity_while_another_tv_app_is_open),
                 listOf(
-                    info("alerts:unavailable", "TV alerts are unavailable", alerts.errorMessage ?: "Opah could not load alert settings"),
-                    action("alerts:retry", "Try again", value = "Retry") { viewModel.refresh() },
+                    info("alerts:unavailable", activity.getString(R.string.native_tv_alerts_are_unavailable), alerts.errorMessage ?: activity.getString(R.string.native_opah_could_not_load_alert_settings)),
+                    action("alerts:retry", activity.getString(R.string.native_try_again), value = activity.getString(R.string.native_retry)) { viewModel.refresh() },
                 ),
             )
             return
@@ -3013,28 +3045,28 @@ internal class NativeOpahController(
         }.distinct().sorted().take(20)
         val rows = buildList {
             if (alerts.busy) {
-                add(info("alerts:saving", "Saving TV alert settings", "Controls will be ready again in a moment"))
+                add(info("alerts:saving", activity.getString(R.string.native_saving_tv_alert_settings), activity.getString(R.string.native_controls_will_be_ready_again_in_a_moment)))
             }
-            alerts.statusMessage?.let { add(info("alerts:status", "TV alerts", it)) }
-            add(action("alerts:shared-pause", "Pause all TV notifications", notificationPauseLabel(state.notificationPause)) {
+            alerts.statusMessage?.let { add(info("alerts:status", activity.getString(R.string.native_tv_alerts), it)) }
+            add(action("alerts:shared-pause", activity.getString(R.string.native_pause_all_tv_notifications), notificationPauseLabel(state.notificationPause)) {
                 openConnections(NativeConnectionPage.NOTIFICATIONS)
             })
-            alerts.errorMessage?.let { add(info("alerts:error", "TV alerts need attention", it)) }
+            alerts.errorMessage?.let { add(info("alerts:error", activity.getString(R.string.native_tv_alerts_need_attention), it)) }
             add(
                 toggle(
                     "alerts:enabled",
-                    "TV alerts",
+                    activity.getString(R.string.native_tv_alerts),
                     alerts.enabled,
-                    "Show important activity while another TV app is open",
+                    activity.getString(R.string.native_show_important_activity_while_another_tv_app_is),
                 ) {
                     if (alerts.enabled) viewModel.disableTvAlerts() else actions.onEnableTvAlerts()
                 },
             )
-            add(section("alerts:which", "Which activity", "Choose how much activity should appear"))
+            add(section("alerts:which", activity.getString(R.string.native_which_activity), activity.getString(R.string.native_choose_how_much_activity_should_appear)))
             listOf(
-                AlertMode.IMPORTANT_ACTIVITY to "Important activity",
-                AlertMode.ALL_DETECTED_ACTIVITY to "All detected activity",
-                AlertMode.CUSTOM to "Custom",
+                AlertMode.IMPORTANT_ACTIVITY to activity.getString(R.string.native_important_activity),
+                AlertMode.ALL_DETECTED_ACTIVITY to activity.getString(R.string.native_all_detected_activity),
+                AlertMode.CUSTOM to activity.getString(R.string.native_custom),
             ).forEach { (mode, label) ->
                 add(
                     choice(
@@ -3045,16 +3077,16 @@ internal class NativeOpahController(
                 )
             }
             if (alerts.mode == AlertMode.ALL_DETECTED_ACTIVITY || alerts.mode == AlertMode.CUSTOM) {
-                add(section("alerts:motion", "Significant motion", "Off by default because ordinary motion can be frequent"))
-                add(toggle("alerts:motion:enabled", "Include significant motion", alerts.significantMotionEnabled) {
+                add(section("alerts:motion", activity.getString(R.string.native_significant_motion), activity.getString(R.string.native_off_by_default_because_ordinary_motion_can_be_fr)))
+                add(toggle("alerts:motion:enabled", activity.getString(R.string.native_include_significant_motion), alerts.significantMotionEnabled) {
                     viewModel.setTvAlertSignificantMotion(!alerts.significantMotionEnabled)
                 })
             }
             if (alerts.mode == AlertMode.CUSTOM) {
-                add(section("alerts:severity", "Custom activity", "Choose the activity you want to see"))
+                add(section("alerts:severity", activity.getString(R.string.native_custom_activity), activity.getString(R.string.native_choose_the_activity_you_want_to_see)))
                 add(toggle(
                     "alerts:severity:alert",
-                    "Important alerts",
+                    activity.getString(R.string.native_important_alerts),
                     AwarenessReviewSeverity.ALERT in alerts.customSeverities,
                 ) {
                     viewModel.setTvAlertCustomSeverity(
@@ -3064,7 +3096,7 @@ internal class NativeOpahController(
                 })
                 add(toggle(
                     "alerts:severity:detection",
-                    "Detections",
+                    activity.getString(R.string.native_detections),
                     AwarenessReviewSeverity.DETECTION in alerts.customSeverities,
                 ) {
                     viewModel.setTvAlertCustomSeverity(
@@ -3073,8 +3105,8 @@ internal class NativeOpahController(
                     )
                 })
                 state.snapshot?.cameras.orEmpty().takeIf(List<Camera>::isNotEmpty)?.let { cameras ->
-                    add(section("alerts:cameras", "Cameras", "All cameras are included until you choose specific ones"))
-                    add(choice("alerts:camera:any", "All cameras", selected = alerts.cameraIds.isEmpty()) {
+                    add(section("alerts:cameras", activity.getString(R.string.native_cameras), activity.getString(R.string.native_all_cameras_are_included_until_you_choose_specif)))
+                    add(choice("alerts:camera:any", activity.getString(R.string.native_all_cameras), selected = alerts.cameraIds.isEmpty()) {
                         viewModel.setTvAlertAllCameras()
                     })
                     cameras.forEach { camera ->
@@ -3084,8 +3116,8 @@ internal class NativeOpahController(
                     }
                 }
                 if (labelOptions.isNotEmpty()) {
-                    add(section("alerts:labels", "Object labels", "Uses labels already seen by this TV"))
-                    add(choice("alerts:label:any", "Any object", selected = alerts.labels.isEmpty()) {
+                    add(section("alerts:labels", activity.getString(R.string.native_object_labels), activity.getString(R.string.native_uses_labels_already_seen_by_this_tv)))
+                    add(choice("alerts:label:any", activity.getString(R.string.native_any_object), selected = alerts.labels.isEmpty()) {
                         viewModel.clearTvAlertLabels()
                     })
                     labelOptions.forEach { label ->
@@ -3095,8 +3127,8 @@ internal class NativeOpahController(
                     }
                 }
                 if (zoneOptions.isNotEmpty()) {
-                    add(section("alerts:zones", "Zones", "Uses zones already seen by this TV"))
-                    add(choice("alerts:zone:any", "Any zone", selected = alerts.zones.isEmpty()) {
+                    add(section("alerts:zones", activity.getString(R.string.native_zones_2), activity.getString(R.string.native_uses_zones_already_seen_by_this_tv)))
+                    add(choice("alerts:zone:any", activity.getString(R.string.native_any_zone), selected = alerts.zones.isEmpty()) {
                         viewModel.clearTvAlertZones()
                     })
                     zoneOptions.forEach { zone ->
@@ -3106,8 +3138,8 @@ internal class NativeOpahController(
                     }
                 }
                 if (identityOptions.isNotEmpty()) {
-                    add(section("alerts:identities", "Recognized identities", "Uses identities already seen by this TV"))
-                    add(choice("alerts:identity:any", "Any identity", selected = alerts.subLabels.isEmpty()) {
+                    add(section("alerts:identities", activity.getString(R.string.native_recognized_identities), activity.getString(R.string.native_uses_identities_already_seen_by_this_tv)))
+                    add(choice("alerts:identity:any", activity.getString(R.string.native_any_identity), selected = alerts.subLabels.isEmpty()) {
                         viewModel.clearTvAlertIdentities()
                     })
                     identityOptions.forEach { identity ->
@@ -3117,8 +3149,8 @@ internal class NativeOpahController(
                     }
                 }
                 if (plateOptions.isNotEmpty()) {
-                    add(section("alerts:plates", "Recognized license plates", "Uses plates already seen by this TV"))
-                    add(choice("alerts:plate:any", "Any plate", selected = alerts.plateLabels.isEmpty()) {
+                    add(section("alerts:plates", activity.getString(R.string.native_recognized_license_plates), activity.getString(R.string.native_uses_plates_already_seen_by_this_tv)))
+                    add(choice("alerts:plate:any", activity.getString(R.string.native_any_plate), selected = alerts.plateLabels.isEmpty()) {
                         viewModel.clearTvAlertPlates()
                     })
                     plateOptions.forEach { plate ->
@@ -3128,8 +3160,8 @@ internal class NativeOpahController(
                     }
                 }
                 if (state.modes.modes.isNotEmpty()) {
-                    add(section("alerts:modes", "Frigate Mode", "Only notify in the Modes you choose"))
-                    add(choice("alerts:mode-filter:any", "Any Mode", selected = alerts.frigateModes.isEmpty()) {
+                    add(section("alerts:modes", activity.getString(R.string.native_frigate_mode), activity.getString(R.string.native_only_notify_in_the_modes_you_choose)))
+                    add(choice("alerts:mode-filter:any", activity.getString(R.string.native_any_mode), selected = alerts.frigateModes.isEmpty()) {
                         viewModel.clearTvAlertModes()
                     })
                     state.modes.modes.forEach { mode ->
@@ -3138,11 +3170,11 @@ internal class NativeOpahController(
                         })
                     }
                 }
-                add(section("alerts:threat", "AI threat level", "Requires Frigate AI review summaries"))
+                add(section("alerts:threat", activity.getString(R.string.native_ai_threat_level), activity.getString(R.string.native_requires_frigate_ai_review_summaries)))
                 listOf(
-                    null to "Any threat level",
-                    1 to "Suspicious or critical",
-                    2 to "Critical only",
+                    null to activity.getString(R.string.native_any_threat_level),
+                    1 to activity.getString(R.string.native_suspicious_or_critical),
+                    2 to activity.getString(R.string.native_critical_only),
                 ).forEach { (level, label) ->
                     add(choice(
                         "alerts:threat:${level ?: 0}",
@@ -3151,13 +3183,13 @@ internal class NativeOpahController(
                     ) { viewModel.setTvAlertMinimumThreatLevel(level) })
                 }
             }
-            add(section("alerts:privacy", "Alert preview", "Choose how much an alert can show"))
+            add(section("alerts:privacy", activity.getString(R.string.native_alert_preview), activity.getString(R.string.native_choose_how_much_an_alert_can_show)))
             NotificationPrivacy.entries.filterNot { it == NotificationPrivacy.NEVER_NOTIFY }.forEach { privacy ->
                 val label = when (privacy) {
-                    NotificationPrivacy.FULL_PREVIEW -> "Photo and details"
-                    NotificationPrivacy.BLURRED_PREVIEW -> "Blurred photo"
-                    NotificationPrivacy.TEXT_ONLY -> "Text only"
-                    NotificationPrivacy.NEVER_NOTIFY -> "Never notify"
+                    NotificationPrivacy.FULL_PREVIEW -> activity.getString(R.string.native_photo_and_details)
+                    NotificationPrivacy.BLURRED_PREVIEW -> activity.getString(R.string.native_blurred_photo)
+                    NotificationPrivacy.TEXT_ONLY -> activity.getString(R.string.native_text_only)
+                    NotificationPrivacy.NEVER_NOTIFY -> activity.getString(R.string.native_never_notify)
                 }
                 add(
                     choice(
@@ -3167,32 +3199,32 @@ internal class NativeOpahController(
                     ) { viewModel.setTvAlertPrivacy(privacy) },
                 )
             }
-            add(section("alerts:when", "When", "Always, or a precise daily start and end time"))
+            add(section("alerts:when", activity.getString(R.string.native_when), activity.getString(R.string.native_always_or_a_precise_daily_start_and_end_time)))
             add(
                 choice(
                     "alerts:schedule:always",
-                    "Always",
+                    activity.getString(R.string.native_always),
                     selected = alerts.schedulePreset == TvAlertSchedulePreset.ALWAYS,
                 ) { viewModel.setTvAlertSchedulePreset(TvAlertSchedulePreset.ALWAYS) },
             )
             add(
                 choice(
                     "alerts:schedule:custom",
-                    "Custom daily time",
+                    activity.getString(R.string.native_custom_daily_time),
                     selected = alerts.schedulePreset == TvAlertSchedulePreset.CUSTOM,
                     description = if (alerts.schedulePreset == TvAlertSchedulePreset.CUSTOM) {
-                        "${minuteLabel(alerts.scheduleStartMinute)} to ${minuteLabel(alerts.scheduleEndMinute)}"
+                        activity.getString(R.string.native_to, minuteLabel(alerts.scheduleStartMinute), minuteLabel(alerts.scheduleEndMinute))
                     } else {
-                        "Choose exact start and end times"
+                        activity.getString(R.string.native_choose_exact_start_and_end_times)
                     },
                 ) { showScheduleDialog(alerts.scheduleStartMinute, alerts.scheduleEndMinute) },
             )
-            add(section("alerts:snooze", "Snooze", "Temporarily pause alerts"))
+            add(section("alerts:snooze", activity.getString(R.string.native_snooze), activity.getString(R.string.native_temporarily_pause_alerts)))
             listOf(
-                "alerts:snooze:15" to ("15 minutes" to { viewModel.snoozeTvAlerts(15) }),
-                "alerts:snooze:60" to ("1 hour" to { viewModel.snoozeTvAlerts(60) }),
-                "alerts:snooze:tomorrow" to ("Until tomorrow" to { viewModel.snoozeTvAlertsUntilTomorrow() }),
-                "alerts:snooze:mode" to ("Until mode changes" to { viewModel.snoozeTvAlertsUntilModeChanges() }),
+                "alerts:snooze:15" to (activity.getString(R.string.native_15_minutes) to { viewModel.snoozeTvAlerts(15) }),
+                "alerts:snooze:60" to (activity.getString(R.string.native_1_hour) to { viewModel.snoozeTvAlerts(60) }),
+                "alerts:snooze:tomorrow" to (activity.getString(R.string.native_until_tomorrow) to { viewModel.snoozeTvAlertsUntilTomorrow() }),
+                "alerts:snooze:mode" to (activity.getString(R.string.native_until_mode_changes) to { viewModel.snoozeTvAlertsUntilModeChanges() }),
             ).forEach { (key, pair) ->
                 val selected = when (key) {
                     "alerts:snooze:15" -> alerts.snoozeChoice == TvAlertSnoozeChoice.FIFTEEN_MINUTES
@@ -3206,39 +3238,39 @@ internal class NativeOpahController(
                         key,
                         pair.first,
                         selected = selected,
-                        description = if (modeAvailable) "" else "Choose a Frigate Mode before using this snooze",
+                        description = if (modeAvailable) "" else activity.getString(R.string.native_choose_a_frigate_mode_before_using_this_snooze),
                         enabled = modeAvailable,
                         action = pair.second,
                     ),
                 )
             }
             if (alerts.snoozeChoice != TvAlertSnoozeChoice.NONE) {
-                add(action("alerts:snooze:clear", "Clear snooze", value = "Resume") { viewModel.clearTvAlertSnoozes() })
+                add(action("alerts:snooze:clear", activity.getString(R.string.native_clear_snooze), value = activity.getString(R.string.native_resume)) { viewModel.clearTvAlertSnoozes() })
             }
-            add(section("alerts:display", "On-screen alert", "Controls the compact alert shown over other TV apps"))
-            add(toggle("alerts:interactive", "Interactive Frigate alerts", alerts.overlaySettings.interactiveFrigateAlerts,
-                "Use the remote to act on alerts; remote control moves temporarily from your current app") {
+            add(section("alerts:display", activity.getString(R.string.native_on_screen_alert), activity.getString(R.string.native_controls_the_compact_alert_shown_over_other_tv_a)))
+            add(toggle("alerts:interactive", activity.getString(R.string.native_interactive_frigate_alerts), alerts.overlaySettings.interactiveFrigateAlerts,
+                activity.getString(R.string.native_use_the_remote_to_act_on_alerts_remote_control_m)) {
                 if (alerts.overlaySettings.interactiveFrigateAlerts) viewModel.setInteractiveFrigateAlerts(false)
-                else showChoiceDialog("Interactive Frigate alerts", "Remote control moves temporarily from your current app to the alert",
-                    listOf(Triple("passive", "Keep passive alerts", "Your current app keeps remote control"),
-                        Triple("interactive", "Enable interactive alerts", "Choose an action, or press Back to close"))) { selected ->
+                else showChoiceDialog(activity.getString(R.string.native_interactive_frigate_alerts), activity.getString(R.string.native_remote_control_moves_temporarily_from_your_curre),
+                    listOf(Triple("passive", activity.getString(R.string.native_keep_passive_alerts), activity.getString(R.string.native_your_current_app_keeps_remote_control)),
+                        Triple("interactive", activity.getString(R.string.native_enable_interactive_alerts), activity.getString(R.string.native_choose_an_action_or_press_back_to_close)))) { selected ->
                     if (selected == "interactive") viewModel.setInteractiveFrigateAlerts(true)
                 }
             })
-            if (alerts.overlaySettings.interactiveFrigateAlerts) add(toggle("alerts:inline-recording", "Recording previews in alerts",
-                alerts.overlaySettings.inlineRecordingPreviews, "Choose Preview recording to watch here; previews start muted") {
+            if (alerts.overlaySettings.interactiveFrigateAlerts) add(toggle("alerts:inline-recording", activity.getString(R.string.native_recording_previews_in_alerts),
+                alerts.overlaySettings.inlineRecordingPreviews, activity.getString(R.string.native_choose_preview_recording_to_watch_here_previews)) {
                 viewModel.setInlineRecordingPreviews(!alerts.overlaySettings.inlineRecordingPreviews)
             })
             val displaySeconds = alerts.overlaySettings.displayDurationSeconds
             add(adjustment(
                 key = "alerts:duration",
-                title = "Notification display time",
+                title = activity.getString(R.string.native_notification_display_time),
                 description = if (displaySeconds == 0) {
-                    "Off skips the on-screen pop-up; the Android notification is still kept"
+                    activity.getString(R.string.native_off_skips_the_on_screen_pop_up_the_android_notif)
                 } else {
-                    "The compact pop-up closes automatically after this time"
+                    activity.getString(R.string.native_the_compact_pop_up_closes_automatically_after_th)
                 },
-                value = tvAlertOverlayDisplayDurationLabel(displaySeconds),
+                value = tvAlertOverlayDisplayDurationLabel(activity, displaySeconds),
                 adjustmentRange = NativeAdjustmentRange(
                     app.opah.tv.notifications.android.TV_ALERT_OVERLAY_MIN_DISPLAY_SECONDS.toFloat(),
                     app.opah.tv.notifications.android.TV_ALERT_OVERLAY_MAX_DISPLAY_SECONDS.toFloat(),
@@ -3258,18 +3290,18 @@ internal class NativeOpahController(
             add(
                 action(
                     "alerts:vertical",
-                    "Vertical location",
-                    "Choose where the alert appears from top to bottom",
+                    activity.getString(R.string.native_vertical_location),
+                    activity.getString(R.string.native_choose_where_the_alert_appears_from_top_to_botto),
                     alerts.overlaySettings.verticalPosition.name.humanize(),
                 ) {
                     showChoiceDialog(
-                        "Vertical location",
-                        "Current: ${alerts.overlaySettings.verticalPosition.name.humanize()}",
+                        activity.getString(R.string.native_vertical_location),
+                        activity.getString(R.string.native_current_2, alerts.overlaySettings.verticalPosition.name.humanize()),
                         TvAlertOverlayVerticalPosition.entries.map { position ->
                             Triple(
                                 position.name,
                                 position.name.humanize(),
-                                if (position == alerts.overlaySettings.verticalPosition) "Selected" else "",
+                                if (position == alerts.overlaySettings.verticalPosition) activity.getString(R.string.native_selected) else "",
                             )
                         },
                     ) { selected ->
@@ -3280,18 +3312,18 @@ internal class NativeOpahController(
             add(
                 action(
                     "alerts:horizontal",
-                    "Horizontal location",
-                    "Choose where the alert appears from left to right",
+                    activity.getString(R.string.native_horizontal_location),
+                    activity.getString(R.string.native_choose_where_the_alert_appears_from_left_to_righ),
                     alerts.overlaySettings.horizontalPosition.name.humanize(),
                 ) {
                     showChoiceDialog(
-                        "Horizontal location",
-                        "Current: ${alerts.overlaySettings.horizontalPosition.name.humanize()}",
+                        activity.getString(R.string.native_horizontal_location),
+                        activity.getString(R.string.native_current_2, alerts.overlaySettings.horizontalPosition.name.humanize()),
                         TvAlertOverlayHorizontalPosition.entries.map { position ->
                             Triple(
                                 position.name,
                                 position.name.humanize(),
-                                if (position == alerts.overlaySettings.horizontalPosition) "Selected" else "",
+                                if (position == alerts.overlaySettings.horizontalPosition) activity.getString(R.string.native_selected) else "",
                             )
                         },
                     ) { selected ->
@@ -3302,18 +3334,18 @@ internal class NativeOpahController(
             add(
                 action(
                     "alerts:image",
-                    "Photo size",
-                    "Choose how much screen space the camera photo uses",
+                    activity.getString(R.string.native_photo_size),
+                    activity.getString(R.string.native_choose_how_much_screen_space_the_camera_photo_us),
                     alerts.overlaySettings.imageSize.name.humanize(),
                 ) {
                     showChoiceDialog(
-                        "Photo size",
-                        "Current: ${alerts.overlaySettings.imageSize.name.humanize()}",
+                        activity.getString(R.string.native_photo_size),
+                        activity.getString(R.string.native_current_2, alerts.overlaySettings.imageSize.name.humanize()),
                         TvAlertOverlayImageSize.entries.map { size ->
                             Triple(
                                 size.name,
                                 size.name.humanize(),
-                                if (size == alerts.overlaySettings.imageSize) "Selected" else "",
+                                if (size == alerts.overlaySettings.imageSize) activity.getString(R.string.native_selected) else "",
                             )
                         },
                     ) { selected ->
@@ -3321,23 +3353,23 @@ internal class NativeOpahController(
                     }
                 },
             )
-            add(action("alerts:test:text", "Send test without photo", value = "Test") { actions.onTestTvAlert(false) })
-            add(action("alerts:test:image", "Send test with photo", value = "Test") { actions.onTestTvAlert(true) })
-            add(action("alerts:android", "Android notification settings", value = "Open") {
+            add(action("alerts:test:text", activity.getString(R.string.native_send_test_without_photo), value = activity.getString(R.string.native_test)) { actions.onTestTvAlert(false) })
+            add(action("alerts:test:image", activity.getString(R.string.native_send_test_with_photo), value = activity.getString(R.string.native_test)) { actions.onTestTvAlert(true) })
+            add(action("alerts:android", activity.getString(R.string.native_android_notification_settings), value = activity.getString(R.string.native_open)) {
                 actions.onOpenNotificationSettings()
             })
-            add(action("alerts:overlay", "Permission to appear over other apps", value = if (alerts.overlayPermissionGranted) "Allowed" else "Open") {
+            add(action("alerts:overlay", activity.getString(R.string.native_permission_to_appear_over_other_apps), value = if (alerts.overlayPermissionGranted) activity.getString(R.string.native_allowed) else activity.getString(R.string.native_open)) {
                 actions.onOpenOverlaySettings()
             })
             if (alerts.enabled && alerts.deliveryStatus != TvAlertDeliveryStatus.AVAILABLE) {
                 val deliveryMessage = when (alerts.deliveryStatus) {
-                    TvAlertDeliveryStatus.NOTIFICATION_PERMISSION_REQUIRED -> "Android notification permission is required"
-                    TvAlertDeliveryStatus.PARTIALLY_BLOCKED -> "One TV alert channel is blocked"
-                    TvAlertDeliveryStatus.BLOCKED -> "TV alerts are blocked in Android settings"
-                    TvAlertDeliveryStatus.AVAILABLE -> "Available"
+                    TvAlertDeliveryStatus.NOTIFICATION_PERMISSION_REQUIRED -> activity.getString(R.string.native_android_notification_permission_is_required)
+                    TvAlertDeliveryStatus.PARTIALLY_BLOCKED -> activity.getString(R.string.native_one_tv_alert_channel_is_blocked)
+                    TvAlertDeliveryStatus.BLOCKED -> activity.getString(R.string.native_tv_alerts_are_blocked_in_android_settings)
+                    TvAlertDeliveryStatus.AVAILABLE -> activity.getString(R.string.native_available_3)
                 }
-                add(info("alerts:delivery", "Notification delivery", deliveryMessage))
-                add(action("alerts:delivery:refresh", "Check notification permission again", value = "Check") {
+                add(info("alerts:delivery", activity.getString(R.string.native_notification_delivery), deliveryMessage))
+                add(action("alerts:delivery:refresh", activity.getString(R.string.native_check_notification_permission_again), value = activity.getString(R.string.native_check)) {
                     viewModel.refreshTvAlertDeliveryStatus()
                 })
             }
@@ -3348,7 +3380,7 @@ internal class NativeOpahController(
             NativeBrowserTab(key, section.label, alertSection == section)
         }
         showSettingsList(
-            "tv-alerts", "TV alerts", "See important activity while watching TV",
+            "tv-alerts", activity.getString(R.string.native_tv_alerts), activity.getString(R.string.native_see_important_activity_while_watching_tv),
             rows.filter { alertSectionForKey(it.key)?.let { section -> section == alertSection } ?: true },
             tabs,
         )
@@ -3359,64 +3391,64 @@ internal class NativeOpahController(
         if (privacy.loading) {
             showSettingsList(
                 "privacy",
-                "Privacy",
-                "Protect selected cameras and app areas with a PIN",
-                listOf(info("privacy:loading", "Loading privacy settings", "This should take only a moment")),
+                activity.getString(R.string.native_privacy),
+                activity.getString(R.string.native_protect_selected_cameras_and_app_areas_with_a_pi),
+                listOf(info("privacy:loading", activity.getString(R.string.native_loading_privacy_settings), activity.getString(R.string.native_this_should_take_only_a_moment))),
             )
             return
         }
         if (!privacy.available) {
             showSettingsList(
                 "privacy",
-                "Privacy",
-                "Protect selected cameras and app areas with a PIN",
+                activity.getString(R.string.native_privacy),
+                activity.getString(R.string.native_protect_selected_cameras_and_app_areas_with_a_pi),
                 listOf(
-                    info("privacy:unavailable", "Privacy settings are unavailable", privacy.errorMessage ?: "Opah could not load privacy settings"),
-                    action("privacy:retry", "Try again", value = "Retry") { viewModel.refresh() },
+                    info("privacy:unavailable", activity.getString(R.string.native_privacy_settings_are_unavailable), privacy.errorMessage ?: activity.getString(R.string.native_opah_could_not_load_privacy_settings)),
+                    action("privacy:retry", activity.getString(R.string.native_try_again), value = activity.getString(R.string.native_retry)) { viewModel.refresh() },
                 ),
             )
             return
         }
         val rows = buildList {
-            privacy.statusMessage?.let { add(info("privacy:status", "Privacy", it)) }
-            privacy.errorMessage?.let { add(info("privacy:error", "Privacy needs attention", it)) }
+            privacy.statusMessage?.let { add(info("privacy:status", activity.getString(R.string.native_privacy), it)) }
+            privacy.errorMessage?.let { add(info("privacy:error", activity.getString(R.string.native_privacy_needs_attention), it)) }
             if (!privacy.pinConfigured) {
                 add(
                     info(
                         "privacy:intro",
-                        "Protect selected areas",
-                        "Create a 4 to 8 digit PIN, then choose which cameras and app areas it protects",
+                        activity.getString(R.string.native_protect_selected_areas),
+                        activity.getString(R.string.native_create_a_4_to_8_digit_pin_then_choose_which_came),
                     ),
                 )
-                add(action("privacy:create", "Create PIN", value = "Open keypad") { showCreatePinFlow() })
+                add(action("privacy:create", activity.getString(R.string.native_create_pin), value = activity.getString(R.string.native_open_keypad)) { showCreatePinFlow() })
             } else {
                 add(
                     action(
                         "privacy:selection-lock",
-                        if (privacy.pinSelectionsUnlocked) "Lock selections" else "Unlock selections",
+                        if (privacy.pinSelectionsUnlocked) activity.getString(R.string.native_lock_selections) else activity.getString(R.string.native_unlock_selections),
                         if (privacy.pinSelectionsUnlocked) {
-                            "Stop changes to the choices below"
+                            activity.getString(R.string.native_stop_changes_to_the_choices_below)
                         } else {
-                            "Enter the PIN before changing protected choices"
+                            activity.getString(R.string.native_enter_the_pin_before_changing_protected_choices)
                         },
-                        if (privacy.pinSelectionsUnlocked) "Lock" else "Unlock",
+                        if (privacy.pinSelectionsUnlocked) activity.getString(R.string.native_lock) else activity.getString(R.string.native_unlock_2),
                     ) {
                         if (privacy.pinSelectionsUnlocked) {
                             viewModel.lockPrivacyNow()
                         } else {
-                            showPinDialog("Unlock selections") { pin -> viewModel.unlockPrivacy(pin) }
+                            showPinDialog(activity.getString(R.string.native_unlock_selections)) { pin -> viewModel.unlockPrivacy(pin) }
                         }
                     },
                 )
-                add(section("privacy:areas", "Protected app areas", "Choose what requires the PIN"))
+                add(section("privacy:areas", activity.getString(R.string.native_protected_app_areas), activity.getString(R.string.native_choose_what_requires_the_pin)))
                 listOf(
-                    PinScope.SETTINGS to "Settings and connection",
-                    PinScope.ADMINISTRATIVE_ACTIONS to "Administrative changes",
-                    PinScope.DESTRUCTIVE_ACTIONS to "Delete and destructive actions",
-                    PinScope.CLIPS_AND_INCIDENTS to "Clips and incidents",
-                    PinScope.ACTIVITY_HISTORY_SEARCH to "Activity history and search",
-                    PinScope.PRIVATE_CAMERAS to "Private cameras",
-                    PinScope.HOME_ASSISTANT_ACTIONS to "Home Assistant actions",
+                    PinScope.SETTINGS to activity.getString(R.string.native_settings_and_connection),
+                    PinScope.ADMINISTRATIVE_ACTIONS to activity.getString(R.string.native_administrative_changes),
+                    PinScope.DESTRUCTIVE_ACTIONS to activity.getString(R.string.native_delete_and_destructive_actions),
+                    PinScope.CLIPS_AND_INCIDENTS to activity.getString(R.string.native_clips_and_incidents),
+                    PinScope.ACTIVITY_HISTORY_SEARCH to activity.getString(R.string.native_activity_history_and_search),
+                    PinScope.PRIVATE_CAMERAS to activity.getString(R.string.native_private_cameras),
+                    PinScope.HOME_ASSISTANT_ACTIONS to activity.getString(R.string.native_home_assistant_actions),
                 ).forEach { (scope, label) ->
                     add(
                         toggle(
@@ -3427,7 +3459,7 @@ internal class NativeOpahController(
                         ) { viewModel.setPinScope(scope, scope !in privacy.protectedScopes) },
                     )
                 }
-                add(section("privacy:cameras", "Private cameras", "Private cameras are hidden whenever the camera lock is active"))
+                add(section("privacy:cameras", activity.getString(R.string.native_private_cameras), activity.getString(R.string.native_private_cameras_are_hidden_whenever_the_camera_l)))
                 state.snapshot?.cameras.orEmpty().forEach { camera ->
                     add(
                         toggle(
@@ -3438,20 +3470,20 @@ internal class NativeOpahController(
                         ) { viewModel.setCameraPrivate(camera.name, camera.name !in privacy.privateCameraIds) },
                     )
                 }
-                add(section("privacy:remove", "Remove PIN"))
-                add(action("privacy:remove-pin", "Remove PIN", "This removes all local PIN locks", "Remove") {
-                    showPinDialog("Confirm PIN to remove it") { pin -> viewModel.removeLocalPin(pin) }
+                add(section("privacy:remove", activity.getString(R.string.native_remove_pin)))
+                add(action("privacy:remove-pin", activity.getString(R.string.native_remove_pin), activity.getString(R.string.native_this_removes_all_local_pin_locks), activity.getString(R.string.native_remove)) {
+                    showPinDialog(activity.getString(R.string.native_confirm_pin_to_remove_it)) { pin -> viewModel.removeLocalPin(pin) }
                 })
             }
         }
-        showSettingsList("privacy", "Privacy", "Protect selected cameras and app areas with a PIN", rows)
+        showSettingsList("privacy", activity.getString(R.string.native_privacy), activity.getString(R.string.native_protect_selected_cameras_and_app_areas_with_a_pi), rows)
     }
 
     private fun showStartup(state: Phase0UiState) {
         val rows = buildList {
-            add(section("startup:main", "When Opah opens"))
-            add(startupChoice("startup:home", "Cameras", StartupTarget(StartupTargetKind.HOME), state))
-            add(startupChoice("startup:last", "Last viewed", StartupTarget(StartupTargetKind.LAST_VIEWED), state))
+            add(section("startup:main", activity.getString(R.string.native_when_opah_opens)))
+            add(startupChoice("startup:home", activity.getString(R.string.native_cameras), StartupTarget(StartupTargetKind.HOME), state))
+            add(startupChoice("startup:last", activity.getString(R.string.native_last_viewed), StartupTarget(StartupTargetKind.LAST_VIEWED), state))
             state.snapshot?.cameras.orEmpty().forEach { camera ->
                 add(startupChoice("startup:camera:${camera.name}", camera.displayName, StartupTarget(StartupTargetKind.CAMERA, camera.name), state))
             }
@@ -3462,10 +3494,10 @@ internal class NativeOpahController(
                 add(startupChoice("startup:group:${group.name}", group.displayName, StartupTarget(StartupTargetKind.CAMERA_GROUP, group.name), state))
             }
             if (state.snapshot?.birdseye?.playable == true) {
-                add(startupChoice("startup:birdseye", "Birdseye", StartupTarget(StartupTargetKind.BIRDSEYE), state))
+                add(startupChoice("startup:birdseye", activity.getString(R.string.native_birdseye), StartupTarget(StartupTargetKind.BIRDSEYE), state))
             }
         }
-        showSettingsList("startup", "Startup", "Choose what Opah opens first", rows)
+        showSettingsList("startup", activity.getString(R.string.native_startup), activity.getString(R.string.native_choose_what_opah_opens_first), rows)
     }
 
     private fun showConnection(state: Phase0UiState) {
@@ -3485,13 +3517,13 @@ internal class NativeOpahController(
         updateNavigationAppearance(root.navigationOpen)
         when (connectionsAccess(state.privacy)) {
             ConnectionsAccess.UNAVAILABLE -> {
-                showList("connections:unavailable", "Connections", "Your connections stay protected", listOf(
-                    info("connections:waiting", "Connection settings are unavailable", "Wait for privacy settings to load, or reopen Opah"),
+                showList("connections:unavailable", activity.getString(R.string.native_connections), activity.getString(R.string.native_your_connections_stay_protected), listOf(
+                    info("connections:waiting", activity.getString(R.string.native_connection_settings_are_unavailable), activity.getString(R.string.native_wait_for_privacy_settings_to_load_or_reopen_opah)),
                 ))
                 return
             }
             ConnectionsAccess.LOCKED -> {
-                showProtectedContentGate("connections", "Connections", "Enter the Opah PIN to manage connections on this TV")
+                showProtectedContentGate("connections", activity.getString(R.string.native_connections), activity.getString(R.string.native_enter_the_opah_pin_to_manage_connections_on_this))
                 return
             }
             ConnectionsAccess.ALLOWED -> Unit
@@ -3499,19 +3531,19 @@ internal class NativeOpahController(
         val selected = route.connectionPage
         val ha = homeAssistant.state.value
         val haStatus = when {
-            ha.phase == HomeAssistantConnectionPhase.SIGN_IN_REQUIRED -> "Sign in again"
-            ha.phase == HomeAssistantConnectionPhase.ERROR -> "Needs attention"
-            ha.phase == HomeAssistantConnectionPhase.DISCONNECTED -> "Not connected"
-            !ha.enabled -> "Notifications off"
-            ha.phase == HomeAssistantConnectionPhase.CONNECTED -> "Connected"
-            else -> "Connecting"
+            ha.phase == HomeAssistantConnectionPhase.SIGN_IN_REQUIRED -> activity.getString(R.string.native_sign_in_again)
+            ha.phase == HomeAssistantConnectionPhase.ERROR -> activity.getString(R.string.native_needs_attention)
+            ha.phase == HomeAssistantConnectionPhase.DISCONNECTED -> activity.getString(R.string.native_not_connected)
+            !ha.enabled -> activity.getString(R.string.native_notifications_off)
+            ha.phase == HomeAssistantConnectionPhase.CONNECTED -> activity.getString(R.string.native_connected)
+            else -> activity.getString(R.string.native_connecting)
         }
         val categories = NativeConnectionPage.entries.map { page ->
             action("connections:category:${page.name}", page.label,
                 if (page == NativeConnectionPage.NOTIFICATIONS) notificationPauseLabel(state.notificationPause)
-                else if (page == NativeConnectionPage.SETUP) "Guided setup and checks"
+                else if (page == NativeConnectionPage.SETUP) activity.getString(R.string.native_guided_setup_and_checks)
                 else if (page == NativeConnectionPage.HOME_ASSISTANT) haStatus
-                else if (state.activeProfile != null && state.snapshot != null) "Connected" else "Not connected",
+                else if (state.activeProfile != null && state.snapshot != null) activity.getString(R.string.native_connected) else activity.getString(R.string.native_not_connected),
                 selected = page == selected) { openConnections(page) }
         }
         if (activeSurfaceKey != "connections:pane") {
@@ -3537,9 +3569,9 @@ internal class NativeOpahController(
                 canManage = { connectionsAccess(currentState.privacy) == ConnectionsAccess.ALLOWED },
                 changePopupDuration = { changed ->
                     val seconds = app.opah.tv.notifications.android.TvAlertOverlaySettingsStore(activity).load().displayDurationSeconds
-                    showChoiceDialog("TV pop-up duration", "Used for both Frigate and Home Assistant messages",
+                    showChoiceDialog(activity.getString(R.string.native_tv_pop_up_duration), activity.getString(R.string.native_used_for_both_frigate_and_home_assistant_message),
                         (listOf(0, 5, 10, 15, 20, 30, 60) + seconds).distinct().sorted().map {
-                            Triple(it.toString(), if (it == 0) "Off" else "$it seconds", if (it == seconds) "Current" else "")
+                            Triple(it.toString(), if (it == 0) activity.getString(R.string.native_state_off) else activity.getString(R.string.native_seconds, it), if (it == seconds) activity.getString(R.string.native_current) else "")
                         }) { selectedDuration ->
                         if (connectionsAccess(currentState.privacy) == ConnectionsAccess.ALLOWED) {
                             viewModel.setTvAlertOverlayDisplayDurationSeconds(selectedDuration.toInt())
@@ -3549,10 +3581,10 @@ internal class NativeOpahController(
                 },
                 manageNotificationPause = { openConnections(NativeConnectionPage.NOTIFICATIONS) },
                 confirmDisconnect = { disconnect ->
-                    showChoiceDialog("Disconnect Home Assistant?", "Messages will stop on this TV", listOf(
-                        Triple("keep", "Keep connection", ""), Triple("disconnect", "Disconnect", "Remove the saved Home Assistant sign-in"),
+                    showChoiceDialog(activity.getString(R.string.native_disconnect_home_assistant), activity.getString(R.string.native_messages_will_stop_on_this_tv), listOf(
+                        Triple("keep", activity.getString(R.string.native_keep_connection), ""), Triple("disconnect", activity.getString(R.string.native_disconnect), activity.getString(R.string.native_remove_the_saved_home_assistant_sign_in)),
                     )) { choice ->
-                        if (choice == "disconnect") runProtectedAction(PinScope.DESTRUCTIVE_ACTIONS, "disconnecting Home Assistant", disconnect)
+                        if (choice == "disconnect") runProtectedAction(PinScope.DESTRUCTIVE_ACTIONS, activity.getString(R.string.native_disconnecting_home_assistant), disconnect)
                     }
                 },
             ).also { it.createContent() }
@@ -3562,8 +3594,8 @@ internal class NativeOpahController(
         } else if (activeGuidedSetup == null) {
             activeGuidedSetup = NativeGuidedSetup(activity, LiveGuidedSetupActions(activity, viewModel,
                 pin = {
-                    showPinDialog("Create a PIN for settings") { first ->
-                        showPinDialog("Enter the PIN again", onCancelled = { first.fill('\u0000') }) { second ->
+                    showPinDialog(activity.getString(R.string.native_create_a_pin_for_settings)) { first ->
+                        showPinDialog(activity.getString(R.string.native_enter_the_pin_again), onCancelled = { first.fill('\u0000') }) { second ->
                             viewModel.setupLocalPin(first, second, setOf(PinScope.SETTINGS))
                         }
                     }
@@ -3581,10 +3613,10 @@ internal class NativeOpahController(
         }
         val paneState = NativeSettingsUiState(
             title = selected.label,
-            subtitle = when (selected) { NativeConnectionPage.FRIGATE -> "Connect your cameras and recordings"
-                NativeConnectionPage.HOME_ASSISTANT -> "Receive messages from your home automations"
-                NativeConnectionPage.SETUP -> "Choose services and check what is ready"
-                NativeConnectionPage.NOTIFICATIONS -> "Pause Frigate and Home Assistant together" },
+            subtitle = when (selected) { NativeConnectionPage.FRIGATE -> activity.getString(R.string.native_connect_your_cameras_and_recordings)
+                NativeConnectionPage.HOME_ASSISTANT -> activity.getString(R.string.native_receive_messages_from_your_home_automations)
+                NativeConnectionPage.SETUP -> activity.getString(R.string.native_choose_services_and_check_what_is_ready)
+                NativeConnectionPage.NOTIFICATIONS -> activity.getString(R.string.native_pause_frigate_and_home_assistant_together) },
             categories = categories,
             detailRows = detailRows,
             selectedCategoryKey = "connections:category:${selected.name}",
@@ -3598,7 +3630,7 @@ internal class NativeOpahController(
         val surface = NativeSettingsSurface(activity, paneState,
             onActivate = { handlers[it]?.invoke() }, onAdjust = { _, _ -> },
             onFocused = { key, view -> focusMemory[route.focusMemoryKey] = key; root.rememberContentFocus(view) },
-            initialPosition = connectionsPosition, sectionTitle = "Connections")
+            initialPosition = connectionsPosition, sectionTitle = activity.getString(R.string.native_connections))
         activeConnections = surface
         contentHost.removeAllViews()
         contentHost.addView(surface, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -3608,21 +3640,21 @@ internal class NativeOpahController(
         val profile = state.activeProfile ?: state.savedProfile
         return buildList {
             if (profile == null) {
-                add(info("connection:welcome", "Connect Frigate", "Watch cameras and recordings from your Frigate server"))
-                state.errorMessage?.let { add(info("connection:error", "Connection needs attention", it)) }
-                add(action("connection:connect", "Connect Frigate", value = "Sign in") {
+                add(info("connection:welcome", activity.getString(R.string.native_connect_frigate), activity.getString(R.string.native_watch_cameras_and_recordings_from_your_frigate_s)))
+                state.errorMessage?.let { add(info("connection:error", activity.getString(R.string.native_connection_needs_attention), it)) }
+                add(action("connection:connect", activity.getString(R.string.native_connect_frigate), value = activity.getString(R.string.native_sign_in)) {
                     showConnectionDialog("", "", "", "8554")
                 })
                 return@buildList
             }
-            add(section("connection:heading", "Frigate connection"))
-            add(info("connection:server", "Server", profile.apiBaseUrl))
+            add(section("connection:heading", activity.getString(R.string.native_frigate_connection)))
+            add(info("connection:server", activity.getString(R.string.native_server), profile.apiBaseUrl))
             add(
                 info(
                     "connection:user",
-                    "Access",
+                    activity.getString(R.string.native_access),
                     when {
-                        profile.usesUnauthenticatedFrigatePort -> "No account • full Frigate access"
+                        profile.usesUnauthenticatedFrigatePort -> activity.getString(R.string.native_no_account_full_frigate_access)
                         else -> profile.username
                     },
                 ),
@@ -3630,15 +3662,15 @@ internal class NativeOpahController(
             add(
                 info(
                     "connection:rtsp",
-                    "Live video route",
-                    "${profile.rtspHostOverride ?: "Use server host"}:${profile.rtspPort}",
+                    activity.getString(R.string.native_live_video_route_2),
+                    "${profile.rtspHostOverride ?: activity.getString(R.string.native_use_server_host)}:${profile.rtspPort}",
                 ),
             )
             if (state.savedSessionRecoveryAvailable) {
-                add(info("connection:unavailable", "Frigate is unavailable", state.errorMessage ?: "Try the saved connection again"))
-                add(action("connection:retry", "Try again", value = "Reconnect") { viewModel.retrySavedSession() })
+                add(info("connection:unavailable", activity.getString(R.string.native_frigate_is_unavailable), state.errorMessage ?: activity.getString(R.string.native_try_the_saved_connection_again)))
+                add(action("connection:retry", activity.getString(R.string.native_try_again), value = activity.getString(R.string.native_reconnect)) { viewModel.retrySavedSession() })
             }
-            add(action("connection:edit", "Change connection", "Enter a different server or account", "Open") {
+            add(action("connection:edit", activity.getString(R.string.native_change_connection), activity.getString(R.string.native_enter_a_different_server_or_account), activity.getString(R.string.native_open)) {
                 showConnectionDialog(
                     profile.apiBaseUrl,
                     profile.username,
@@ -3646,14 +3678,14 @@ internal class NativeOpahController(
                     profile.rtspPort.toString(),
                 )
             })
-            add(action("connection:rtsp:edit", "Change live video route", "Does not sign out or change the Frigate account", "Open") {
+            add(action("connection:rtsp:edit", activity.getString(R.string.native_change_live_video_route), activity.getString(R.string.native_does_not_sign_out_or_change_the_frigate_account), activity.getString(R.string.native_open)) {
                 showRtspRouteDialog(profile.rtspHostOverride.orEmpty(), profile.rtspPort.toString())
             })
-            if (state.activeProfile != null) add(action("connection:signout", "Sign out", "Keep the server address on this TV", "Sign out") {
+            if (state.activeProfile != null) add(action("connection:signout", activity.getString(R.string.native_sign_out), activity.getString(R.string.native_keep_the_server_address_on_this_tv), activity.getString(R.string.native_sign_out)) {
                 viewModel.logout(forgetServer = false)
             })
-            add(action("connection:forget", "Forget this server", "Remove the saved server and sign-in", "Forget") {
-                runProtectedAction(PinScope.DESTRUCTIVE_ACTIONS, "forgetting this server") {
+            add(action("connection:forget", activity.getString(R.string.native_forget_this_server), activity.getString(R.string.native_remove_the_saved_server_and_sign_in), activity.getString(R.string.native_forget)) {
+                runProtectedAction(PinScope.DESTRUCTIVE_ACTIONS, activity.getString(R.string.native_forgetting_this_server)) {
                     viewModel.logout(forgetServer = true)
                 }
             })
@@ -3686,43 +3718,43 @@ internal class NativeOpahController(
         }
         val rows = buildList {
             if (serverPage != NativeServerPage.CONNECTION) {
-                state.information.errorMessage?.let { add(info("server:error", "Server information", it)) }
+                state.information.errorMessage?.let { add(info("server:error", activity.getString(R.string.native_server_information), it)) }
             }
             when (serverPage) {
                 NativeServerPage.CONNECTION -> addAll(connectionRows(state))
                 NativeServerPage.PERFORMANCE -> {
-                    add(section("server:performance", "Performance", "Current server and camera workload"))
+                    add(section("server:performance", activity.getString(R.string.native_performance), activity.getString(R.string.native_current_server_and_camera_workload)))
                     summary?.performance?.let { performance ->
                         val detectorSpeeds = performance.detectors.mapNotNull { it.inferenceSpeedMs }
                         val inferenceValue = when (detectorSpeeds.size) {
                             0 -> "—"
-                            1 -> "${String.format(Locale.US, "%.1f", detectorSpeeds.single())} ms"
-                            else -> "${String.format(Locale.US, "%.1f", detectorSpeeds.min())}–${String.format(Locale.US, "%.1f", detectorSpeeds.max())} ms"
+                            1 -> activity.getString(R.string.native_ms, String.format(Locale.US, "%.1f", detectorSpeeds.single()))
+                            else -> activity.getString(R.string.native_ms_2, String.format(Locale.US, "%.1f", detectorSpeeds.min()), String.format(Locale.US, "%.1f", detectorSpeeds.max()))
                         }
                         add(
                             dashboard(
                                 "server:performance:overview",
-                                NativeDashboardMetric("Uptime", performance.uptimeSeconds?.let(::durationLabel) ?: "—", NativeTheme.palette.focus),
-                                NativeDashboardMetric("System CPU", performance.systemCpuPercent.metric("%"), 0xFFFFB454.toInt()),
-                                NativeDashboardMetric("Memory", performance.frigateMemoryPercent.metric("%"), 0xFFD29BFF.toInt()),
-                                NativeDashboardMetric("Detection", performance.detectionFps.metric("fps"), 0xFF65D68A.toInt()),
-                                NativeDashboardMetric("Inference", inferenceValue, NativeTheme.palette.activityBadge),
+                                NativeDashboardMetric(activity.getString(R.string.native_uptime), performance.uptimeSeconds?.let(::durationLabel) ?: "—", NativeTheme.palette.focus),
+                                NativeDashboardMetric(activity.getString(R.string.native_system_cpu), performance.systemCpuPercent.metric("%"), 0xFFFFB454.toInt()),
+                                NativeDashboardMetric(activity.getString(R.string.native_memory), performance.frigateMemoryPercent.metric("%"), 0xFFD29BFF.toInt()),
+                                NativeDashboardMetric(activity.getString(R.string.native_detection), performance.detectionFps.metric("fps"), 0xFF65D68A.toInt()),
+                                NativeDashboardMetric(activity.getString(R.string.native_inference), inferenceValue, NativeTheme.palette.activityBadge),
                             ),
                         )
                         add(
                             info(
                                 "server:fps",
-                                "Frame rates",
-                                "Camera ${performance.cameraFps.metric("fps")} • Process ${performance.processFps.metric("fps")} • Detection ${performance.detectionFps.metric("fps")}",
-                                "Skipped ${performance.skippedFps.metric("fps")}",
+                                activity.getString(R.string.native_frame_rates),
+                                activity.getString(R.string.native_camera_process_detection, performance.cameraFps.metric("fps"), performance.processFps.metric("fps"), performance.detectionFps.metric("fps")),
+                                activity.getString(R.string.native_skipped, performance.skippedFps.metric("fps")),
                             ),
                         )
                         add(
                             visual(
                                 key = "server:cpu",
-                                title = "CPU use",
-                                description = "System ${performance.systemCpuPercent.metric("%")} • Frigate ${performance.frigateCpuPercent.metric("%")}",
-                                value = "A full bar represents 100%",
+                                title = activity.getString(R.string.native_cpu_use),
+                                description = activity.getString(R.string.native_system_frigate, performance.systemCpuPercent.metric("%"), performance.frigateCpuPercent.metric("%")),
+                                value = activity.getString(R.string.native_a_full_bar_represents_100),
                                 segments = listOf(
                                     NativeMeterSegment(performance.frigateCpuPercent ?: 0.0, NativeTheme.palette.focus),
                                     NativeMeterSegment((100.0 - (performance.frigateCpuPercent ?: 0.0)).coerceAtLeast(0.0), NativeTheme.palette.panelSelected),
@@ -3730,15 +3762,15 @@ internal class NativeOpahController(
                             ),
                         )
                         if (performance.detectors.isNotEmpty()) {
-                            add(section("server:detectors", "Detectors", "Lower inference time is faster"))
+                            add(section("server:detectors", activity.getString(R.string.native_detectors), activity.getString(R.string.native_lower_inference_time_is_faster)))
                         }
                         performance.detectors.forEach { detector ->
                             add(
                                 info(
                                     "server:detector:${detector.name}",
-                                    "Detector ${detector.name}",
-                                    detector.inferenceSpeedMs?.let { "${String.format(Locale.US, "%.1f", it)} ms inference" }
-                                        ?: "Inference speed not reported",
+                                    activity.getString(R.string.native_detector, detector.name),
+                                    detector.inferenceSpeedMs?.let { activity.getString(R.string.native_ms_inference, String.format(Locale.US, "%.1f", it)) }
+                                        ?: activity.getString(R.string.native_inference_speed_not_reported),
                                 ),
                             )
                         }
@@ -3748,7 +3780,7 @@ internal class NativeOpahController(
                                     "server:accelerator:${accelerator.name}",
                                     accelerator.name,
                                     accelerator.kind,
-                                    "Usage ${accelerator.usagePercent.metric("%")} • Memory ${accelerator.memoryPercent.metric("%")}",
+                                    activity.getString(R.string.native_usage_memory, accelerator.usagePercent.metric("%"), accelerator.memoryPercent.metric("%")),
                                 ),
                             )
                         }
@@ -3756,40 +3788,40 @@ internal class NativeOpahController(
                             add(info("server:temperature:${temperature.name}", temperature.name, "${String.format(Locale.US, "%.1f", temperature.celsius)} °C"))
                         }
                         if (performance.cameras.isNotEmpty()) {
-                            add(section("server:camera-performance", "Cameras", "Per-camera processing rates"))
+                            add(section("server:camera-performance", activity.getString(R.string.native_cameras), activity.getString(R.string.native_per_camera_processing_rates)))
                         }
                         performance.cameras.forEach { camera ->
                             add(
                                 info(
                                     "server:camera:${camera.cameraName}",
                                     camera.displayName,
-                                    "Camera ${camera.cameraFps.metric("fps")} • Process ${camera.processFps.metric("fps")} • Detection ${camera.detectionFps.metric("fps")}",
-                                    "Skipped ${camera.skippedFps.metric("fps")}",
+                                    activity.getString(R.string.native_camera_process_detection, camera.cameraFps.metric("fps"), camera.processFps.metric("fps"), camera.detectionFps.metric("fps")),
+                                    activity.getString(R.string.native_skipped, camera.skippedFps.metric("fps")),
                                 ),
                             )
                         }
-                    } ?: add(info("server:performance:loading", "Performance data", if (state.information.loading) "Loading" else "Not reported by this server"))
+                    } ?: add(info("server:performance:loading", activity.getString(R.string.native_performance_data), if (state.information.loading) activity.getString(R.string.native_loading) else activity.getString(R.string.native_not_reported_by_this_server)))
                 }
                 NativeServerPage.STORAGE -> {
-                    add(section("server:storage", "Storage", "Recording space reported by Frigate"))
+                    add(section("server:storage", activity.getString(R.string.native_storage), activity.getString(R.string.native_recording_space_reported_by_frigate)))
                     summary?.storage?.let { storage ->
                         val visibleCameraUsage = storage.cameras.sumOf { it.usageMiB }
                         val otherUsed = (storage.volume.usedMiB - visibleCameraUsage).coerceAtLeast(0.0)
                         add(
                             dashboard(
                                 "server:storage:overview",
-                                NativeDashboardMetric("Used", storage.volume.usedMiB.storageAmount(), NativeTheme.palette.focus),
-                                NativeDashboardMetric("Available", storage.volume.freeMiB.storageAmount(), 0xFF65D68A.toInt()),
-                                NativeDashboardMetric("Total", storage.volume.totalMiB.storageAmount(), 0xFF53B7FF.toInt()),
-                                NativeDashboardMetric("Cameras", visibleCameraUsage.storageAmount(), 0xFFFFB454.toInt()),
+                                NativeDashboardMetric(activity.getString(R.string.native_used), storage.volume.usedMiB.storageAmount(), NativeTheme.palette.focus),
+                                NativeDashboardMetric(activity.getString(R.string.native_available_3), storage.volume.freeMiB.storageAmount(), 0xFF65D68A.toInt()),
+                                NativeDashboardMetric(activity.getString(R.string.native_total), storage.volume.totalMiB.storageAmount(), 0xFF53B7FF.toInt()),
+                                NativeDashboardMetric(activity.getString(R.string.native_cameras), visibleCameraUsage.storageAmount(), 0xFFFFB454.toInt()),
                             ),
                         )
                         add(
                             visual(
                                 key = "server:storage:used",
-                                title = "Recording storage",
-                                description = "${storage.volume.usedMiB.storageAmount()} used • ${storage.volume.freeMiB.storageAmount()} available",
-                                value = "Cameras ${visibleCameraUsage.storageAmount()}   Other ${otherUsed.storageAmount()}   Total ${storage.volume.totalMiB.storageAmount()}",
+                                title = activity.getString(R.string.native_recording_storage),
+                                description = activity.getString(R.string.native_used_available, storage.volume.usedMiB.storageAmount(), storage.volume.freeMiB.storageAmount()),
+                                value = activity.getString(R.string.native_cameras_other_total, visibleCameraUsage.storageAmount(), otherUsed.storageAmount(), storage.volume.totalMiB.storageAmount()),
                                 segments = storage.cameras.mapIndexed { index, camera ->
                                     NativeMeterSegment(camera.usageMiB, storageColor(index))
                                 } + listOf(
@@ -3798,26 +3830,26 @@ internal class NativeOpahController(
                                 ),
                             ),
                         )
-                        add(section("server:storage:cameras", "Cameras", "Color matches each camera's share of the storage bar"))
+                        add(section("server:storage:cameras", activity.getString(R.string.native_cameras), activity.getString(R.string.native_color_matches_each_camera_s_share_of_the_storage)))
                         storage.cameras.forEachIndexed { index, camera ->
                             add(
                                 info(
                                     "server:storage:${camera.cameraName}",
                                     camera.displayName,
-                                    "${camera.usageMiB.storageAmount()} • ${String.format(Locale.US, "%.1f", camera.percentageOfTotal)}% of camera storage",
-                                    "Recording rate ${camera.bandwidthMiBPerHour.storageAmount()}/hour",
+                                    activity.getString(R.string.native_of_camera_storage, camera.usageMiB.storageAmount(), String.format(Locale.US, "%.1f", camera.percentageOfTotal)),
+                                    activity.getString(R.string.native_recording_rate_hour, camera.bandwidthMiBPerHour.storageAmount()),
                                     indicatorColor = storageColor(index),
                                 ),
                             )
                         }
-                    } ?: add(info("server:storage:loading", "Storage data", if (state.information.loading) "Loading" else "Not reported by this server"))
+                    } ?: add(info("server:storage:loading", activity.getString(R.string.native_storage_data), if (state.information.loading) activity.getString(R.string.native_loading) else activity.getString(R.string.native_not_reported_by_this_server)))
                 }
             }
             if (serverPage != NativeServerPage.CONNECTION) {
-                add(action("server:refresh", "Refresh server data", value = "Refresh") { viewModel.loadInformation(force = true) })
+                add(action("server:refresh", activity.getString(R.string.native_refresh_server_data), value = activity.getString(R.string.native_refresh)) { viewModel.loadInformation(force = true) })
             }
         }
-        showSettingsList("server", "Server", "Connection, performance, and recording space", rows, tabs)
+        showSettingsList("server", activity.getString(R.string.native_server), activity.getString(R.string.native_connection_performance_and_recording_space), rows, tabs)
     }
 
     private fun showAdvanced(state: Phase0UiState) {
@@ -3826,64 +3858,64 @@ internal class NativeOpahController(
             add(
                 info(
                     "advanced:device",
-                    "This TV",
-                    device?.let { "${it.manufacturer} ${it.model} • Android ${it.androidRelease} • API ${it.apiLevel}" }
-                        ?: "Device details are still loading",
+                    activity.getString(R.string.native_this_tv),
+                    device?.let { activity.getString(R.string.native_android_api, it.manufacturer, it.model, it.androidRelease, it.apiLevel) }
+                        ?: activity.getString(R.string.native_device_details_are_still_loading),
                 ),
             )
-            add(section("advanced:decoders", "Video decoders", "Technical device capabilities used for playback"))
+            add(section("advanced:decoders", activity.getString(R.string.native_video_decoders), activity.getString(R.string.native_technical_device_capabilities_used_for_playback)))
             device?.codecs.orEmpty().forEachIndexed { index, codec ->
                 add(
                     info(
                         "advanced:codec:$index",
                         codec.label,
-                        "${codec.mimeType} • ${codec.decoders.size} ${if (codec.decoders.size == 1) "decoder" else "decoders"}${if (codec.hasHardwareDecoder) " • hardware available" else ""}",
+                        "${codec.mimeType} • ${codec.decoders.size} ${if (codec.decoders.size == 1) activity.getString(R.string.native_decoder) else activity.getString(R.string.native_decoders)}${if (codec.hasHardwareDecoder) " • " + activity.getString(R.string.native_hardware_available) else ""}",
                         codec.decoders.joinToString("\n") { decoder ->
                             buildList {
                                 add(decoder.name)
                                 when {
-                                    decoder.hardwareAccelerated == true -> add("hardware")
-                                    decoder.softwareOnly == true -> add("software")
+                                    decoder.hardwareAccelerated == true -> add(activity.getString(R.string.native_hardware))
+                                    decoder.softwareOnly == true -> add(activity.getString(R.string.native_software))
                                 }
-                                if (decoder.vendor == true) add("vendor")
-                                if (decoder.adaptivePlayback) add("adaptive playback")
-                                decoder.maxSupportedInstances?.let { add("up to $it instances") }
+                                if (decoder.vendor == true) add(activity.getString(R.string.native_vendor))
+                                if (decoder.adaptivePlayback) add(activity.getString(R.string.native_adaptive_playback))
+                                decoder.maxSupportedInstances?.let { add(activity.getString(R.string.native_up_to_instances, it)) }
                             }.joinToString(" • ")
-                        }.ifBlank { "No decoder names advertised" },
+                        }.ifBlank { activity.getString(R.string.native_no_decoder_names_advertised) },
                     ),
                 )
             }
             state.snapshot?.warnings.orEmpty().forEachIndexed { index, warning ->
-                add(info("advanced:warning:$index", "Server warning", warning))
+                add(info("advanced:warning:$index", activity.getString(R.string.native_server_warning), warning))
             }
             add(
                 action(
                     "advanced:refresh",
-                    if (state.loading) "Refreshing device data" else "Refresh device data",
+                    if (state.loading) activity.getString(R.string.native_refreshing_device_data) else activity.getString(R.string.native_refresh_device_data),
                     enabled = !state.loading,
-                    value = "Refresh",
+                    value = activity.getString(R.string.native_refresh),
                 ) { viewModel.refresh() },
             )
         }
-        showSettingsList("advanced", "Device Info", "TV and decoder details for troubleshooting", rows)
+        showSettingsList("advanced", activity.getString(R.string.native_device_info), activity.getString(R.string.native_tv_and_decoder_details_for_troubleshooting), rows)
     }
 
     private fun showAbout(state: Phase0UiState) {
-        val aboutText = aboutOpahText(displayedVersionName(), state.snapshot?.frigateVersion)
-        val versionLabel = "Version ${displayedVersionName()}"
+        val aboutText = aboutOpahText(activity, displayedVersionName(), state.snapshot?.frigateVersion)
+        val versionLabel = activity.getString(R.string.native_version, displayedVersionName())
         val surface = activeAbout ?: NativeAboutSurface(
             activity, aboutText, versionLabel,
             onOpenProject = {
                 runCatching {
                     activity.startActivity(Intent(Intent.ACTION_VIEW, OPAH_REPOSITORY_URL.toUri()))
                 }.onFailure {
-                    showReadingDialog("Project address", "Open this address in a browser", OPAH_REPOSITORY_URL)
+                    showReadingDialog(activity.getString(R.string.native_project_address), activity.getString(R.string.native_open_this_address_in_a_browser), OPAH_REPOSITORY_URL)
                 }
             },
             onNavigateOutLeft = { activeSettings?.focusSelectedCategory("settings:category:ABOUT") },
         )
         surface.update(aboutText, versionLabel)
-        showSettingsPane("About Opah", "Project information", emptyList(), state, detailContent = surface)
+        showSettingsPane(activity.getString(R.string.native_about_opah), activity.getString(R.string.native_project_information), emptyList(), state, detailContent = surface)
         activeAbout = surface
     }
 
@@ -3893,7 +3925,7 @@ internal class NativeOpahController(
             "system:loading",
             "Opah",
             state.statusMessage,
-            listOf(info("system:loading:status", "Getting things ready", state.errorMessage ?: state.statusMessage)),
+            listOf(info("system:loading:status", activity.getString(R.string.native_getting_things_ready), state.errorMessage ?: state.statusMessage)),
             loading = true,
         )
     }
@@ -4041,16 +4073,16 @@ internal class NativeOpahController(
         val displayRequest = if (queueIndex != null) {
             val total = request.activityContextItemIds.size
             val sequence = if (request.briefingHighlight) {
-                "Highlight ${queueIndex + 1} of $total"
+                activity.getString(R.string.native_highlight_of, queueIndex + 1, total)
             } else {
-                "Activity ${queueIndex + 1} of $total"
+                activity.getString(R.string.native_activity_of, queueIndex + 1, total)
             }
             val whenRecorded = request.recordingStartTime?.let(::formatCompactDateTime)
             request.copy(
                 title = listOfNotNull(sequence, whenRecorded).joinToString(" • "),
                 detail = buildList {
                     add(request.title)
-                    if (request.briefingHighlight) add("${total - queueIndex - 1} remaining")
+                    if (request.briefingHighlight) add(activity.getString(R.string.native_remaining, total - queueIndex - 1))
                 }.joinToString(" • "),
             )
         } else if (
@@ -4121,7 +4153,7 @@ internal class NativeOpahController(
                 NativeLiveEventItem(
                     id = item.id,
                     timeLabel = formatEventTime(item.startTime),
-                    label = item.objects.firstOrNull()?.humanize() ?: "Motion",
+                    label = item.objects.firstOrNull()?.humanize() ?: activity.getString(R.string.native_motion),
                     thumbnail = NativeThumbnailRequest(NativeThumbnailKind.REVIEW, item.id),
                 ) { viewModel.playReview(item, returnToLiveCameraName = cameraName) }
             }
@@ -4143,18 +4175,18 @@ internal class NativeOpahController(
         val camera = state.snapshot?.cameras?.firstOrNull { it.name == request.cameraName }
         val details = camera?.streams?.map { option ->
             val metadata = option.metadata
-            val codec = metadata?.videoCodec?.displayName ?: "Unknown codec"
+            val codec = metadata?.videoCodec?.displayName ?: activity.getString(R.string.native_unknown_codec)
             val size = if (metadata?.width != null && metadata.height != null) {
-                " ${metadata.width} × ${metadata.height}"
+                " " + activity.getString(R.string.native_stream_size_format, metadata.width, metadata.height)
             } else {
                 ""
             }
-            val unavailable = if (metadata?.available == false) " (unavailable)" else ""
+            val unavailable = if (metadata?.available == false) " " + activity.getString(R.string.native_stream_unavailable) else ""
             "${option.streamName}: $codec$size$unavailable"
         }.orEmpty()
         return NativeLivePlaybackDiagnostics(
             rtspRoute = "rtsp://$host:${profile.rtspPort}/$streamName",
-            configuredRoute = "${profile.rtspHostOverride ?: "Use server host"}:${profile.rtspPort}",
+            configuredRoute = "${profile.rtspHostOverride ?: activity.getString(R.string.native_use_server_host)}:${profile.rtspPort}",
             mseUrl = app.opah.tv.playback.httpLiveUri(profile.apiBaseUrl, streamName),
             streamDetails = details,
         )
@@ -4192,12 +4224,12 @@ internal class NativeOpahController(
             cachedBitmap = viewModel.cachedCameraImage(cameraName)?.bitmap,
             refreshBitmap = { viewModel.refreshCameraImage(cameraName, 500).getOrNull()?.bitmap },
             onCommand = { command ->
-                runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, "camera controls") {
+                runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, activity.getString(R.string.native_camera_controls_2)) {
                     viewModel.sendPtzCommand(command)
                 }
             },
             onRetry = {
-                runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, "camera controls") {
+                runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, activity.getString(R.string.native_camera_controls_2)) {
                     viewModel.retryPtzControls()
                 }
             },
@@ -4226,8 +4258,8 @@ internal class NativeOpahController(
                 { viewModel.recoverLiveUsingHttps(requestId) }
             } else null,
             chooseConnection = if (https && camera != null) {
-                { showChoiceDialog("Choose a connection", "Use the standard connection for this camera",
-                    listOf(Triple("standard", "Standard connection", ""))) { viewModel.recoverHttpsPlayback(requestId, standardConnection = true) } }
+                { showChoiceDialog(activity.getString(R.string.native_choose_a_connection), activity.getString(R.string.native_use_the_standard_connection_for_this_camera),
+                    listOf(Triple("standard", activity.getString(R.string.native_standard_connection), ""))) { viewModel.recoverHttpsPlayback(requestId, standardConnection = true) } }
             } else null,
             chooseStream = if (options.any { it.streamName != request.liveStreamName }) {
                 { showLiveStreamRecovery(requestId) }
@@ -4248,7 +4280,7 @@ internal class NativeOpahController(
         val request = state.playback?.takeIf { (it.httpsLiveRequestId ?: it.liveCompatibilityRequestId) == requestId } ?: return
         val options = liveRecoveryOptions(state, request).filter { it.streamName != request.liveStreamName }
         if (options.isEmpty()) return
-        showChoiceDialog("Choose another stream", "Use a different configured stream for this viewing session",
+        showChoiceDialog(activity.getString(R.string.native_choose_another_stream), activity.getString(R.string.native_use_a_different_configured_stream_for_this_viewi),
             options.map { Triple(it.streamName, it.label, "") },
         ) { name ->
             if (request.httpsLiveRequestId != null) {
@@ -4265,17 +4297,17 @@ internal class NativeOpahController(
         if (request.kind == app.opah.tv.playback.PlaybackKind.LIVE) {
             val (previous, next) = cameraNeighbors(cameras, request.cameraName ?: state.activeCameraName)
             previous?.let { camera ->
-                controls += NativePlaybackControl("previous", "Previous: ${camera.displayName}") {
+                controls += NativePlaybackControl("previous", activity.getString(R.string.native_previous, camera.displayName)) {
                     viewModel.playAutomatic(camera)
                 }
             }
             request.cameraName?.takeIf { cameraName -> cameras.any { it.name == cameraName } }?.let { cameraName ->
-                controls += NativePlaybackControl("rewind", "30 seconds earlier") {
+                controls += NativePlaybackControl("rewind", activity.getString(R.string.native_30_seconds_earlier)) {
                     viewModel.playInstantRewind(cameraName)
                 }
             }
             next?.let { camera ->
-                controls += NativePlaybackControl("next", "Next: ${camera.displayName}") {
+                controls += NativePlaybackControl("next", activity.getString(R.string.native_next, camera.displayName)) {
                     viewModel.playAutomatic(camera)
                 }
             }
@@ -4284,7 +4316,7 @@ internal class NativeOpahController(
                 ?.let { cameraName ->
                     controls += NativePlaybackControl(
                         key = "snapshot",
-                        label = if (state.liveActions.snapshotCapturing) "Taking snapshot" else "Share snapshot",
+                        label = if (state.liveActions.snapshotCapturing) activity.getString(R.string.native_taking_snapshot) else activity.getString(R.string.native_share_snapshot),
                         enabled = !state.liveActions.snapshotCapturing,
                     ) { viewModel.captureInstantSnapshot(cameraName, actions.onShareSnapshot) }
                 }
@@ -4295,14 +4327,14 @@ internal class NativeOpahController(
                     controls += NativePlaybackControl(
                         key = "recording",
                         label = when {
-                            state.liveActions.recordingBusy -> "Updating recording"
-                            recording -> "Stop recording"
-                            else -> "Start recording"
+                            state.liveActions.recordingBusy -> activity.getString(R.string.native_updating_recording)
+                            recording -> activity.getString(R.string.native_stop_recording)
+                            else -> activity.getString(R.string.native_start_recording)
                         },
                         enabled = !state.liveActions.recordingBusy,
                         selected = recording,
                     ) {
-                        runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, "recording controls") {
+                        runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, activity.getString(R.string.native_recording_controls)) {
                             if (viewModel.state.value.liveActions.recordingEventId == null) {
                                 viewModel.startOnDemandRecording(cameraName)
                             } else {
@@ -4314,7 +4346,7 @@ internal class NativeOpahController(
         } else {
             request.returnToLiveCameraName?.let { cameraName ->
                 cameras.firstOrNull { it.name == cameraName }?.let { camera ->
-                    controls += NativePlaybackControl("return-live", "Return to live") {
+                    controls += NativePlaybackControl("return-live", activity.getString(R.string.native_return_to_live)) {
                         viewModel.playAutomatic(camera)
                     }
                 }
@@ -4323,7 +4355,7 @@ internal class NativeOpahController(
             val activityItem = request.activityItemId?.let { id -> activityItems.firstOrNull { it.id == id } }
             activityItem?.let { item ->
                 state.review.actionErrorFor(item.id)?.takeIf { it.canRetry }?.let { failure ->
-                    controls += NativePlaybackControl("retry-activity", "Retry",
+                    controls += NativePlaybackControl("retry-activity", activity.getString(R.string.native_retry),
                         enabled = !state.review.hasPendingWrite()) {
                         retryReviewAction(item, failure)
                     }
@@ -4331,9 +4363,9 @@ internal class NativeOpahController(
                 controls += NativePlaybackControl(
                     key = "reviewed",
                     label = when {
-                        state.review.markingReviewedItemId == item.id -> "Updating activity"
-                        item.hasBeenReviewed -> "Mark unreviewed"
-                        else -> "Mark reviewed"
+                        state.review.markingReviewedItemId == item.id -> activity.getString(R.string.native_updating_activity)
+                        item.hasBeenReviewed -> activity.getString(R.string.native_mark_unreviewed)
+                        else -> activity.getString(R.string.native_mark_reviewed)
                     },
                     enabled = !state.review.hasPendingWrite(),
                     selected = item.hasBeenReviewed,
@@ -4354,14 +4386,14 @@ internal class NativeOpahController(
                 controls += NativePlaybackControl(
                     key = "save",
                     label = when {
-                        saving -> "Saving recording"
-                        saved -> "Recording saved"
-                        else -> "Save recording"
+                        saving -> activity.getString(R.string.native_saving_recording)
+                        saved -> activity.getString(R.string.native_recording_saved)
+                        else -> activity.getString(R.string.native_save_recording)
                     },
                     enabled = !saving && !saved && (activityItem == null || !state.review.hasPendingWrite()),
                     selected = saved,
                 ) {
-                    runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, "saving recordings") {
+                    runProtectedAction(PinScope.ADMINISTRATIVE_ACTIONS, activity.getString(R.string.native_saving_recordings)) {
                         if (activityItem != null) {
                             viewModel.saveReviewClip(activityItem)
                         } else {
@@ -4384,10 +4416,10 @@ internal class NativeOpahController(
             nextState?.let { nextControl ->
                 val index = request.activityContextItemIds.indexOf(request.activityItemId).coerceAtLeast(0)
                 val remaining = (request.activityContextItemIds.size - index - 1).coerceAtLeast(0)
-                val label = if (request.briefingHighlight && nextControl.label == "Next activity") {
-                    "Next highlight ($remaining remaining)"
+                val label = if (request.briefingHighlight && nextControl.labelRes == R.string.review_next_activity) {
+                    activity.getString(R.string.native_next_highlight_remaining, remaining)
                 } else {
-                    nextControl.label
+                    activity.getString(nextControl.labelRes)
                 }
                 controls += NativePlaybackControl(
                     key = "next-activity",
@@ -4400,7 +4432,7 @@ internal class NativeOpahController(
             val stretched = preferenceKey in state.settings.stretchedCameraNames
             controls += NativePlaybackControl(
                 key = "stretch",
-                label = if (stretched) "Fit video to screen" else "Stretch video to screen",
+                label = if (stretched) activity.getString(R.string.native_fit_video_to_screen) else activity.getString(R.string.native_stretch_video_to_screen),
                 selected = stretched,
             ) { viewModel.updateCameraStretch(preferenceKey, !stretched) }
         }
@@ -4491,7 +4523,7 @@ internal class NativeOpahController(
         val categories = SETTINGS_PAGE_ORDER.map { page ->
             action(
                 key = "settings:category:${page.name}",
-                title = page.label,
+                title = activity.getString(page.labelRes),
                 description = settingsPageValue(page, state),
                 value = "",
                 selected = page == selectedPage,
@@ -4713,7 +4745,7 @@ internal class NativeOpahController(
             background = activity.nativeFlatFocusableBackground()
             isFocusable = true
             isClickable = true
-            contentDescription = "Exit Opah"
+            contentDescription = activity.getString(R.string.native_exit_opah)
             setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_chevron_left, 0, 0, 0)
             compoundDrawablePadding = activity.dp(14)
             setPadding(activity.dp(11), activity.dp(8), activity.dp(11), activity.dp(8))
@@ -4858,16 +4890,16 @@ internal class NativeOpahController(
                 activity.dp(8),
             )
             view.contentDescription = when {
-                destination == NativeDestination.ACTIVITY && activityChecking -> "Activity, checking for new alerts"
+                destination == NativeDestination.ACTIVITY && activityChecking -> activity.getString(R.string.native_activity_checking_for_new_alerts)
                 destination == NativeDestination.ACTIVITY && activityCount > 0 ->
-                    "Activity, $activityCount new ${if (activityCount == 1) "alert" else "alerts"}"
+                    activity.getString(R.string.native_activity_new, activityCount, if (activityCount == 1) activity.getString(R.string.native_alert) else activity.getString(R.string.native_alerts_2))
                 destination == NativeDestination.SETTINGS && currentState.appUpdate.updateAvailable ->
-                    "Settings, update available"
+                    activity.getString(R.string.native_settings_update_available)
                 else -> destination.label
             }
         }
         navigationItems.findViewWithTag<TextView>("native:exit")?.let { exit ->
-            exit.text = if (open) "Exit Opah" else ""
+            exit.text = if (open) activity.getString(R.string.native_exit_opah) else ""
             exit.gravity = if (open) Gravity.CENTER_VERTICAL or Gravity.START else Gravity.CENTER
             if (open) {
                 exit.foreground = null
@@ -4905,7 +4937,7 @@ internal class NativeOpahController(
     ): NativeRowModel {
         val objectLabel = (item.objects + item.audio).distinct().take(3)
             .joinToString(", ") { it.replace('_', ' ').replaceFirstChar(Char::uppercase) }
-            .ifBlank { "Camera activity" }
+            .ifBlank { activity.getString(R.string.native_camera_activity) }
         val relative = DateUtils.getRelativeTimeSpanString(
             (item.startTime * 1_000.0).toLong(),
             System.currentTimeMillis(),
@@ -4914,8 +4946,8 @@ internal class NativeOpahController(
         return action(
             "$prefix:${item.id}",
             cameraDisplayName(item.camera, state),
-            "$objectLabel • $relative${if (item.hasBeenReviewed) " • Reviewed" else ""}",
-            if (item.recordingAvailable == false) "Details" else "Play",
+            "$objectLabel • $relative${if (item.hasBeenReviewed) " • " + activity.getString(R.string.native_reviewed) else ""}",
+            if (item.recordingAvailable == false) activity.getString(R.string.native_details) else activity.getString(R.string.native_play),
             thumbnail = NativeThumbnailRequest(NativeThumbnailKind.REVIEW, item.id),
         ) {
             if (item.recordingAvailable == false) {
@@ -4932,12 +4964,13 @@ internal class NativeOpahController(
             ?: cameraName.replace('_', ' ').replaceFirstChar(Char::uppercase)
 
     private fun settingsPageValue(page: SettingsPage, state: Phase0UiState): String = when (page) {
-        SettingsPage.UPDATE -> if (state.appUpdate.updateAvailable) "Update ready" else displayedVersionName()
+        SettingsPage.UPDATE -> if (state.appUpdate.updateAvailable) activity.getString(R.string.native_update_ready) else displayedVersionName()
         SettingsPage.APPEARANCE -> state.settings.appearanceMode.name.humanize()
+        SettingsPage.LANGUAGE -> state.settings.languagePreference.name.humanize()
         SettingsPage.PLAYBACK -> state.settings.streamPreference.name.humanize()
-        SettingsPage.TV_ALERTS -> if (state.tvAlerts.enabled) "On" else "Off"
-        SettingsPage.PRIVACY -> if (state.privacy.pinConfigured) "PIN set" else "No PIN"
-        SettingsPage.STARTUP -> startupTargetLabel(state.settings.startupTarget, state.settings)
+        SettingsPage.TV_ALERTS -> if (state.tvAlerts.enabled) activity.getString(R.string.native_state_on) else activity.getString(R.string.native_state_off)
+        SettingsPage.PRIVACY -> if (state.privacy.pinConfigured) activity.getString(R.string.native_pin_set) else activity.getString(R.string.native_no_pin)
+        SettingsPage.STARTUP -> startupTargetLabel(activity, state.settings.startupTarget, state.settings)
         SettingsPage.CONNECTION -> state.activeProfile?.username.orEmpty()
         SettingsPage.SYSTEM -> state.snapshot?.frigateVersion.orEmpty()
         SettingsPage.ADVANCED -> state.device?.model.orEmpty()
@@ -4969,8 +5002,8 @@ internal class NativeOpahController(
     }
 
     private fun showCreatePinFlow() {
-        showPinDialog("Create a PIN") { first ->
-            showPinDialog("Enter the PIN again") { confirmation ->
+        showPinDialog(activity.getString(R.string.native_create_a_pin)) { first ->
+            showPinDialog(activity.getString(R.string.native_enter_the_pin_again)) { confirmation ->
                 viewModel.setupLocalPin(first, confirmation, emptySet())
             }
         }
@@ -5033,11 +5066,11 @@ internal class NativeOpahController(
                 button.alpha = if (button.isEnabled) 1f else 0.42f
             }
         }
-        (listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "Delete", "0", "Done")).forEach { label ->
+        (listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", activity.getString(R.string.ha_action_delete), "0", activity.getString(R.string.native_done))).forEach { label ->
             val button = dialogButton(label) {
                 when (label) {
-                    "Delete" -> if (entered.isNotEmpty()) entered.deleteCharAt(entered.lastIndex)
-                    "Done" -> if (entered.length in 4..8) {
+                    activity.getString(R.string.ha_action_delete) -> if (entered.isNotEmpty()) entered.deleteCharAt(entered.lastIndex)
+                    activity.getString(R.string.native_done) -> if (entered.length in 4..8) {
                         val result = entered.toString().toCharArray()
                         entered.clear()
                         dialog.dismiss()
@@ -5047,8 +5080,8 @@ internal class NativeOpahController(
                 }
                 updateValue()
             }
-            if (label == "Delete") deleteButton = button
-            if (label == "Done") doneButton = button
+            if (label == activity.getString(R.string.ha_action_delete)) deleteButton = button
+            if (label == activity.getString(R.string.native_done)) doneButton = button
             grid.addView(button, android.widget.GridLayout.LayoutParams().apply {
                 width = activity.dp(86)
                 height = activity.dp(44)
@@ -5074,27 +5107,27 @@ internal class NativeOpahController(
 
     private fun showCompatibilityModeDialog(camera: Camera) {
         val options = listOf(
-            PlaybackCompatibilityTestMode.AUTOMATIC to ("Automatic" to "Recommended • tries safe choices and saves the first verified result"),
-            PlaybackCompatibilityTestMode.STANDARD_CONNECTION to ("Standard connection" to "UDP transport • video and sound • automatic decoder"),
-            PlaybackCompatibilityTestMode.RELIABLE_CONNECTION to ("Reliable connection" to "TCP transport • video and sound • automatic decoder"),
-            PlaybackCompatibilityTestMode.VIDEO_ONLY to ("Video only" to "No audio pipeline • current transport preference"),
-            PlaybackCompatibilityTestMode.RELIABLE_VIDEO_ONLY to ("Reliable video only" to "TCP transport • no audio pipeline"),
+            PlaybackCompatibilityTestMode.AUTOMATIC to (activity.getString(R.string.native_automatic) to activity.getString(R.string.native_recommended_tries_safe_choices_and_saves_the_fir)),
+            PlaybackCompatibilityTestMode.STANDARD_CONNECTION to (activity.getString(R.string.native_standard_connection) to activity.getString(R.string.native_udp_transport_video_and_sound_automatic_decoder)),
+            PlaybackCompatibilityTestMode.RELIABLE_CONNECTION to (activity.getString(R.string.native_reliable_connection) to activity.getString(R.string.native_tcp_transport_video_and_sound_automatic_decoder)),
+            PlaybackCompatibilityTestMode.VIDEO_ONLY to (activity.getString(R.string.native_video_only) to activity.getString(R.string.native_no_audio_pipeline_current_transport_preference)),
+            PlaybackCompatibilityTestMode.RELIABLE_VIDEO_ONLY to (activity.getString(R.string.native_reliable_video_only) to activity.getString(R.string.native_tcp_transport_no_audio_pipeline)),
         )
         showChoiceDialog(
-            title = "Check ${camera.displayName}",
-            explanation = "The player closes automatically after Opah verifies a choice. The saved choice is used whenever this camera opens",
+            title = activity.getString(R.string.native_check_2, camera.displayName),
+            explanation = activity.getString(R.string.native_the_player_closes_automatically_after_opah_verif),
             choices = options.map { (mode, pair) -> Triple(mode.name, pair.first, pair.second) },
         ) { value -> viewModel.testCameraPlayback(camera.name, PlaybackCompatibilityTestMode.valueOf(value)) }
     }
 
     private fun showScheduleDialog(start: Int, end: Int) {
-        showTimeDialog("Alert start time", start) { selectedStart ->
-            showTimeDialog("Alert end time", end) { selectedEnd ->
+        showTimeDialog(activity.getString(R.string.native_alert_start_time), start) { selectedStart ->
+            showTimeDialog(activity.getString(R.string.native_alert_end_time), end) { selectedEnd ->
                 if (selectedStart == selectedEnd) {
                     showChoiceDialog(
-                        "Choose different times",
-                        "The start and end time cannot be the same",
-                        listOf(Triple("again", "Choose again", "Return to the time picker")),
+                        activity.getString(R.string.native_choose_different_times),
+                        activity.getString(R.string.native_the_start_and_end_time_cannot_be_the_same),
+                        listOf(Triple("again", activity.getString(R.string.native_choose_again), activity.getString(R.string.native_return_to_the_time_picker))),
                     ) { showScheduleDialog(selectedStart, selectedEnd) }
                 } else {
                     viewModel.setTvAlertScheduleWindow(selectedStart, selectedEnd)
@@ -5124,13 +5157,13 @@ internal class NativeOpahController(
                 R.string.native_time_picker_selected_time,
                 hour,
                 minute,
-                if (afternoon) "PM" else "AM",
+                activity.getString(if (afternoon) R.string.native_time_pm else R.string.native_time_am),
             )
             adjustmentRows.getOrNull(0)?.text = activity.getString(R.string.native_time_picker_hour, hour)
             adjustmentRows.getOrNull(1)?.text = activity.getString(R.string.native_time_picker_minute, minute)
             adjustmentRows.getOrNull(2)?.text = activity.getString(
                 R.string.native_time_picker_time_of_day,
-                if (afternoon) "PM" else "AM",
+                activity.getString(if (afternoon) R.string.native_time_pm else R.string.native_time_am),
             )
         }
         fun adjustmentRow(
@@ -5145,7 +5178,7 @@ internal class NativeOpahController(
             isFocusable = true
             isClickable = true
             setPadding(activity.dp(12), activity.dp(6), activity.dp(12), activity.dp(6))
-            contentDescription = "$accessibilityLabel. Press left to decrease, right or Select to increase"
+            contentDescription = activity.getString(R.string.native_press_left_to_decrease_right_or_select_to_increa, accessibilityLabel)
             setOnClickListener { increase(); refresh() }
             setOnKeyListener { _, keyCode, event ->
                 if (event.action != android.view.KeyEvent.ACTION_DOWN) return@setOnKeyListener false
@@ -5165,17 +5198,17 @@ internal class NativeOpahController(
             }
         }
         adjustmentRows += adjustmentRow(
-            accessibilityLabel = "Hour",
+            accessibilityLabel = activity.getString(R.string.native_hour),
             decrease = { hour = if (hour == 1) 12 else hour - 1 },
             increase = { hour = if (hour == 12) 1 else hour + 1 },
         )
         adjustmentRows += adjustmentRow(
-            accessibilityLabel = "Minute",
+            accessibilityLabel = activity.getString(R.string.native_minute),
             decrease = { minute = if (minute == 0) 59 else minute - 1 },
             increase = { minute = if (minute == 59) 0 else minute + 1 },
         )
         adjustmentRows += adjustmentRow(
-            accessibilityLabel = "AM or PM",
+            accessibilityLabel = activity.getString(R.string.native_am_or_pm),
             decrease = { afternoon = !afternoon },
             increase = { afternoon = !afternoon },
         )
@@ -5208,8 +5241,8 @@ internal class NativeOpahController(
             addView(
                 LinearLayout(activity).apply {
                     gravity = Gravity.END
-                    addView(dialogButton("Cancel") { dialog.dismiss() })
-                    addView(dialogButton("Save time") {
+                    addView(dialogButton(activity.getString(R.string.ha_action_cancel)) { dialog.dismiss() })
+                    addView(dialogButton(activity.getString(R.string.native_save_time)) {
                         val hour24 = when {
                             afternoon && hour != 12 -> hour + 12
                             !afternoon && hour == 12 -> 0
@@ -5300,7 +5333,7 @@ internal class NativeOpahController(
             isFillViewport = true
             background = activity.nativeFlatReadingBackground()
             setPadding(activity.dp(14), activity.dp(12), activity.dp(14), activity.dp(12))
-            contentDescription = "$title. $body. Use up and down to read"
+            contentDescription = activity.getString(R.string.native_use_up_and_down_to_read, title, body)
             addView(
                 TextView(activity).apply {
                     text = body
@@ -5362,7 +5395,7 @@ internal class NativeOpahController(
             addView(
                 LinearLayout(activity).apply {
                     gravity = Gravity.END
-                    addView(dialogButton("Close") { dialog.dismiss() })
+                    addView(dialogButton(activity.getString(R.string.native_close)) { dialog.dismiss() })
                 },
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                     .apply { topMargin = activity.dp(12) },
@@ -5438,8 +5471,8 @@ internal class NativeOpahController(
             addView(
                 LinearLayout(activity).apply {
                     gravity = Gravity.END
-                    addView(dialogButton("Cancel") { dialog.dismiss() })
-                    addView(dialogButton("Continue") {
+                    addView(dialogButton(activity.getString(R.string.ha_action_cancel)) { dialog.dismiss() })
+                    addView(dialogButton(activity.getString(R.string.native_continue)) {
                         complete()
                     })
                 },
@@ -5476,9 +5509,9 @@ internal class NativeOpahController(
                 initialUrl,
                 InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI,
             ),
-            dialogTextField("Optional", initialAccountUsername),
+            dialogTextField(activity.getString(R.string.native_optional), initialAccountUsername),
             dialogTextField(
-                "Optional",
+                activity.getString(R.string.native_optional),
                 "",
                 InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD,
             ),
@@ -5547,25 +5580,25 @@ internal class NativeOpahController(
             )
             addView(
                 labeledDialogField(
-                    "Live video host",
+                    activity.getString(R.string.native_live_video_host),
                     fields[3],
-                    "Enter a host name or IP address, not a full web address",
+                    activity.getString(R.string.native_enter_a_host_name_or_ip_address_not_a_full_web_a),
                 ),
             )
-            addView(labeledDialogField("Live video port", fields[4]))
+            addView(labeledDialogField(activity.getString(R.string.native_live_video_port), fields[4]))
         }
         lateinit var liveVideoChoice: TextView
         fun updateLiveVideoAddressChoice(openKeyboard: Boolean = false) {
             liveVideoChoice.text = if (differentLiveVideoAddress) {
-                "Live video address  •  Different address"
+                activity.getString(R.string.native_live_video_address_different_address)
             } else {
-                "Live video address  •  Same as Frigate (recommended)"
+                activity.getString(R.string.native_live_video_address_same_as_frigate_recommended)
             }
             liveVideoFields.visibility = if (differentLiveVideoAddress) View.VISIBLE else View.GONE
             liveVideoChoice.contentDescription = if (differentLiveVideoAddress) {
-                "Live video uses a different address, select to use the Frigate address"
+                activity.getString(R.string.native_live_video_uses_a_different_address_select_to_us)
             } else {
-                "Live video uses the Frigate address, select to enter a different address"
+                activity.getString(R.string.native_live_video_uses_the_frigate_address_select_to_en)
             }
             if (differentLiveVideoAddress && openKeyboard) requestDialogKeyboard(dialog, fields[3])
         }
@@ -5586,14 +5619,14 @@ internal class NativeOpahController(
             orientation = LinearLayout.VERTICAL
             addView(
                 labeledDialogField(
-                    "Frigate address",
+                    activity.getString(R.string.native_frigate_address),
                     fields[0],
-                    "Use the address you would open to view Frigate in a browser",
+                    activity.getString(R.string.native_use_the_address_you_would_open_to_view_frigate_i),
                 ),
             )
             addView(unauthenticatedPortNotice)
-            addView(labeledDialogField("Username • optional — leave blank if no login", fields[1]))
-            addView(labeledDialogField("Password • optional — leave blank if no login", fields[2]))
+            addView(labeledDialogField(activity.getString(R.string.native_username_optional_leave_blank_if_no_login), fields[1]))
+            addView(labeledDialogField(activity.getString(R.string.native_password_optional_leave_blank_if_no_login), fields[2]))
             addView(liveVideoChoice)
             addView(liveVideoFields)
         }
@@ -5612,7 +5645,7 @@ internal class NativeOpahController(
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             visibility = View.GONE
         }
-        val cancel = dialogButton("Cancel") { dialog.dismiss() }
+        val cancel = dialogButton(activity.getString(R.string.ha_action_cancel)) { dialog.dismiss() }
         lateinit var test: TextView
         lateinit var connect: TextView
         fun submit(testOnly: Boolean) {
@@ -5625,8 +5658,8 @@ internal class NativeOpahController(
                 }
             }
         }
-        test = dialogButton("Test connection") { submit(testOnly = true) }.apply { tag = "connection:test" }
-        connect = dialogButton("Connect") { submit(testOnly = false) }.apply { tag = "connection:connect" }
+        test = dialogButton(activity.getString(R.string.native_test_connection)) { submit(testOnly = true) }.apply { tag = "connection:test" }
+        connect = dialogButton(activity.getString(R.string.native_connect)) { submit(testOnly = false) }.apply { tag = "connection:connect" }
         var lastAction: View? = null
         submission = ConnectionFormSubmission(
             onStatus = { busy, message ->
@@ -5685,7 +5718,7 @@ internal class NativeOpahController(
     private fun showRtspRouteDialog(initialHost: String, initialPort: String) {
         val dialog = createDialog()
         val host = dialogTextField(
-            "Optional",
+            activity.getString(R.string.native_optional),
             initialHost,
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI,
         )
@@ -5708,21 +5741,21 @@ internal class NativeOpahController(
             })
             addView(
                 labeledDialogField(
-                    "Live video host",
+                    activity.getString(R.string.native_live_video_host),
                     host,
-                    "Enter a host name or IP address, not a full web address",
+                    activity.getString(R.string.native_enter_a_host_name_or_ip_address_not_a_full_web_a),
                 ),
                 LinearLayout.LayoutParams(activity.dp(620), ViewGroup.LayoutParams.WRAP_CONTENT),
             )
             addView(
-                labeledDialogField("Live video port", port),
+                labeledDialogField(activity.getString(R.string.native_live_video_port), port),
                 LinearLayout.LayoutParams(activity.dp(620), ViewGroup.LayoutParams.WRAP_CONTENT),
             )
             addView(
                 LinearLayout(activity).apply {
                     gravity = Gravity.END
-                    addView(dialogButton("Cancel") { dialog.dismiss() })
-                    addView(dialogButton("Save address") {
+                    addView(dialogButton(activity.getString(R.string.ha_action_cancel)) { dialog.dismiss() })
+                    addView(dialogButton(activity.getString(R.string.native_save_address)) {
                         dialog.dismiss()
                         viewModel.updateRtspRoute(host.text.toString(), port.text.toString())
                     })
@@ -5925,7 +5958,7 @@ internal class NativeOpahController(
             key,
             title,
             description,
-            if (checked) "On" else "Off",
+            if (checked) activity.getString(R.string.native_state_on) else activity.getString(R.string.native_state_off),
             NativeRowKind.TOGGLE,
             effectiveEnabled,
             checked,
@@ -5956,13 +5989,13 @@ internal class NativeOpahController(
     }
 
     private fun cycleRow(key: String, title: String, value: String, action: () -> Unit): NativeRowModel =
-        action(key, title, "Press to choose the next option", value.humanize(), action = action)
+        action(key, title, activity.getString(R.string.native_press_to_choose_the_next_option), value.humanize(), action = action)
 
     private fun adjustment(
         key: String,
         title: String,
         value: String,
-        description: String = "Use left and right to change",
+        description: String = "",
         indicatorColor: Int? = null,
         adjustmentRange: NativeAdjustmentRange? = null,
         decrease: () -> Unit,
@@ -5973,7 +6006,7 @@ internal class NativeOpahController(
         return NativeRowModel(
             key = key,
             title = title,
-            description = description,
+            description = description.ifBlank { activity.getString(R.string.native_use_left_and_right_to_change) },
             value = value,
             kind = NativeRowKind.ADJUSTMENT,
             adjustmentRange = adjustmentRange,
@@ -6033,7 +6066,7 @@ internal class NativeOpahController(
         adjustmentHandlers.remove(key)
         return NativeRowModel(
             key = key,
-            title = "Dashboard",
+            title = activity.getString(R.string.native_dashboard),
             kind = NativeRowKind.DASHBOARD,
             enabled = false,
             dashboardMetrics = metrics.toList(),
@@ -6087,21 +6120,21 @@ internal class NativeOpahController(
         val hour = normalized / 60
         val minutePart = normalized % 60
         val displayHour = when (hour % 12) { 0 -> 12 else -> hour % 12 }
-        return String.format(Locale.US, "%d:%02d %s", displayHour, minutePart, if (hour < 12) "AM" else "PM")
+        return activity.getString(R.string.native_time_picker_selected_time, displayHour, minutePart, activity.getString(if (hour < 12) R.string.native_time_am else R.string.native_time_pm))
     }
 
     private fun durationLabel(seconds: Double): String {
         val hours = (seconds / 3600).toLong()
         val days = hours / 24
-        return if (days > 0) "$days days" else "$hours hours"
+        return if (days > 0) activity.getString(R.string.native_days, days) else activity.getString(R.string.native_hours, hours)
     }
 
     private fun ReviewFilters.summaryWithoutStatus(): String = buildList {
         camera?.let { add(cameraDisplayName(it, currentState)) }
         label?.let { add(it.humanize()) }
         zone?.let { add(it.humanize()) }
-        timeRange.takeUnless { it == ReviewTimeRange.LAST_DAY }?.let { add(it.displayName) }
-    }.joinToString(" • ").ifBlank { "All cameras" }
+        timeRange.takeUnless { it == ReviewTimeRange.LAST_DAY }?.let { add(activity.getString(it.displayNameRes)) }
+    }.joinToString(" • ").ifBlank { activity.getString(R.string.native_all_cameras) }
 
     private fun ActivitySearchFilters.activeFilterCount(): Int = listOfNotNull(
         cameraName,
@@ -6118,16 +6151,16 @@ internal class NativeOpahController(
         subLabel?.let { add(it.humanize()) }
         zone?.let { add(it.humanize()) }
         recognizedLicensePlate?.let(::add)
-        timeRange.takeUnless { it == ActivitySearchTimeRange.ALL }?.let { add(it.displayName) }
+        timeRange.takeUnless { it == ActivitySearchTimeRange.ALL }?.let { add(activity.getString(it.displayNameRes)) }
     }.joinToString(" • ")
 
     private fun Double?.metric(unit: String): String = this?.let { value ->
         "${String.format(Locale.US, "%.1f", value)} $unit"
-    } ?: "Not reported"
+    } ?: activity.getString(R.string.native_not_reported)
 
     private fun Double.storageAmount(): String = when {
-        this >= 1024.0 -> "${String.format(Locale.US, "%.1f", this / 1024.0)} GiB"
-        else -> "${String.format(Locale.US, "%.0f", this)} MiB"
+        this >= 1024.0 -> activity.getString(R.string.native_gib, String.format(Locale.US, "%.1f", this / 1024.0))
+        else -> activity.getString(R.string.native_mib, String.format(Locale.US, "%.0f", this))
     }
 
     private fun storageColor(index: Int): Int = STORAGE_COLORS[index.mod(STORAGE_COLORS.size)]

@@ -119,13 +119,13 @@ class TvAlertForegroundService : Service() {
         AndroidNotificationChannels.SERVICE_CHANNEL_ID,
     )
         .setSmallIcon(R.drawable.ic_videocam)
-        .setContentTitle("Opah TV alerts are active")
-        .setContentText("Opah is watching for the activity you selected")
+        .setContentTitle(getString(R.string.notif_tv_alerts_active_title))
+        .setContentText(getString(R.string.notif_tv_alerts_active_text))
         .setCategory(NotificationCompat.CATEGORY_SERVICE)
         .setOngoing(true)
         .setOnlyAlertOnce(true)
         .setSilent(true)
-        .addAction(0, "Turn off", stopIntent())
+        .addAction(0, getString(R.string.notif_turn_off), stopIntent())
         .extend(
             NotificationCompat.TvExtender()
                 .setChannelId(AndroidNotificationChannels.SERVICE_CHANNEL_ID)

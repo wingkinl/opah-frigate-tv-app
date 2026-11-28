@@ -42,6 +42,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,11 +65,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-internal enum class ActivityPage(val label: String) {
-    RECENT("Recent"),
-    HISTORY("History"),
-    SEARCH("Search"),
-    MOTION("Motion"),
+internal enum class ActivityPage {
+    RECENT,
+    HISTORY,
+    SEARCH,
+    MOTION,
 }
 
 @Composable
@@ -85,7 +86,14 @@ internal fun ActivityNavigation(
         ActivityPage.entries.filter { it != ActivityPage.MOTION || motionAvailable }.forEach { page ->
             SegmentedTab(
                 focusKey = "activity:page:${page.name}",
-                label = page.label,
+                label = stringResource(
+                    when (page) {
+                        ActivityPage.RECENT -> R.string.activity_page_recent
+                        ActivityPage.HISTORY -> R.string.activity_page_history
+                        ActivityPage.SEARCH -> R.string.activity_page_search
+                        ActivityPage.MOTION -> R.string.activity_page_motion
+                    },
+                ),
                 onClick = { onSelected(page) },
                 selected = page == selected,
                 restoreFocusKey = restoreFocusKey,
@@ -149,10 +157,10 @@ internal fun ActivityHistoryScreen(
                 verticalAlignment = Alignment.Bottom,
             ) {
                 Column {
-                    Text("Activity", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    Text("Move through saved video", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.native_activity_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.activity_history_subtitle), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (history.loading) Text("Loading…", color = MaterialTheme.colorScheme.secondary)
+                if (history.loading) Text(stringResource(R.string.activity_loading), color = MaterialTheme.colorScheme.secondary)
             }
             ActivityNavigation(
                 ActivityPage.HISTORY,
@@ -177,27 +185,27 @@ internal fun ActivityHistoryScreen(
                 )
                 SecondaryAction(
                     focusKey = "history:day",
-                    label = history.hourStartSeconds?.let(::formatHistoryDay) ?: "Choose day",
+                    label = history.hourStartSeconds?.let(::formatHistoryDay) ?: stringResource(R.string.activity_choose_day),
                     onClick = { dayDialogVisible = true },
                     enabled = history.hourSummaries.isNotEmpty() && !history.summaryLoading,
                     modifier = historyControlFocusProperties,
                 )
                 SecondaryAction(
                     focusKey = "history:hour",
-                    label = history.hourStartSeconds?.let(::formatHistoryTime) ?: "Choose time",
+                    label = history.hourStartSeconds?.let(::formatHistoryTime) ?: stringResource(R.string.activity_choose_time),
                     onClick = { hourDialogVisible = true },
                     enabled = history.hourSummaries.isNotEmpty() && !history.summaryLoading,
                     modifier = historyControlFocusProperties,
                 )
                 SecondaryAction(
                     focusKey = "history:earlier",
-                    label = "Earlier",
+                    label = stringResource(R.string.activity_earlier),
                     onClick = { onMoveHour(-1) },
                     modifier = historyControlFocusProperties,
                 )
                 SecondaryAction(
                     focusKey = "history:later",
-                    label = "Later",
+                    label = stringResource(R.string.activity_later),
                     onClick = { onMoveHour(1) },
                     enabled = history.hourStartSeconds?.let { canMoveHistoryForward(it, now) } == true,
                     modifier = historyControlFocusProperties,
@@ -205,7 +213,7 @@ internal fun ActivityHistoryScreen(
                 Spacer(Modifier.weight(1f))
                 PrimaryAction(
                     focusKey = "history:now",
-                    label = "Jump to now",
+                    label = stringResource(R.string.activity_jump_to_now),
                     onClick = { onLoad(history.cameraName, hourStart(now)) },
                     modifier = historyControlFocusProperties,
                 )
@@ -215,13 +223,13 @@ internal fun ActivityHistoryScreen(
                     Modifier.fillMaxWidth().height(520.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("Loading saved video…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.activity_loading_saved_video), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 slots.none(HistorySlot::available) -> Box(
                     Modifier.fillMaxWidth().height(520.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("No saved video during this hour", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.activity_no_saved_video_hour), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 else -> HistoryTimelineViewer(
                     request = playbackRequest,
@@ -258,7 +266,7 @@ internal fun ActivityHistoryScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ScreenMessage(error, isError = true, modifier = Modifier.weight(1f))
-                Button(onClick = { onLoad(history.cameraName, history.hourStartSeconds) }) { Text("Retry") }
+                Button(onClick = { onLoad(history.cameraName, history.hourStartSeconds) }) { Text(stringResource(R.string.activity_retry)) }
             }
         }
         history.savedMessage?.let { message ->
@@ -287,7 +295,7 @@ internal fun ActivityHistoryScreen(
         val days = history.hourSummaries.map(RecordingHourSummary::day).distinct().sortedDescending()
         val selectedDay = history.hourStartSeconds?.let(::historyDayKey)
         ActivityChoiceDialog(
-            title = "Choose day",
+            title = stringResource(R.string.activity_choose_day),
             options = days.map { day -> day to formatHistoryDayKey(day) },
             selectedKey = selectedDay,
             onDismiss = { dayDialogVisible = false },
@@ -304,7 +312,7 @@ internal fun ActivityHistoryScreen(
         val hours = history.hourSummaries.filter { it.day == selectedDay }
             .sortedBy(RecordingHourSummary::hour)
         ActivityChoiceDialog(
-            title = "Choose time",
+            title = stringResource(R.string.activity_choose_time),
             options = hours.map { summary ->
                 recordingHourStart(summary).toLong().toString() to formatHistoryTime(recordingHourStart(summary))
             },
@@ -399,12 +407,14 @@ internal fun MotionSearchScreen(
             verticalAlignment = Alignment.Bottom,
         ) {
             Column {
-                Text("Activity", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text("Find movement in part of the picture", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.native_activity_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.activity_motion_subtitle), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (motion.searching) {
                 Text(
-                    motion.progress?.let { "Searching ${(it * 100).toInt().coerceIn(0, 100)}%" } ?: "Searching…",
+                    motion.progress?.let {
+                        stringResource(R.string.activity_searching_percent, (it * 100).toInt().coerceIn(0, 100))
+                    } ?: stringResource(R.string.activity_searching),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -430,7 +440,7 @@ internal fun MotionSearchScreen(
                     down = motionRegionFocusRequester
                 },
             )
-            Text("Past hour", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.activity_past_hour), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -441,7 +451,7 @@ internal fun MotionSearchScreen(
                 modifier = Modifier.width(220.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Choose an area", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.activity_choose_area), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
                     motionRegionLabel(focusedRegionIndex ?: motion.regionIndex),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -489,7 +499,7 @@ internal fun MotionSearchScreen(
                 if (motion.searching) {
                     SecondaryAction(
                         focusKey = "motion:cancel",
-                        label = "Cancel",
+                        label = stringResource(R.string.ha_action_cancel),
                         onClick = onCancel,
                         externalFocusRequester = motionActionFocusRequester,
                         modifier = Modifier.focusProperties {
@@ -500,7 +510,7 @@ internal fun MotionSearchScreen(
                 } else {
                     PrimaryAction(
                         focusKey = "motion:start",
-                        label = "Find motion here",
+                        label = stringResource(R.string.activity_find_motion_here),
                         onClick = onStart,
                         externalFocusRequester = motionActionFocusRequester,
                         modifier = Modifier.focusProperties {
@@ -516,7 +526,7 @@ internal fun MotionSearchScreen(
             ) {
                 motion.errorMessage?.let { ScreenMessage(it, isError = true) }
                 if (motion.results.isNotEmpty()) {
-                    Text("Motion found", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.native_motion_results_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     LazyRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -524,7 +534,10 @@ internal fun MotionSearchScreen(
                         itemsIndexed(motion.results, key = { _, result -> result.timestamp }) { index, result ->
                             MediaTile(
                                 focusKey = "motion:result:${result.timestamp.toLong()}",
-                                accessibilityLabel = "Motion at ${formatHistoryTime(result.timestamp)}",
+                                accessibilityLabel = stringResource(
+                                    R.string.activity_motion_at_time,
+                                    formatHistoryTime(result.timestamp),
+                                ),
                                 onClick = { onResult(result) },
                                 externalFocusRequester = firstMotionResultFocusRequester.takeIf { index == 0 },
                                 modifier = Modifier
@@ -534,7 +547,10 @@ internal fun MotionSearchScreen(
                                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                                     Text(formatHistoryTime(result.timestamp), fontWeight = FontWeight.Bold)
                                     Text(
-                                        "${result.changedAreaPercent.toInt()}% of the area changed",
+                                        stringResource(
+                                            R.string.activity_changed_area_percent,
+                                            result.changedAreaPercent.toInt(),
+                                        ),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         style = MaterialTheme.typography.bodySmall,
                                     )
@@ -543,7 +559,7 @@ internal fun MotionSearchScreen(
                         }
                     }
                 } else if (motion.searchedOnce && !motion.searching && motion.jobState == MotionSearchJobState.SUCCESS) {
-                    Text("No motion found in that area", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.activity_no_motion_found), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -604,14 +620,16 @@ internal fun ActivitySearchScreen(
                 verticalAlignment = Alignment.Bottom,
             ) {
                 Column {
-                    Text("Activity", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.native_activity_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        search.similarToLabel?.let { "Activity similar to ${friendlyActivityName(it)}" }
-                            ?: "Describe what you want to find",
+                        search.similarToLabel?.let {
+                            stringResource(R.string.activity_similar_to, friendlyActivityName(it))
+                        }
+                            ?: stringResource(R.string.activity_search_subtitle),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (search.searching) Text("Searching…", color = MaterialTheme.colorScheme.secondary)
+                if (search.searching) Text(stringResource(R.string.activity_searching), color = MaterialTheme.colorScheme.secondary)
             }
             ActivityNavigation(
                 ActivityPage.SEARCH,
@@ -631,12 +649,12 @@ internal fun ActivitySearchScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("Search unavailable", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.activity_search_unavailable), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(
                         if (capability?.availability == FrigateCapabilityAvailability.NOT_CONFIGURED) {
-                            "Search is not turned on in your Frigate settings"
+                            stringResource(R.string.activity_search_not_configured)
                         } else {
-                            "This Frigate server does not offer activity search"
+                            stringResource(R.string.activity_search_not_offered)
                         },
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -651,10 +669,10 @@ internal fun ActivitySearchScreen(
             verticalAlignment = Alignment.Bottom,
         ) {
             ProductionTvInput(
-                label = "Search",
+                label = stringResource(R.string.activity_page_search),
                 value = query,
                 onValueChange = { query = it.take(MAX_ACTIVITY_SEARCH_LENGTH) },
-                placeholder = "For example: red car",
+                placeholder = stringResource(R.string.activity_search_placeholder),
                 enabled = !search.searching,
                 imeAction = ImeAction.Done,
                 nextFocusRequester = searchButtonFocusRequester,
@@ -672,7 +690,13 @@ internal fun ActivitySearchScreen(
                 },
             ) {
                 val count = filters.activeCount()
-                Text(if (count == 0) "Filters" else "Filters ($count)")
+                Text(
+                    if (count == 0) {
+                        stringResource(R.string.activity_filters)
+                    } else {
+                        stringResource(R.string.activity_filters_count, count)
+                    },
+                )
             }
             Button(
                 onClick = { onSearch(query, filters) },
@@ -683,7 +707,7 @@ internal fun ActivitySearchScreen(
                         up = searchPageFocusRequester
                         down = suggestionEntryFocusRequester
                     },
-            ) { Text("Search") }
+            ) { Text(stringResource(R.string.activity_page_search)) }
         }
         if (filters.activeCount() > 0) {
             Text(
@@ -698,12 +722,12 @@ internal fun ActivitySearchScreen(
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text("Suggestions", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.activity_suggestions), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                itemsIndexed(ACTIVITY_SEARCH_SUGGESTIONS, key = { _, suggestion -> suggestion.label }) { index, suggestion ->
+                itemsIndexed(ACTIVITY_SEARCH_SUGGESTIONS, key = { _, suggestion -> suggestion.labelRes }) { index, suggestion ->
                     SecondaryAction(
-                        focusKey = "search:suggestion:${suggestion.label}",
-                        label = suggestion.label,
+                        focusKey = "search:suggestion:${suggestion.labelRes}",
+                        label = stringResource(suggestion.labelRes),
                         onClick = {
                             query = suggestion.query
                             val suggestedFilters = filters.copy(timeRange = suggestion.timeRange)
@@ -724,7 +748,7 @@ internal fun ActivitySearchScreen(
                 }
             }
             if (state.settings.recentActivitySearches.isNotEmpty()) {
-                Text("Recent", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.activity_page_recent), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     itemsIndexed(
                         state.settings.recentActivitySearches,
@@ -759,13 +783,13 @@ internal fun ActivitySearchScreen(
 
         when {
             search.searching && search.results.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Searching saved activity…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.activity_searching_saved), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             search.searchedOnce && search.results.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No saved activity matched your search", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.activity_no_search_results), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             !search.searchedOnce -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Try a color, object, or short description", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.activity_search_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             else -> key(search.resultGeneration) {
                 SearchResultRow(
@@ -883,7 +907,7 @@ private fun SearchResultRow(
                         enabled = !loadingMore,
                         modifier = Modifier.focusProperties { up = headerFocusRequester },
                     ) {
-                        Text(if (loadingMore) "Loading…" else "More results")
+                        Text(if (loadingMore) stringResource(R.string.activity_loading) else stringResource(R.string.activity_more_results))
                     }
                 }
             }
@@ -920,26 +944,26 @@ private fun ActivitySearchFiltersDialog(
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Search filters", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("Press a filter to choose its next option", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            ActivityFilterButton("Camera", historyCameraLabel(draft.cameraName, cameras)) {
+            Text(stringResource(R.string.activity_search_filters_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.activity_filters_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ActivityFilterButton(stringResource(R.string.activity_filter_camera), historyCameraLabel(draft.cameraName, cameras)) {
                 draft = draft.copy(cameraName = cycleValue(draft.cameraName, cameras.map(Camera::name)))
             }
-            if (labels.isNotEmpty()) ActivityFilterButton("Object", friendlyFilter(draft.label)) {
+            if (labels.isNotEmpty()) ActivityFilterButton(stringResource(R.string.activity_filter_object), friendlyFilter(draft.label)) {
                 draft = draft.copy(label = cycleValue(draft.label, labels))
             }
-            if (subLabels.isNotEmpty()) ActivityFilterButton("Recognized", friendlyFilter(draft.subLabel)) {
+            if (subLabels.isNotEmpty()) ActivityFilterButton(stringResource(R.string.activity_filter_recognized), friendlyFilter(draft.subLabel)) {
                 draft = draft.copy(subLabel = cycleValue(draft.subLabel, subLabels))
             }
-            if (zones.isNotEmpty()) ActivityFilterButton("Area", friendlyFilter(draft.zone)) {
+            if (zones.isNotEmpty()) ActivityFilterButton(stringResource(R.string.activity_filter_area), friendlyFilter(draft.zone)) {
                 draft = draft.copy(zone = cycleValue(draft.zone, zones))
             }
-            if (plates.isNotEmpty()) ActivityFilterButton("License plate", draft.recognizedLicensePlate ?: "All") {
+            if (plates.isNotEmpty()) ActivityFilterButton(stringResource(R.string.activity_filter_license_plate), draft.recognizedLicensePlate ?: stringResource(R.string.activity_filter_all)) {
                 draft = draft.copy(
                     recognizedLicensePlate = cycleValue(draft.recognizedLicensePlate, plates),
                 )
             }
-            ActivityFilterButton("Time", draft.timeRange.displayName) {
+            ActivityFilterButton(stringResource(R.string.activity_filter_time), stringResource(draft.timeRange.displayNameRes)) {
                 val ranges = ActivitySearchTimeRange.entries
                 draft = draft.copy(timeRange = ranges[(ranges.indexOf(draft.timeRange) + 1) % ranges.size])
             }
@@ -947,9 +971,9 @@ private fun ActivitySearchFiltersDialog(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
             ) {
-                Button(onClick = { draft = ActivitySearchFilters() }) { Text("Clear") }
-                Button(onClick = onDismiss) { Text("Cancel") }
-                Button(onClick = { onApply(draft) }) { Text("Apply") }
+                Button(onClick = { draft = ActivitySearchFilters() }) { Text(stringResource(R.string.ha_action_clear)) }
+                Button(onClick = onDismiss) { Text(stringResource(R.string.ha_action_cancel)) }
+                Button(onClick = { onApply(draft) }) { Text(stringResource(R.string.activity_apply)) }
             }
         }
     }
@@ -993,7 +1017,7 @@ private fun SearchEventThumbnail(
                 modifier = Modifier.fillMaxSize(),
             )
         } ?: Text(
-            if (unavailable) "Preview unavailable" else "Loading preview…",
+            if (unavailable) stringResource(R.string.activity_preview_unavailable) else stringResource(R.string.activity_loading_preview),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
         )
@@ -1022,13 +1046,13 @@ private fun ActivityCameraDialog(
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Choose camera", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.activity_choose_camera), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (includeAll) {
                     item(key = ALL_CAMERAS_KEY) {
                         ActivityCameraOption(
                             key = ALL_CAMERAS_KEY,
-                            label = "All cameras",
+                            label = stringResource(R.string.activity_all_cameras),
                             selected = selectedCameraName == null,
                             initialKey = initialKey,
                             onClick = { onSelected(null) },
@@ -1074,9 +1098,10 @@ private fun ActivityCameraOption(
     }
 }
 
+@Composable
 private fun historyCameraLabel(cameraName: String?, cameras: List<Camera>): String = cameraName
     ?.let { selected -> cameras.firstOrNull { it.name == selected }?.displayName ?: friendlyActivityName(selected) }
-    ?: "All cameras"
+    ?: stringResource(R.string.activity_all_cameras)
 
 internal fun friendlyActivityName(value: String): String = value
     .replace('_', ' ')
@@ -1112,10 +1137,15 @@ internal fun formatHistoryTime(epochSeconds: Double): String =
 private fun historySlotAccessibilityLabel(slot: HistorySlot): String =
     if (slot.available) "Watch from ${formatHistoryTime(slot.startTime)}" else "No video at ${formatHistoryTime(slot.startTime)}"
 
+@Composable
 private fun searchEventAccessibilityLabel(event: SearchEvent, cameras: List<Camera>): String =
-    "${friendlyActivityName(event.label)} at ${historyCameraLabel(event.camera, cameras)}, " +
+    stringResource(
+        R.string.activity_search_event_a11y,
+        friendlyActivityName(event.label),
+        historyCameraLabel(event.camera, cameras),
         DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-            .format(Date((event.startTime * 1000).toLong()))
+            .format(Date((event.startTime * 1000).toLong())),
+    )
 
 private fun ActivitySearchFilters.activeCount(): Int = listOfNotNull(
     cameraName,
@@ -1125,16 +1155,18 @@ private fun ActivitySearchFilters.activeCount(): Int = listOfNotNull(
     recognizedLicensePlate,
 ).size + if (timeRange == ActivitySearchTimeRange.ALL) 0 else 1
 
+@Composable
 private fun ActivitySearchFilters.summary(cameras: List<Camera>): String = buildList {
     cameraName?.let { add(historyCameraLabel(it, cameras)) }
     label?.let { add(friendlyActivityName(it)) }
     subLabel?.let { add(friendlyActivityName(it)) }
     zone?.let { add(friendlyActivityName(it)) }
     recognizedLicensePlate?.let(::add)
-    if (timeRange != ActivitySearchTimeRange.ALL) add(timeRange.displayName)
+    if (timeRange != ActivitySearchTimeRange.ALL) add(stringResource(timeRange.displayNameRes))
 }.joinToString(" • ")
 
-private fun friendlyFilter(value: String?): String = value?.let(::friendlyActivityName) ?: "All"
+@Composable
+private fun friendlyFilter(value: String?): String = value?.let(::friendlyActivityName) ?: stringResource(R.string.activity_filter_all)
 
 private fun cycleValue(current: String?, options: List<String>): String? {
     if (options.isEmpty()) return null
