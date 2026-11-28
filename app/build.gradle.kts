@@ -1,3 +1,6 @@
+import java.time.LocalDate
+import java.time.ZoneId
+
 plugins {
     id("com.android.application")
     id("androidx.room")
@@ -81,7 +84,7 @@ android {
         buildConfigField(
             "String",
             "BUILD_DATE",
-            "\"" + java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")).toString() + "\"",
+            "\"" + LocalDate.now(ZoneId.of("Asia/Shanghai")).toString() + "\"",
         )
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
