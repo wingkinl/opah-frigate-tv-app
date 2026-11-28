@@ -426,6 +426,7 @@ data class StreamSelection(
 
 data class AppSettings(
     val streamPreference: StreamPreference = StreamPreference.AUTOMATIC,
+    val autoHidePlayerControls: Boolean = true,
     val preferRtpTcp: Boolean = true,
     val startLiveMuted: Boolean = false,
     val diagnosticsEnabled: Boolean = true,

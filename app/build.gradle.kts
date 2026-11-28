@@ -7,7 +7,7 @@ plugins {
 }
 
 val opahVersionName = providers.gradleProperty("opah.versionName")
-    .orElse("0.7.4")
+    .orElse("0.7.5")
     .get()
 
 // The CI run number makes each CI build's versionCode strictly increase, so the

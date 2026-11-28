@@ -1905,6 +1905,7 @@ internal fun PlaybackSettingsScreen(
     onStartMuted: (Boolean) -> Unit,
     onPlaybackDetails: (Boolean) -> Unit,
     onAutoMarkReviewed: (Boolean) -> Unit,
+    onAutoHidePlayerControls: (Boolean) -> Unit,
     onTestCamera: () -> Unit,
     onDiagnosticData: () -> Unit,
     onBack: () -> Unit,
@@ -1944,6 +1945,11 @@ internal fun PlaybackSettingsScreen(
                 stringResource(R.string.native_mark_activity_reviewed_after_playback),
                 state.settings.autoMarkReviewedAfterPlayback,
                 onAutoMarkReviewed,
+            )
+            SettingToggle(
+                stringResource(R.string.native_auto_hide_player_control),
+                state.settings.autoHidePlayerControls,
+                onAutoHidePlayerControls,
             )
         }
         SettingsSection(

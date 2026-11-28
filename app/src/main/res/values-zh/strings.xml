@@ -657,6 +657,7 @@
     <string name="native_assign_incident">指派事件</string>
     <string name="native_at_a_glance">一览</string>
     <string name="native_audio">音频：%1$s</string>
+    <string name="native_auto_hide_player_control">自动隐藏播放器控制</string>
     <string name="native_automatic">自动</string>
     <string name="native_automatic_works_best_for_most_people">自动对大多数人效果最好</string>
     <string name="native_automatically_bring_important_activity_forward">自动将重要动态前置</string>

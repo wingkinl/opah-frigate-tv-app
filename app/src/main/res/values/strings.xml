@@ -657,6 +657,7 @@ Check that Android System WebView is enabled in TV settings</string>
     <string name="native_assign_incident">Assign incident</string>
     <string name="native_at_a_glance">At a glance</string>
     <string name="native_audio">Audio: %1$s</string>
+    <string name="native_auto_hide_player_control">Auto hide player control</string>
     <string name="native_automatic">Automatic</string>
     <string name="native_automatic_works_best_for_most_people">Automatic works best for most people</string>
     <string name="native_automatically_bring_important_activity_forward">Automatically bring important activity forward</string>

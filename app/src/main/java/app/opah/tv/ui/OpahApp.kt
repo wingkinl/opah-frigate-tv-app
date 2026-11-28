@@ -1015,6 +1015,7 @@ fun OpahApp(
                                     onStartMuted = viewModel::updateStartLiveMuted,
                                     onPlaybackDetails = viewModel::updateDiagnosticsEnabled,
                                     onAutoMarkReviewed = viewModel::updateAutoMarkReviewedAfterPlayback,
+                                    onAutoHidePlayerControls = viewModel::updateAutoHidePlayerControls,
                                     onTestCamera = {
                                         settingsPageName = SettingsPage.PLAYBACK_TEST.name
                                     },

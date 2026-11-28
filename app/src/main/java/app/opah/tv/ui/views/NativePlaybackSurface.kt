@@ -22,6 +22,7 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextClock
 import android.widget.TextView
+import androidx.annotation.StringRes
 import androidx.activity.ComponentActivity
 import androidx.core.view.isEmpty
 import androidx.core.view.isNotEmpty
@@ -203,6 +204,7 @@ internal class NativePlaybackSurface(
     private val preferRtpTcp: Boolean,
     startMuted: Boolean,
     private val diagnosticsEnabled: Boolean = false,
+    private val autoHidePlayerControls: Boolean = true,
     private val liveDiagnostics: NativeLivePlaybackDiagnostics? = null,
     initialControls: List<NativePlaybackControl> = emptyList(),
     initialActionMessage: String? = null,
@@ -259,6 +261,21 @@ internal class NativePlaybackSurface(
         maxLines = 2
         text = request.detail ?: activity.getString(if (request.kind == PlaybackKind.LIVE) R.string.playback_context_live else R.string.playback_context_recording)
         setShadowLayer(5f, 0f, 2f, Color.BLACK)
+    }
+
+    /**
+     * Sets the status line text and makes sure the line is visible. The line is hidden only
+     * while live playback is playing (see the STATE_READY branch below), where the red ● 直播
+     * badge already says it; every other status message must be visible.
+     */
+    private fun setStatusText(text: String) {
+        status.text = text
+        status.visibility = View.VISIBLE
+    }
+
+    private fun setStatusText(@StringRes resId: Int) {
+        status.setText(resId)
+        status.visibility = View.VISIBLE
     }
     /** Stage 2 live top chips: red LIVE badge beside the camera name. */
     private val liveBadge = TextView(activity).apply {
@@ -1395,7 +1412,7 @@ internal class NativePlaybackSurface(
         }
     }
 
-    private fun canHideChrome(): Boolean = !closed && !request.compatibilityTest &&
+    private fun canHideChrome(): Boolean = autoHidePlayerControls && !closed && !request.compatibilityTest &&
         !pictureInPictureActive && !interactionOverlayOpen && !moreExpanded && !diagnosticsVisible && !setupRecoveryVisible &&
         heldKeys.isEmpty() && revealKey == null && selectTarget == null && !feedbackPending &&
         !eventRail.hasFocus() &&
@@ -1403,7 +1420,7 @@ internal class NativePlaybackSurface(
 
     private fun startDirectPlayback() {
         retry.visibility = View.GONE
-        status.setText(R.string.native_playback_starting)
+        setStatusText(R.string.native_playback_starting)
         runCatching {
             when (request.kind) {
                 PlaybackKind.LIVE -> {
@@ -1436,7 +1453,7 @@ internal class NativePlaybackSurface(
             }
         }.onSuccess(::attachPlayer).onFailure {
             releaseDirectPlayback()
-            status.setText(R.string.native_playback_start_failed)
+            setStatusText(R.string.native_playback_start_failed)
         }
     }
 
@@ -1455,7 +1472,7 @@ internal class NativePlaybackSurface(
             diagnosticsVisible = false
         }
         recoverySizeOnly = reason == app.opah.tv.playback.HttpsLiveFailure.VIDEO_SIZE
-        status.setText(when (reason) {
+        setStatusText(when (reason) {
             app.opah.tv.playback.HttpsLiveFailure.ACCESS_CHANGED -> R.string.native_live_access_changed
             app.opah.tv.playback.HttpsLiveFailure.LOCAL_UNAVAILABLE -> R.string.native_local_live_unavailable
             app.opah.tv.playback.HttpsLiveFailure.VIDEO_SIZE -> R.string.native_live_video_size_unsupported
@@ -1479,7 +1496,7 @@ internal class NativePlaybackSurface(
                     showHttpsFailure(app.opah.tv.playback.HttpsLiveFailure.ACCESS_CHANGED)
                     return@repeatOnLifecycle
                 }
-                status.setText(R.string.native_https_connecting)
+                setStatusText(R.string.native_https_connecting)
                 val live = try { prepareHttpLive(request) }
                 catch (cancelled: CancellationException) { throw cancelled }
                 catch (_: app.opah.tv.playback.LocalLiveUnavailableException) {
@@ -1558,7 +1575,7 @@ internal class NativePlaybackSurface(
     }
 
     private fun startDocumentationPlayback() {
-        status.text = request.detail ?: activity.getString(if (request.kind == PlaybackKind.LIVE) R.string.playback_context_live else R.string.playback_context_recording)
+        setStatusText(request.detail ?: activity.getString(if (request.kind == PlaybackKind.LIVE) R.string.playback_context_live else R.string.playback_context_recording))
         if (request.kind == PlaybackKind.LIVE) {
             pictureInPictureReady = true
             pictureInPicture.isEnabled = true
@@ -1579,11 +1596,11 @@ internal class NativePlaybackSurface(
                 lastAttemptLabel = null
                 lastPlayerError = null
                 lastHttpsFailure = null
-                status.text = if (request.compatibilityTest) {
+                setStatusText(if (request.compatibilityTest) {
                     activity.getString(R.string.native_playback_checking_compat)
                 } else {
                     activity.getString(R.string.playback_state_finding_stream)
-                }
+                })
                 val target = PlayerViewMedia3VideoOutputTarget(
                     playerView = playerView,
                     onAttached = { attached -> attachPlayer(attached) },
@@ -1601,7 +1618,7 @@ internal class NativePlaybackSurface(
                     throw cancelled
                 } catch (_: Exception) {
                     liveConnectionPreparing = false
-                    status.setText(R.string.native_live_start_failed)
+                    setStatusText(R.string.native_live_start_failed)
                     return@repeatOnLifecycle
                 }
                 try {
@@ -1639,7 +1656,7 @@ internal class NativePlaybackSurface(
                         pictureInPicture.visibility = if (allowPictureInPicture && request.kind == PlaybackKind.LIVE &&
                             !automaticConnectionActive) View.VISIBLE else View.GONE
                         if (automaticConnectionActive) { pictureInPictureReady = false; pictureInPicture.isEnabled = false }
-                        status.text = when (state) {
+                        setStatusText(when (state) {
                             is PlaybackCompatibilityState.Attempting -> if (automaticConnectionActive) activity.getString(R.string.native_playback_trying_another_connection) else activity.getString(R.string.native_playback_trying_option)
                             is PlaybackCompatibilityState.Recovering -> activity.getString(R.string.native_playback_trying_next_option)
                             is PlaybackCompatibilityState.Verified,
@@ -1664,7 +1681,7 @@ internal class NativePlaybackSurface(
                             is PlaybackCompatibilityState.ReleasedAwaitingPersistence,
                             -> activity.getString(R.string.native_playback_saving_setting)
                             is PlaybackCompatibilityState.PresentingSnapshot -> activity.getString(R.string.native_playback_confirming_output)
-                        }
+                        })
                         val result = (state as? PlaybackCompatibilityState.Finished)?.result
                         val denied = result?.let(::nativePlaybackAccessDenied) == true
                         if (result != null && automaticRecoveryUsed) recoverySizeOnly = nativePlaybackSizeRejected(result)
@@ -1706,17 +1723,22 @@ internal class NativePlaybackSurface(
                 updatePlayPauseControl(attached.isPlaying)
                 when (playbackState) {
                     Player.STATE_IDLE -> Unit
-                    Player.STATE_BUFFERING -> status.setText(R.string.native_playback_loading)
+                    Player.STATE_BUFFERING -> setStatusText(R.string.native_playback_loading)
                     Player.STATE_READY -> if (!request.compatibilityTest) {
-                        status.text = request.detail ?: activity.getString(if (request.kind == PlaybackKind.LIVE) R.string.playback_context_live else R.string.playback_context_recording)
                         if (request.kind == PlaybackKind.LIVE) {
+                            // Live and playing: the red ● 直播 badge already says it, so hide
+                            // the redundant second status line. setStatusText() shows it again
+                            // whenever a new message (buffering, error, finished) is set.
+                            status.visibility = View.GONE
                             pictureInPictureReady = !automaticConnectionActive
                             pictureInPicture.isEnabled = !automaticConnectionActive
                             pictureInPicture.alpha = 1f
+                        } else {
+                            setStatusText(request.detail ?: activity.getString(R.string.playback_context_recording))
                         }
                     }
                     Player.STATE_ENDED -> {
-                        status.setText(R.string.native_playback_finished)
+                        setStatusText(R.string.native_playback_finished)
                         showChrome(requestFocus = false)
                         if (!playbackEndedReported) {
                             playbackEndedReported = true
@@ -1737,7 +1759,7 @@ internal class NativePlaybackSurface(
                 lastPlayerError = error.message?.take(400) ?: error.toString().take(400)
                 // The coordinator owns live failure/recovery text after its bounded ladder.
                 val failure = DefaultMedia3PlaybackFailureClassifier.classify(error)
-                if (!coordinatorOwned) status.setText(when {
+                if (!coordinatorOwned) setStatusText(when {
                     failure.diagnosticCode.isMissingRtspSetup -> nativeMissingSetupMessage(failure.diagnosticCode)
                     failure.category == FailureCategory.UNSUPPORTED_VIDEO_SIZE -> R.string.native_live_video_size_unsupported
                     else -> R.string.native_playback_failed
@@ -1793,7 +1815,7 @@ internal class NativePlaybackSurface(
         val active = player ?: return
         val duration = active.duration.takeIf { it > 0L }
         if (!active.isCurrentMediaItemSeekable || duration == null) {
-            status.setText(R.string.native_playback_seek_unavailable)
+            setStatusText(R.string.native_playback_seek_unavailable)
             showChrome(requestFocus = false)
             return
         }
@@ -2039,7 +2061,7 @@ internal class NativePlaybackSurface(
         )
         if (!entered) {
             setPictureInPictureActive(false)
-            status.setText(R.string.native_picture_in_picture_unavailable)
+            setStatusText(R.string.native_picture_in_picture_unavailable)
         }
     }
 }

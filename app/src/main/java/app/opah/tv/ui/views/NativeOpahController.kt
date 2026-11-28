@@ -2844,6 +2844,9 @@ internal class NativeOpahController(
             add(toggle("playback:reviewed", activity.getString(R.string.native_mark_activity_reviewed_after_playback), state.settings.autoMarkReviewedAfterPlayback) {
                 viewModel.updateAutoMarkReviewedAfterPlayback(!state.settings.autoMarkReviewedAfterPlayback)
             })
+            add(toggle("playback:autohide", activity.getString(R.string.native_auto_hide_player_control), state.settings.autoHidePlayerControls) {
+                viewModel.updateAutoHidePlayerControls(!state.settings.autoHidePlayerControls)
+            })
             add(section("playback:tools", activity.getString(R.string.native_camera_tools)))
             add(
                 action(
@@ -4103,6 +4106,7 @@ internal class NativeOpahController(
             preferRtpTcp = state.settings.preferRtpTcp,
             startMuted = state.settings.startLiveMuted,
             diagnosticsEnabled = state.settings.diagnosticsEnabled,
+            autoHidePlayerControls = state.settings.autoHidePlayerControls,
             liveDiagnostics = livePlaybackDiagnostics(state, request),
             initialControls = controls,
             initialActionMessage = actionMessage,
@@ -4967,9 +4971,22 @@ internal class NativeOpahController(
 
     private fun settingsPageValue(page: SettingsPage, state: Phase0UiState): String = when (page) {
         SettingsPage.UPDATE -> if (state.appUpdate.updateAvailable) activity.getString(R.string.native_update_ready) else displayedVersionName()
-        SettingsPage.APPEARANCE -> state.settings.appearanceMode.name.humanize()
-        SettingsPage.LANGUAGE -> state.settings.languagePreference.name.humanize()
-        SettingsPage.PLAYBACK -> state.settings.streamPreference.name.humanize()
+        SettingsPage.APPEARANCE -> when (state.settings.appearanceMode) {
+            AppearanceMode.SYSTEM -> activity.getString(R.string.native_appearance_mode_system)
+            AppearanceMode.DARK -> activity.getString(R.string.native_appearance_mode_dark)
+            AppearanceMode.LIGHT -> activity.getString(R.string.native_appearance_mode_light)
+            AppearanceMode.CUSTOM -> activity.getString(R.string.native_custom)
+        }
+        SettingsPage.LANGUAGE -> when (state.settings.languagePreference) {
+            LanguagePreference.SYSTEM -> activity.getString(R.string.native_language_system)
+            LanguagePreference.ENGLISH -> activity.getString(R.string.native_language_english)
+            LanguagePreference.CHINESE -> activity.getString(R.string.native_language_chinese)
+        }
+        SettingsPage.PLAYBACK -> when (state.settings.streamPreference) {
+            StreamPreference.AUTOMATIC -> activity.getString(R.string.home_stream_automatic)
+            StreamPreference.MAIN -> activity.getString(R.string.home_stream_main)
+            StreamPreference.LOW_BANDWIDTH -> activity.getString(R.string.home_stream_low_bandwidth)
+        }
         SettingsPage.TV_ALERTS -> if (state.tvAlerts.enabled) activity.getString(R.string.native_state_on) else activity.getString(R.string.native_state_off)
         SettingsPage.PRIVACY -> if (state.privacy.pinConfigured) activity.getString(R.string.native_pin_set) else activity.getString(R.string.native_no_pin)
         SettingsPage.STARTUP -> startupTargetLabel(activity, state.settings.startupTarget, state.settings)

@@ -33,6 +33,7 @@ class SettingsRepository(
         context.settingsDataStore.edit { preferences ->
             val updated = transform(decode(preferences))
             preferences[STREAM_PREFERENCE] = updated.streamPreference.name
+            preferences[AUTO_HIDE_PLAYER_CONTROLS] = updated.autoHidePlayerControls
             preferences[PREFER_RTP_TCP] = updated.preferRtpTcp
             preferences[START_LIVE_MUTED] = updated.startLiveMuted
             preferences[DIAGNOSTICS_ENABLED] = updated.diagnosticsEnabled
@@ -72,6 +73,7 @@ class SettingsRepository(
             streamPreference = preferences[STREAM_PREFERENCE]
                 ?.let { runCatching { StreamPreference.valueOf(it) }.getOrNull() }
                 ?: StreamPreference.AUTOMATIC,
+            autoHidePlayerControls = preferences[AUTO_HIDE_PLAYER_CONTROLS] ?: true,
             preferRtpTcp = preferences[PREFER_RTP_TCP] ?: true,
             startLiveMuted = preferences[START_LIVE_MUTED] ?: false,
             diagnosticsEnabled = preferences[DIAGNOSTICS_ENABLED] ?: true,
@@ -202,6 +204,7 @@ class SettingsRepository(
         val STARTUP_TARGET = stringPreferencesKey("startup_target")
         val LAST_VIEWED_TARGET = stringPreferencesKey("last_viewed_target")
         val AUTO_MARK_REVIEWED_AFTER_PLAYBACK = booleanPreferencesKey("auto_mark_reviewed_after_playback")
+        val AUTO_HIDE_PLAYER_CONTROLS = booleanPreferencesKey("auto_hide_player_controls")
         val RECENT_ACTIVITY_SEARCHES = stringPreferencesKey("recent_activity_searches")
     }
 }

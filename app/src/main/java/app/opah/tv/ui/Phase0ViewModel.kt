@@ -3485,6 +3485,9 @@ class Phase0ViewModel private constructor(
     fun updateStreamPreference(preference: StreamPreference) =
         updateSettings { it.copy(streamPreference = preference) }
 
+    fun updateAutoHidePlayerControls(enabled: Boolean) =
+        updateSettings { it.copy(autoHidePlayerControls = enabled) }
+
     fun updatePreferRtpTcp(enabled: Boolean) = updateSettings { it.copy(preferRtpTcp = enabled) }
 
     internal fun automaticLiveRecoveryEnabled(): Boolean = _state.value.let { current ->
