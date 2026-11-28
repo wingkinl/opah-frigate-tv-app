@@ -1630,7 +1630,7 @@ internal class NativePlaybackSurface(
                                 lastAttemptLabel = nativeCompatibilityChoiceLabel(activity, state.attempt.candidate)
                             is PlaybackCompatibilityState.Recovering -> {
                                 lastAttemptLabel = nativeCompatibilityChoiceLabel(activity, state.candidate)
-                                lastCompatibilityFailure = playbackFailureSummary(activity, state.failure)
+                                lastCompatibilityFailure = playbackFailureSummary(state.failure)
                             }
                             is PlaybackCompatibilityState.Finished ->
                                 lastCompatibilityFailure = playbackFailureSummary(activity, state.result)
@@ -2149,7 +2149,7 @@ private fun playbackFailureSummary(context: Context, result: PlaybackResult): St
         is PlaybackResult.Blocked -> result.failure
         else -> null
     }
-    if (classified != null) return playbackFailureSummary(context, classified)
+    if (classified != null) return playbackFailureSummary(classified)
     return when (result) {
         is PlaybackResult.Failed -> context.getString(R.string.native_playback_failure_failed, playbackTerminalCauseLabel(context, result.cause))
         is PlaybackResult.DegradedSnapshot -> context.getString(R.string.native_playback_failure_degraded, playbackTerminalCauseLabel(context, result.cause))
