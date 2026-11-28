@@ -77,6 +77,7 @@ internal class NativeListAdapter(
     private val onThumbnailRequested: (NativeRowModel, ImageView) -> Unit = { _, _ -> },
     private val compact: Boolean = false,
     private val focusInformationRows: Boolean = false,
+    private val liquidGlassRows: Boolean = false,
     private val showCurrentItemMarker: Boolean = false,
 ) : ListAdapter<NativeRowModel, RecyclerView.ViewHolder>(DiffCallback) {
     private val viewIds = mutableMapOf<String, Int>()
@@ -181,6 +182,7 @@ internal class NativeListAdapter(
                 onAdjust = onAdjust,
                 onThumbnailRequested = onThumbnailRequested,
                 compact = compact,
+                liquidGlassRows = liquidGlassRows,
             )
         }
         if (holder is RowHolder) holder.showSelection(item, showCurrentItemMarker, item.key == currentItemKey)
@@ -339,6 +341,7 @@ internal class NativeListAdapter(
             onAdjust: (String, Int) -> Unit,
             onThumbnailRequested: (NativeRowModel, ImageView) -> Unit,
             compact: Boolean,
+            liquidGlassRows: Boolean,
         ) {
             val palette = NativeTheme.palette
             itemView.minimumHeight = itemView.context.dp(if (compact) 44 else 48)
@@ -346,7 +349,11 @@ internal class NativeListAdapter(
                 itemView.context.dp(10), itemView.context.dp(if (compact) 6 else 7),
                 itemView.context.dp(10), itemView.context.dp(if (compact) 6 else 7),
             )
-            itemView.background = itemView.context.nativeFlatFocusableBackground()
+            itemView.background = if (liquidGlassRows) {
+                itemView.context.nativeLiquidGlassFocusableBackground()
+            } else {
+                itemView.context.nativeFlatFocusableBackground()
+            }
             thumbnail.clipToOutline = true
             thumbnail.background = itemView.context.nativeFlatThumbnailBackground()
             val thumbnailWidth = itemView.context.dp(if (compact) 96 else 112)
@@ -407,7 +414,11 @@ internal class NativeListAdapter(
                 affordance.isFocusable = item.enabled
                 affordance.isClickable = item.enabled
                 affordance.isEnabled = item.enabled
-                affordance.background = itemView.context.nativeFlatFocusableBackground()
+                affordance.background = if (liquidGlassRows) {
+                    itemView.context.nativeLiquidGlassFocusableBackground()
+                } else {
+                    itemView.context.nativeFlatFocusableBackground()
+                }
                 affordance.setPadding(
                     itemView.context.dp(10),
                     itemView.context.dp(5),

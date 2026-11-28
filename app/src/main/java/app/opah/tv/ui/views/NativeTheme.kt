@@ -305,6 +305,29 @@ internal fun Context.nativeLiquidGlassBackground(): Drawable = GradientDrawable(
     setStroke(dp(1), 0x66FFFFFF)
 }
 
+/**
+ * Liquid-glass focusable row background for the Settings UI: the translucent
+ * liquid-glass fill at rest, with the same 3dp orange focus ring as the flat
+ * version when focused. Each state gets a fresh drawable so the stroke
+ * mutation does not leak between states.
+ */
+internal fun Context.nativeLiquidGlassFocusableBackground(): StateListDrawable = StateListDrawable().apply {
+    addState(intArrayOf(android.R.attr.state_pressed), nativeLiquidGlassBackground())
+    addState(
+        intArrayOf(android.R.attr.state_focused),
+        (nativeLiquidGlassBackground() as GradientDrawable).also {
+            it.setStroke(dp(3), NativeTheme.palette.focus)
+        },
+    )
+    addState(
+        intArrayOf(android.R.attr.state_selected),
+        (nativeLiquidGlassBackground() as GradientDrawable).also {
+            it.setStroke(dp(1), NativeTheme.palette.focus)
+        },
+    )
+    addState(intArrayOf(), nativeLiquidGlassBackground())
+}
+
 /** Bottom scrim for hero tiles: title text stays readable over bright video. */
 internal fun Context.nativeHeroScrimBackground(): Drawable = GradientDrawable(
     GradientDrawable.Orientation.TOP_BOTTOM,

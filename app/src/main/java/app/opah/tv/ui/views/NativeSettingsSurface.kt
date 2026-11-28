@@ -105,6 +105,7 @@ internal class NativeSettingsSurface(
     private val categoryAdapter = NativeListAdapter(
         onActivate = onActivate,
         compact = true,
+        liquidGlassRows = true,
         onFocused = { key, view ->
             preferDetailFocus = false
             if (enterCategoryKey != key) enterCategoryKey = null
@@ -115,6 +116,7 @@ internal class NativeSettingsSurface(
         onActivate = onActivate,
         onAdjust = onAdjust,
         focusInformationRows = true,
+        liquidGlassRows = true,
         onFocused = { key, view ->
             preferDetailFocus = true
             rememberedDetailKey = key
@@ -155,7 +157,7 @@ internal class NativeSettingsSurface(
                     LinearLayout(activity).apply {
                         tag = "settings:categories-panel"
                         orientation = VERTICAL
-                        background = activity.nativeGlassPanelBackground()
+                        background = activity.nativeLiquidGlassBackground()
                         setPadding(activity.dp(4), activity.dp(4), activity.dp(4), activity.dp(4))
                         addView(categoryList, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
                     },
@@ -165,7 +167,7 @@ internal class NativeSettingsSurface(
                     LinearLayout(activity).apply {
                         tag = "settings:detail-panel"
                         orientation = VERTICAL
-                        background = activity.nativeGlassPanelBackground(strong = true)
+                        background = activity.nativeLiquidGlassBackground()
                         setPadding(activity.dp(12), activity.dp(10), activity.dp(12), activity.dp(8))
                         addView(title)
                         addView(subtitle, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
@@ -300,8 +302,8 @@ internal class NativeSettingsSurface(
 
     fun refreshTheme() {
         findViewWithTag<TextView>("settings:heading")?.setTextColor(NativeTheme.palette.text)
-        findViewWithTag<View>("settings:categories-panel")?.background = activity.nativeGlassPanelBackground()
-        findViewWithTag<View>("settings:detail-panel")?.background = activity.nativeGlassPanelBackground(strong = true)
+        findViewWithTag<View>("settings:categories-panel")?.background = activity.nativeLiquidGlassBackground()
+        findViewWithTag<View>("settings:detail-panel")?.background = activity.nativeLiquidGlassBackground()
         title.setTextColor(NativeTheme.palette.text)
         subtitle.setTextColor(NativeTheme.palette.secondaryText)
         detailScrollGuide.setTextColor(NativeTheme.palette.secondaryText)

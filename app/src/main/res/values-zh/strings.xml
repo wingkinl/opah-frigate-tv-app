@@ -840,6 +840,7 @@
     <string name="native_download">下载</string>
     <string name="native_download_in_progress">正在下载</string>
     <string name="native_download_update">下载更新</string>
+    <string name="native_downloading_update">正在下载…</string>
     <string name="native_earlier">更早</string>
     <string name="native_earlier_dates">更早的日期</string>
     <string name="native_edit_incident">编辑事件</string>
@@ -1310,8 +1311,12 @@
     <string name="native_up_to_instances">最多 %1$s 个实例</string>
     <string name="native_update">更新</string>
     <string name="native_update_check">更新检查</string>
+    <string name="native_update_check_complete_available">检查完成 • Opah %1$s 可用</string>
+    <string name="native_update_check_complete_up_to_date">检查完成 • Opah 已是最新版本</string>
     <string name="native_update_check_finished">更新检查已完成</string>
+    <string name="native_update_checking_for_update">正在检查更新…</string>
     <string name="native_update_ready">更新已就绪</string>
+    <string name="native_update_verify_failed">Opah 无法验证更新</string>
     <string name="native_updating_activity">正在更新动态</string>
     <string name="native_updating_incidents">正在更新事件</string>
     <string name="native_updating_recording">正在更新录像</string>

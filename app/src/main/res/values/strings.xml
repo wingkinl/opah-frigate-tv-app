@@ -840,6 +840,7 @@ Check that Android System WebView is enabled in TV settings</string>
     <string name="native_download">Download</string>
     <string name="native_download_in_progress">Download in progress</string>
     <string name="native_download_update">Download update</string>
+    <string name="native_downloading_update">Downloading…</string>
     <string name="native_earlier">Earlier</string>
     <string name="native_earlier_dates">Earlier dates</string>
     <string name="native_edit_incident">Edit incident</string>
@@ -1310,8 +1311,12 @@ Check that Android System WebView is enabled in TV settings</string>
     <string name="native_up_to_instances">up to %1$s instances</string>
     <string name="native_update">Update</string>
     <string name="native_update_check">Update check</string>
+    <string name="native_update_check_complete_available">Check complete • Opah %1$s is available</string>
+    <string name="native_update_check_complete_up_to_date">Check complete • Opah is up to date</string>
     <string name="native_update_check_finished">Update check finished</string>
+    <string name="native_update_checking_for_update">Checking for an update…</string>
     <string name="native_update_ready">Update ready</string>
+    <string name="native_update_verify_failed">Opah couldn\'t verify the update</string>
     <string name="native_updating_activity">Updating activity</string>
     <string name="native_updating_incidents">updating Incidents</string>
     <string name="native_updating_recording">Updating recording</string>

@@ -1,6 +1,7 @@
 package app.opah.tv.ui
 
 import android.app.Application
+import android.content.Context
 import android.graphics.Bitmap
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
@@ -369,7 +370,10 @@ internal fun decoderCapacityMayBeInsufficient(
         reportedMaximum != null && requiredInstances > reportedMaximum
     }
 
-internal fun AppUpdateUiState.afterSuccessfulCheck(result: AppUpdateCheckResult): AppUpdateUiState =
+internal fun AppUpdateUiState.afterSuccessfulCheck(
+    result: AppUpdateCheckResult,
+    context: Context,
+): AppUpdateUiState =
     AppUpdateUiState(
         checking = false,
         checkedOnce = true,
@@ -387,8 +391,11 @@ internal fun AppUpdateUiState.afterSuccessfulCheck(result: AppUpdateCheckResult)
                 availableRelease?.buildNumber == result.latestRelease.buildNumber
         },
         statusMessage = when (result.availability) {
-            AppUpdateAvailability.UPDATE_AVAILABLE -> "Check complete • Opah ${result.latestRelease.version.canonical} is available"
-            AppUpdateAvailability.UP_TO_DATE -> "Check complete • Opah is up to date"
+            AppUpdateAvailability.UPDATE_AVAILABLE -> context.getString(
+                R.string.native_update_check_complete_available,
+                result.latestRelease.version.canonical,
+            )
+            AppUpdateAvailability.UP_TO_DATE -> context.getString(R.string.native_update_check_complete_up_to_date)
         },
     )
 
@@ -817,7 +824,7 @@ class Phase0ViewModel private constructor(
             it.copy(
                 appUpdate = it.appUpdate.copy(
                     checking = true,
-                    statusMessage = "Checking for an update…",
+                    statusMessage = getApplication<Application>().getString(R.string.native_update_checking_for_update),
                     errorMessage = null,
                 ),
             )
@@ -826,7 +833,7 @@ class Phase0ViewModel private constructor(
             try {
                 val result = appUpdateRepository.check(forceRefresh)
                 _state.update { current ->
-                    current.copy(appUpdate = current.appUpdate.afterSuccessfulCheck(result))
+                    current.copy(appUpdate = current.appUpdate.afterSuccessfulCheck(result, getApplication<Application>()))
                 }
             } catch (error: Throwable) {
                 if (error is CancellationException) throw error
@@ -898,7 +905,7 @@ class Phase0ViewModel private constructor(
                                 downloading = false,
                                 preparedApkPath = null,
                                 errorMessage = (error as? app.opah.tv.data.update.AppUpdateException)?.message
-                                    ?: "Opah couldn't verify the update",
+                                    ?: getApplication<Application>().getString(R.string.native_update_verify_failed),
                             ),
                         )
                     }

@@ -2574,11 +2574,19 @@ internal class NativeOpahController(
                 add(info("update:available", activity.getString(R.string.native_version, update.latestVersion ?: activity.getString(R.string.native_available_2)), update.releaseNotes))
                 when {
                     update.preparedApkPath != null -> add(
-                        action("update:install", activity.getString(R.string.native_install_update), value = activity.getString(R.string.native_open_installer)) {
+                        action("update:download", activity.getString(R.string.native_install_update), value = activity.getString(R.string.native_open_installer)) {
                             actions.onInstallUpdate(update.preparedApkPath)
                         },
                     )
-                    update.downloading -> add(info("update:downloading", activity.getString(R.string.native_preparing_update), activity.getString(R.string.native_download_in_progress)))
+                    update.downloading -> add(
+                        action("update:download", activity.getString(R.string.native_downloading_update), value = activity.getString(R.string.native_download_in_progress)) {
+                            // The row deliberately stays enabled while a download runs.
+                            // Disabling it (or swapping it for an info row) makes
+                            // Android drop focus from it, and the framework's
+                            // fallback lands on the first item instead of staying
+                            // on this row, so a repeat tap is ignored instead.
+                        },
+                    )
                     else -> add(action("update:download", activity.getString(R.string.native_download_update), value = activity.getString(R.string.native_download)) {
                         viewModel.downloadUpdate()
                     })

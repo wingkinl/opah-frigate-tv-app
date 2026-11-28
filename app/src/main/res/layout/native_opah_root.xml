@@ -7,6 +7,17 @@
     android:clipChildren="false"
     android:clipToPadding="false">
 
+    <!-- Apple TV-style wallpaper: first child of the FrameLayout root, so it
+         draws behind the content host and the nav rail. The live video is
+         opaque while playing, so the wallpaper is hidden there by design. -->
+    <ImageView
+        android:id="@+id/native_wallpaper"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop"
+        android:src="@drawable/app_wallpaper" />
+
     <FrameLayout
         android:id="@+id/native_content_host"
         android:layout_width="match_parent"
