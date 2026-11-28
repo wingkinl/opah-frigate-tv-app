@@ -76,7 +76,9 @@ private fun semanticColors(selection: Color, highContrast: Boolean) = OpahSemant
     destructive = if (highContrast) Color(0xFFFF5C64) else Color(0xFFE5484D),
     success = if (highContrast) Color(0xFF6EE7B7) else Color(0xFF55C59A),
     selection = selection,
-    focus = Color(0xFFFF7048),
+    // Build 28: no orange focus ring (near-white focus border/glow; the
+    // native UI uses the full white-plate + dark-text treatment).
+    focus = Color(0xFFF5F5F7),
 )
 
 private fun customColorScheme(colors: CustomThemeColors) = ThemeColorPolicy.sanitize(colors).let { safe ->

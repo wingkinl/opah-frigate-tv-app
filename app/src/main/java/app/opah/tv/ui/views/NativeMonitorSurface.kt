@@ -527,7 +527,9 @@ internal class NativeMonitorSurface(
         tag = "monitor:control:$label"
         textSize = 15f
         gravity = Gravity.CENTER
-        setTextColor(Color.WHITE)
+        // Build 28: a focused button is a white plate, so its label and
+        // icon must turn dark with it (stateful colours/tint).
+        setTextColor(nativeFocusAwareTextColors(Color.WHITE))
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
         includeFontPadding = false
@@ -537,7 +539,7 @@ internal class NativeMonitorSurface(
         iconRes?.let { resource ->
             setCompoundDrawablesRelativeWithIntrinsicBounds(resource, 0, 0, 0)
             compoundDrawablePadding = activity.dp(5)
-            compoundDrawablesRelative.forEach { drawable -> drawable?.setTint(Color.WHITE) }
+            compoundDrawableTintList = nativeFocusAwareTintList(Color.WHITE)
         }
         setPadding(activity.dp(10), activity.dp(5), activity.dp(10), activity.dp(5))
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, activity.dp(40)).apply {

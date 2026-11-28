@@ -4734,16 +4734,25 @@ internal class NativeOpahController(
                 id = View.generateViewId()
                 gravity = Gravity.CENTER
                 textSize = 16f
-                setTextColor(NativeTheme.palette.text)
+                // Build 28: the focused rail item is a white plate, so its
+                // label must turn dark with it (stateful colours). The icon
+                // tint is re-applied focus-aware in
+                // updateNavigationAppearance; this listener forces that
+                // refresh whenever focus moves.
+                setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
                 background = activity.nativeFlatFocusableBackground()
                 isFocusable = true
                 isClickable = true
                 contentDescription = activity.getString(destination.labelRes)
                 setCompoundDrawablesRelativeWithIntrinsicBounds(destination.iconRes, 0, 0, 0)
+                compoundDrawableTintList = nativeFocusAwareTintList(NativeTheme.palette.glassText)
                 compoundDrawablePadding = activity.dp(14)
                 setPadding(activity.dp(11), activity.dp(8), activity.dp(11), activity.dp(8))
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, activity.dp(50)).apply {
                     bottomMargin = activity.dp(6)
+                }
+                onFocusChangeListener = View.OnFocusChangeListener { _, _ ->
+                    updateNavigationAppearance(root.navigationOpen, force = true)
                 }
                 setOnClickListener {
                     root.closeNavigation(restoreContentFocus = true)
@@ -4762,16 +4771,20 @@ internal class NativeOpahController(
             id = View.generateViewId()
             gravity = Gravity.CENTER
             textSize = 16f
-            setTextColor(NativeTheme.palette.text)
+            setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
             background = activity.nativeFlatFocusableBackground()
             isFocusable = true
             isClickable = true
             contentDescription = activity.getString(R.string.native_exit_opah)
             setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_chevron_left, 0, 0, 0)
+            compoundDrawableTintList = nativeFocusAwareTintList(NativeTheme.palette.glassText)
             compoundDrawablePadding = activity.dp(14)
             setPadding(activity.dp(11), activity.dp(8), activity.dp(11), activity.dp(8))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, activity.dp(50)).apply {
                 bottomMargin = activity.dp(6)
+            }
+            onFocusChangeListener = View.OnFocusChangeListener { _, _ ->
+                updateNavigationAppearance(root.navigationOpen, force = true)
             }
             setOnClickListener { actions.onExitRequested() }
         }
@@ -4798,13 +4811,15 @@ internal class NativeOpahController(
         navigationAppearanceKey = null
         applyWallpaperMode(currentState.settings.wallpaperMode)
         navViews.values.forEach { view ->
-            view.setTextColor(NativeTheme.palette.glassText)
+            // Stateful colours: the label flips to dark on the white focus
+            // plate and back on the frosted rail.
+            view.setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
             // The overlay focusable fills are aerial Fill / FillStrong now,
             // so glass text reads on them in every appearance mode.
             view.background = activity.nativeFlatOverlayFocusableBackground()
         }
         navigationItems.findViewWithTag<TextView>("native:exit")?.let { exit ->
-            exit.setTextColor(NativeTheme.palette.glassText)
+            exit.setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
             exit.background = activity.nativeFlatOverlayFocusableBackground()
         }
     }
@@ -4906,12 +4921,12 @@ internal class NativeOpahController(
         root.setSelectedNavigationView(navViews[route.destination])
     }
 
-    private fun updateNavigationAppearance(open: Boolean) {
+    private fun updateNavigationAppearance(open: Boolean, force: Boolean = false) {
         val activityCount = currentState.review.counts.unreviewedAlerts
         val activityChecking = currentState.review.countsLoading && !currentState.review.loadedOnce
         val camerasReady = currentState.activeProfile != null && currentState.snapshot != null
         val appearanceKey = "$open:$camerasReady:$activityCount:$activityChecking:${currentState.appUpdate.updateAvailable}:${NativeTheme.palette.hashCode()}"
-        if (navigationAppearanceKey == appearanceKey) return
+        if (!force && navigationAppearanceKey == appearanceKey) return
         navigationAppearanceKey = appearanceKey
         val countLabel = when {
             activityChecking -> "…"
@@ -4924,11 +4939,18 @@ internal class NativeOpahController(
             view.alpha = if (view.isEnabled) 1f else 0.45f
             view.text = if (open) activity.getString(destination.labelRes) else ""
             view.gravity = if (open) Gravity.CENTER_VERTICAL or Gravity.START else Gravity.CENTER
+            // Build 28: the focused rail item is a white plate, so its icon
+            // must turn dark with it — in both rail states. The open-state
+            // icon is a compound drawable and the closed-state icon is the
+            // foreground, so both are re-tinted here from hasFocus(); the
+            // label flips via its stateful colours, and the focus listener
+            // in buildNavigation forces this refresh on focus change.
+            val iconTint = if (view.hasFocus()) NativeTheme.palette.onFocus else NativeTheme.palette.glassText
             val icon = activity.nativeNavigationIcon(
                 iconRes = destination.iconRes,
                 badgeText = countLabel.takeIf { destination == NativeDestination.ACTIVITY }.orEmpty(),
                 centerDot = destination == NativeDestination.SETTINGS && currentState.appUpdate.updateAvailable,
-                tint = NativeTheme.palette.glassText,
+                tint = iconTint,
             )
             if (open) {
                 view.foreground = null
@@ -4959,12 +4981,14 @@ internal class NativeOpahController(
         navigationItems.findViewWithTag<TextView>("native:exit")?.let { exit ->
             exit.text = if (open) activity.getString(R.string.native_exit_opah) else ""
             exit.gravity = if (open) Gravity.CENTER_VERTICAL or Gravity.START else Gravity.CENTER
+            // Same focus-aware icon tint as the rail items above.
+            val exitIconTint = if (exit.hasFocus()) NativeTheme.palette.onFocus else NativeTheme.palette.glassText
             if (open) {
                 exit.foreground = null
                 exit.setCompoundDrawablesRelativeWithIntrinsicBounds(
                     activity.nativeNavigationIcon(
                         R.drawable.ic_chevron_left,
-                        tint = NativeTheme.palette.glassText,
+                        tint = exitIconTint,
                     ),
                     null,
                     null,
@@ -4975,7 +4999,7 @@ internal class NativeOpahController(
                 exit.foregroundGravity = Gravity.CENTER
                 exit.foreground = activity.nativeNavigationIcon(
                     R.drawable.ic_chevron_left,
-                    tint = NativeTheme.palette.glassText,
+                    tint = exitIconTint,
                 )
             }
             exit.compoundDrawablePadding = activity.dp(if (open) 12 else 0)
@@ -5250,7 +5274,9 @@ internal class NativeOpahController(
         ): TextView = TextView(activity).apply {
             textSize = 15f
             gravity = Gravity.CENTER_VERTICAL
-            setTextColor(NativeTheme.palette.text)
+            // Build 28: a focused row is a white plate, so its label must
+            // turn dark with it (stateful colours).
+            setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.text))
             background = activity.nativeFlatFocusableBackground()
             isFocusable = true
             isClickable = true
@@ -5915,7 +5941,9 @@ internal class NativeOpahController(
         text = label
         textSize = 14f
         gravity = Gravity.CENTER
-        setTextColor(NativeTheme.palette.text)
+        // Build 28: a focused button is a white plate, so its label must
+        // turn dark with it (stateful colours).
+        setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.text))
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
         includeFontPadding = false

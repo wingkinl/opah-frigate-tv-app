@@ -300,7 +300,8 @@ internal fun FocusableSurface(
                     else -> 1.dp.toPx()
                 }
                 if (visiblyFocused) {
-                    // Soft orange glow: two translucent strokes inside the bounds.
+                    // Soft white glow: two translucent strokes inside the bounds.
+                    // Build 28: the orange focus glow is gone.
                     val outerGlowWidth = 8.dp.toPx()
                     drawRoundRect(
                         color = focusedBorderColor.copy(alpha = 0.16f),

@@ -244,7 +244,7 @@ internal class NativeAppearanceSurface(
     fun refreshTheme() {
         labels.forEach { it.setTextColor(NativeTheme.palette.glassText) }
         listOf(reduceMotion, highContrast, reduceTransparency, subtleCorners).forEach {
-            it.setTextColor(NativeTheme.palette.glassText)
+            it.setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
             it.background = activity.nativeFlatFocusableBackground()
             it.contentDescription = it.text.toString().replace("   ", ", ")
         }
@@ -307,7 +307,9 @@ internal class NativeAppearanceSurface(
         minHeight = activity.dp(44)
         maxLines = 2
         setPadding(activity.dp(10), activity.dp(6), activity.dp(10), activity.dp(6))
-        setTextColor(NativeTheme.palette.glassText)
+        // Build 28: the toggle is a white plate when focused, so its label
+        // must turn dark with it (stateful colours, own focused state).
+        setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
         background = activity.nativeFlatFocusableBackground()
         isFocusable = true
         isClickable = true
@@ -400,8 +402,9 @@ internal class NativeAppearanceSurface(
  * and the user's settings screenshot: a focused choice is a near-white plate
  * with near-black text (the focus signal), a selected-but-unfocused choice is
  * a stronger grey fill with a checkmark, and the rest are a quiet grey fill.
- * The orange focus ring is kept as well, so Opah's focus language is
- * unchanged elsewhere.
+ * Build 28: the 3dp orange focus ring is gone — the plate alone marks
+ * focus. The plate comes from the palette so the wallpaper-OFF light-grey
+ * plate applies on a white canvas.
  */
 private class NativeWallpaperChoiceView(context: Context) : LinearLayout(context) {
     private val thumb = ImageView(context).apply {
@@ -440,16 +443,18 @@ private class NativeWallpaperChoiceView(context: Context) : LinearLayout(context
             shape = GradientDrawable.RECTANGLE
             setColor(
                 when {
-                    focused -> 0xFFF5F5F7.toInt() // aerial Focus: near-white plate
-                    selected -> 0x52787880.toInt() // aerial FillStrong: 32% grey
+                    focused -> NativeTheme.palette.focusPlate // aerial Focus plate
+                    selected -> NativeTheme.palette.selectedFill // aerial FillStrong: 32% grey
                     else -> 0x2E787880.toInt() // aerial Fill: 18% grey
                 },
             )
             cornerRadius = context.dp(12).toFloat()
-            if (focused) setStroke(context.dp(3), NativeTheme.palette.focus)
+            // Build 28: no orange ring. The plate's hairline keeps it
+            // distinct on a white wallpaper-OFF canvas.
+            if (focused) setStroke(context.dp(1), 0x33000000)
             else if (selected) setStroke(context.dp(1), NativeTheme.palette.divider)
         }
-        labelView.setTextColor(if (focused) 0xFF1D1D1F.toInt() else NativeTheme.palette.glassText)
+        labelView.setTextColor(if (focused) NativeTheme.palette.onFocus else NativeTheme.palette.glassText)
     }
 
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
@@ -468,6 +473,10 @@ private class NativeThemeSwatchView(context: Context) : LinearLayout(context) {
         setTypeface(typeface, Typeface.BOLD)
         maxLines = 2
         gravity = Gravity.CENTER
+        // Build 28: the swatch is a white plate when focused, so its label
+        // must turn dark with it (stateful colours follow the swatch's
+        // focus via duplicateParentState).
+        duplicateParentState = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
@@ -492,7 +501,7 @@ private class NativeThemeSwatchView(context: Context) : LinearLayout(context) {
 
     fun refreshTheme() {
         background = context.nativeFlatFocusableBackground()
-        labelView.setTextColor(NativeTheme.palette.glassText)
+        labelView.setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
     }
 
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
@@ -508,10 +517,15 @@ private class NativeColorTrackView(context: Context) : LinearLayout(context) {
     private val labelView = TextView(context).apply {
         textSize = 14f
         setTypeface(typeface, Typeface.BOLD)
+        // Build 28: the track is a white plate when focused, so its labels
+        // must turn dark with it (stateful colours follow the track's
+        // focus via duplicateParentState).
+        duplicateParentState = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     private val valueView = TextView(context).apply {
         textSize = 13f
+        duplicateParentState = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
     private val ramp = NativeColorRampView(context)
@@ -548,8 +562,8 @@ private class NativeColorTrackView(context: Context) : LinearLayout(context) {
 
     fun refreshTheme() {
         background = context.nativeFlatFocusableBackground()
-        labelView.setTextColor(NativeTheme.palette.glassText)
-        valueView.setTextColor(NativeTheme.palette.glassSecondaryText)
+        labelView.setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
+        valueView.setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassSecondaryText))
         ramp.invalidate()
     }
 

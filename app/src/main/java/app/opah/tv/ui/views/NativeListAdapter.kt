@@ -13,7 +13,6 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -328,7 +327,12 @@ internal class NativeListAdapter(
             selection.background = GradientDrawable().apply {
                 cornerRadius = itemView.context.dp(2).toFloat()
                 val palette = NativeTheme.palette
-                setColor(if (ColorUtils.calculateContrast(palette.focus, palette.panelSelected) >= 3.0) palette.focus else palette.text)
+                // Current-item edge marker: the readable-on-FillStrong colour
+                // (near-white over a wallpaper, dark over the white
+                // wallpaper-OFF canvas). Build 28: no longer the orange
+                // accent — the marker is a selection cue, not a focus ring,
+                // and orange read as focus.
+                setColor(palette.selectedText)
             }
         }
 
@@ -364,14 +368,19 @@ internal class NativeListAdapter(
                     height = thumbnailHeight
                 }
             }
-            title.setTextColor(palette.glassText)
+            title.setTextColor(nativeFocusAwareTextColors(palette.glassText))
             title.textSize = if (compact) 16f else 17f
             title.maxLines = 2
-            description.setTextColor(palette.glassSecondaryText)
+            description.setTextColor(nativeFocusAwareTextColors(palette.glassSecondaryText))
             description.textSize = if (compact) 12f else 13f
             description.maxLines = if (compact) 1 else 2
-            value.setTextColor(palette.glassSecondaryText)
-            affordance.setTextColor(palette.glassText)
+            value.setTextColor(nativeFocusAwareTextColors(palette.glassSecondaryText))
+            affordance.setTextColor(nativeFocusAwareTextColors(palette.glassText))
+            // Build 28: the focused row is a white plate with dark text, so
+            // the labels must flip with it. The stateful colours above
+            // follow the row's focused state via duplicateParentState — the
+            // row itself (itemView) carries the focus, these labels do not.
+            listOf(title, description, value, affordance).forEach { it.duplicateParentState = true }
             listOf(title, description, value, thumbnail).forEach {
                 it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }

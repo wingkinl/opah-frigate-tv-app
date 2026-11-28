@@ -489,7 +489,9 @@ internal class NativeHomeAssistantSetup(
     }
     private fun button(value: String, action: () -> Unit) = Button(activity).apply {
         text = value; isAllCaps = false; textSize = 14f
-        setTextColor(NativeTheme.palette.text); background = activity.nativeFlatFocusableBackground()
+        // Build 28: a focused button is a white plate, so its label must
+        // turn dark with it (stateful colours).
+        setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.text)); background = activity.nativeFlatFocusableBackground()
         setPadding(activity.dp(10), 0, activity.dp(10), 0)
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, activity.dp(40)).apply { topMargin = activity.dp(4) }
         setOnClickListener { action() }

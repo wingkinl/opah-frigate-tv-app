@@ -88,7 +88,9 @@ internal class NativeMotionSearchSurface(
     private val searchButton = TextView(activity).apply {
         textSize = 14f
         gravity = Gravity.CENTER
-        setTextColor(NativeTheme.palette.glassText)
+        // Build 28: the button is a white plate when focused, so its label
+        // must turn dark with it (stateful colours, own focused state).
+        setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
         setTypeface(typeface, Typeface.BOLD)
         isFocusable = true
         isClickable = true
@@ -261,7 +263,9 @@ internal class NativeMotionSearchSurface(
             button.isEnabled = !next.searching
             button.alpha = if (button.isEnabled) 1f else 0.65f
             button.text = if (index == next.regionIndex) "✓" else ""
-            button.setTextColor(NativeTheme.palette.glassText)
+            // Build 28: the region is a white plate when focused, so the
+            // checkmark must turn dark with it (stateful colours).
+            button.setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
         }
         areaHint.text = activity.getString(R.string.native_motion_selected_area, motionRegionName(activity, next.regionIndex))
         searchButton.setText(if (next.searching) R.string.native_motion_cancel_search else R.string.native_motion_find)
@@ -488,7 +492,9 @@ internal class NativeMotionSearchSurface(
                         tag = tab.key
                         textSize = 14f
                         gravity = Gravity.CENTER
-                        setTextColor(NativeTheme.palette.glassText)
+                        // Build 28: a focused tab is a white plate, so its
+                        // label must turn dark with it (stateful colours).
+                        setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
                         background = activity.nativeFlatFocusableBackground()
                         setPadding(activity.dp(10), activity.dp(5), activity.dp(10), activity.dp(5))
                         setOnClickListener { onActivate(tab.key) }
@@ -524,7 +530,9 @@ internal class NativeMotionSearchSurface(
                         tag = "activity:motion:camera:${camera.name}"
                         textSize = 13f
                         gravity = Gravity.CENTER
-                        setTextColor(NativeTheme.palette.glassText)
+                        // Build 28: a focused chip is a white plate, so its
+                        // label must turn dark with it (stateful colours).
+                        setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
                         background = activity.nativeFlatFocusableBackground()
                         setPadding(activity.dp(11), activity.dp(5), activity.dp(11), activity.dp(5))
                         setOnClickListener { onCamera(camera.name) }

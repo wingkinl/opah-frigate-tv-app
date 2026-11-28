@@ -243,7 +243,9 @@ internal class NativePtzSurface(
         text = label
         textSize = 13f
         gravity = Gravity.CENTER
-        setTextColor(NativeTheme.palette.text)
+        // Build 28: a focused button is a white plate, so its label and
+        // icon must turn dark with it (stateful colours/tint).
+        setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.text))
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
         includeFontPadding = false
@@ -253,7 +255,7 @@ internal class NativePtzSurface(
         iconRes?.let { resource ->
             setCompoundDrawablesRelativeWithIntrinsicBounds(resource, 0, 0, 0)
             compoundDrawablePadding = activity.dp(5)
-            compoundDrawablesRelative.forEach { drawable -> drawable?.setTint(NativeTheme.palette.text) }
+            compoundDrawableTintList = nativeFocusAwareTintList(NativeTheme.palette.text)
         }
         setPadding(activity.dp(10), activity.dp(5), activity.dp(10), activity.dp(5))
         layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, activity.dp(40)).apply {
@@ -268,7 +270,9 @@ internal class NativePtzSurface(
         text = label
         textSize = 14f
         gravity = Gravity.CENTER_VERTICAL
-        setTextColor(NativeTheme.palette.text)
+        // Build 28: a focused row is a white plate, so its label and
+        // chevron must turn dark with it (stateful colours/tint).
+        setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.text))
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
         includeFontPadding = false
@@ -276,7 +280,7 @@ internal class NativePtzSurface(
         isClickable = true
         background = activity.nativeFlatFocusableBackground()
         setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_chevron_right, 0)
-        compoundDrawablesRelative.forEach { drawable -> drawable?.setTint(NativeTheme.palette.secondaryText) }
+        compoundDrawableTintList = nativeFocusAwareTintList(NativeTheme.palette.secondaryText)
         setPadding(activity.dp(10), activity.dp(5), activity.dp(8), activity.dp(5))
         layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, activity.dp(40))
         setOnClickListener { action() }

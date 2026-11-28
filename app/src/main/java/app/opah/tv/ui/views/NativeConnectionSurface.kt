@@ -147,6 +147,9 @@ internal class NativeWelcomeSurface(
             tag = key
             orientation = LinearLayout.VERTICAL
             setPadding(activity.dp(12), activity.dp(8), activity.dp(12), activity.dp(8))
+            // The labels flip to dark when this container is focused (see
+            // label() — the stateful colours follow the parent state).
+            listOf(title, description, value).forEach { it.duplicateParentState = true }
             addView(title)
             addView(description)
             addView(value)
@@ -160,7 +163,14 @@ internal class NativeWelcomeSurface(
 
     private fun label(size: Float, bold: Boolean = false, secondary: Boolean = false) = TextView(activity).apply {
         textSize = size
-        setTextColor(if (secondary) NativeTheme.palette.secondaryText else NativeTheme.palette.text)
+        // Build 28: rows are white plates when focused, so their labels
+        // must turn dark with the row (stateful colours follow the row
+        // container's focus via duplicateParentState, set on the labels in
+        // createRow).
+        setTextColor(
+            if (secondary) nativeFocusAwareTextColors(NativeTheme.palette.secondaryText)
+            else nativeFocusAwareTextColors(NativeTheme.palette.text),
+        )
         if (bold) setTypeface(typeface, Typeface.BOLD)
         includeFontPadding = false
     }

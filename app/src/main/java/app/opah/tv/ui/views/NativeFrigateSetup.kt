@@ -83,8 +83,11 @@ internal class NativeFrigateSetup(context: Context, initial: ConnectionProfile?,
         fun button(name: String, action: () -> Unit) = Button(context).apply {
             text = name; textSize = 14f; minHeight = 0; minimumHeight = 0; isAllCaps = false
             background = context.nativeFlatFocusableBackground()
-            setTextColor(ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
-                intArrayOf(ColorUtils.setAlphaComponent(NativeTheme.palette.text, 100), NativeTheme.palette.text)))
+            // Build 28: a focused button is a white plate, so its label must
+            // turn dark with it — the focused entry comes first so it wins
+            // over the default (a focused button is never disabled).
+            setTextColor(ColorStateList(arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
+                intArrayOf(NativeTheme.palette.onFocus, ColorUtils.setAlphaComponent(NativeTheme.palette.text, 100), NativeTheme.palette.text)))
             setOnClickListener { if (!closed && canManage()) action() }; controls += this
             column.addView(this, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, context.dp(42)))
         }

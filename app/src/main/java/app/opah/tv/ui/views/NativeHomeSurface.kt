@@ -170,7 +170,14 @@ internal class NativeHomeSurface(
     private val heroTitle = TextView(activity).apply {
         textSize = 30f
         setTypeface(typeface, Typeface.BOLD)
-        setTextColor(Color.WHITE)
+        // Build 28: the hero has no focus ring. Focus is a white plate
+        // behind this title (set in the hero focus listener, so it is
+        // always built from the current palette) with dark text; at rest
+        // the title stays white over the scrim. The stateful colours
+        // follow the hero container's focus via duplicateParentState.
+        duplicateParentState = true
+        setTextColor(nativeFocusAwareTextColors(Color.WHITE))
+        setPadding(activity.dp(12), activity.dp(6), activity.dp(12), activity.dp(6))
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
         layoutParams = FrameLayout.LayoutParams(
@@ -183,7 +190,6 @@ internal class NativeHomeSurface(
         tag = "home:hero"
         clipToOutline = true
         background = activity.nativeGlassPanelBackground()
-        foreground = activity.nativeFocusRingForeground()
         isFocusable = true
         isClickable = true
         addView(heroImage)
@@ -192,8 +198,12 @@ internal class NativeHomeSurface(
         addView(heroTitle)
         onFocusChangeListener = View.OnFocusChangeListener { view, focused ->
             // Full-width hero: no focus scale — scaling it would push the title
-            // and LIVE badge off the screen edges. The orange ring still marks focus.
+            // and LIVE badge off the screen edges. Build 28: focus is the
+            // white plate behind the title (with dark text via the title's
+            // stateful colours), not a ring — the plate is built fresh here
+            // so a wallpaper-mode change is never stuck on a stale drawable.
             view.applyNativeFocusMotion(focused, scale = 1f)
+            heroTitle.background = if (focused) activity.nativeFocusPlateBackground() else null
             if (focused) heroTile?.let(::selectTile)
         }
         setOnClickListener { heroTile?.let { tile -> selectTile(tile); onPrimary(tile) } }
@@ -626,7 +636,12 @@ internal class NativeHomeSurface(
                 }
                 val icon = ImageView(activity).apply {
                     layoutParams = FrameLayout.LayoutParams(activity.dp(24), activity.dp(24), Gravity.CENTER)
-                    setImageDrawable(activity.getDrawable(action.iconRes)?.mutate()?.apply { setTint(NativeTheme.palette.glassText) })
+                    setImageDrawable(activity.getDrawable(action.iconRes)?.mutate())
+                    // Build 28: the holder is a white plate when focused, so
+                    // the icon must turn dark with it. The stateful tint
+                    // follows the holder's focus via duplicateParentState.
+                    duplicateParentState = true
+                    imageTintList = nativeFocusAwareTintList(NativeTheme.palette.glassText)
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }
                 holder.addView(icon)
@@ -788,6 +803,9 @@ internal class NativeHomeSurface(
         tag = key
         text = label
         gravity = Gravity.CENTER
+        // Build 28: the button is a white plate when focused, so its label
+        // must turn dark with it (stateful colours, own focused state).
+        setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
         isFocusable = true
         isClickable = true
         background = activity.nativeFlatFocusableBackground()
@@ -887,8 +905,14 @@ internal class NativeHomeSurface(
             itemView.background = itemView.context.nativeFlatFocusableBackground()
             image.background = itemView.context.nativeGlassPanelBackground()
             image.clipToOutline = true
-            title.setTextColor(NativeTheme.palette.glassText)
-            subtitle.setTextColor(NativeTheme.palette.glassSecondaryText)
+            // Build 28: the focused tile is a white plate — the plate shows
+            // behind the title/subtitle below the image, so they must turn
+            // dark with it. Stateful colours follow the tile's focus via
+            // duplicateParentState; the red LIVE badge is unchanged.
+            title.duplicateParentState = true
+            subtitle.duplicateParentState = true
+            title.setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
+            subtitle.setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassSecondaryText))
             itemView.tag = tile.key
             itemView.contentDescription = listOf(
                 tile.title,

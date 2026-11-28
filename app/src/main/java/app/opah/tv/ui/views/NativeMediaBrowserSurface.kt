@@ -452,7 +452,9 @@ internal class NativeMediaBrowserSurface(
                         textSize = 14f
                         includeFontPadding = false
                         gravity = Gravity.CENTER
-                        setTextColor(NativeTheme.palette.glassText)
+                        // Build 28: a focused tab is a white plate, so its
+                        // label must turn dark with it (stateful colours).
+                        setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
                         background = activity.nativeFlatFocusableBackground()
                         setPadding(activity.dp(11), activity.dp(5), activity.dp(11), activity.dp(5))
                         setOnClickListener { onActivate(tab.key) }
@@ -491,7 +493,11 @@ internal class NativeMediaBrowserSurface(
                         textSize = if (tool.field) 15f else 13f
                         includeFontPadding = false
                         gravity = if (tool.field) Gravity.CENTER_VERTICAL else Gravity.CENTER
-                        setTextColor(if (tool.field) NativeTheme.palette.text else NativeTheme.palette.glassText)
+                        // Build 28: a focused tool is a white plate, so its
+                        // label must turn dark with it (stateful colours).
+                        // Field tools keep plain text — their field
+                        // background is unchanged.
+                        setTextColor(if (tool.field) NativeTheme.palette.text else nativeFocusAwareTextColors(NativeTheme.palette.glassText))
                         if (tool.primary) setTypeface(typeface, Typeface.BOLD)
                         background = if (tool.field) {
                             activity.nativeFlatFieldBackground()

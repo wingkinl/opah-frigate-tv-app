@@ -46,7 +46,9 @@ internal object OpahDesignTokens {
     const val PageAnimationMillis = 320
     const val PreviewCrossfadeMillis = 250
     // Stage 1 redesign: cinematic near-black, video-first. Focus is a 1.06x lift
-    // with a bright orange ring and a soft shadow, readable from 3 metres.
+    // with a soft shadow, readable from 3 metres. Build 28: the orange ring
+    // is gone — focus is the near-white plate (see the native UI); in this
+    // Compose fallback the focus border/glow is near-white instead.
     // Motion is a 200ms ease-out scale/fade; reduced motion snaps instead.
     const val FocusScale = 1.06f
     val FocusRingWidth = 3.dp
@@ -89,7 +91,9 @@ internal val LocalOpahSemanticColors = staticCompositionLocalOf {
         destructive = Color(0xFFE5484D),
         success = Color(0xFF55C59A),
         selection = Color(0xFFFF7048),
-        focus = Color(0xFFFF7048),
+        // Build 28: no orange focus ring. `selection` above stays the
+        // accent — it marks selection, not focus.
+        focus = Color(0xFFF5F5F7),
     )
 }
 

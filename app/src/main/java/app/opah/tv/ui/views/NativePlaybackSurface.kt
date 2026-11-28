@@ -299,7 +299,11 @@ internal class NativePlaybackSurface(
         setShadowLayer(5f, 0f, 2f, Color.BLACK)
     }
     private val progress = TextView(activity).apply {
-        setTextColor(0xFFD7E1EE.toInt())
+        // Build 28: the timeline strip is a white plate when focused, so
+        // the time label must turn dark with it (stateful colours follow
+        // the strip's focus via duplicateParentState).
+        duplicateParentState = true
+        setTextColor(nativeFocusAwareTextColors(0xFFD7E1EE.toInt()))
         textSize = 12f
         setShadowLayer(5f, 0f, 2f, Color.BLACK)
         visibility = if (request.kind == PlaybackKind.RECORDED) View.VISIBLE else View.GONE
@@ -554,8 +558,10 @@ internal class NativePlaybackSurface(
         tag = "playback:event-rail-collapsed"
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
-        background = activity.nativeLiquidGlassBackground()
-        foreground = activity.nativeFocusRingForeground()
+        // Build 28: the collapsed rail is a focusable glass strip — focused
+        // it is the white plate (no orange ring). Its label flips to dark
+        // with the plate via the stateful colours below.
+        background = activity.nativeLiquidGlassFocusableBackground()
         setPadding(activity.dp(8), activity.dp(12), activity.dp(8), activity.dp(12))
         isFocusable = true
         isClickable = true
@@ -565,7 +571,8 @@ internal class NativePlaybackSurface(
             TextView(activity).apply {
                 text = activity.getString(R.string.native_playback_events)
                 textSize = 13f
-                setTextColor(Color.WHITE)
+                duplicateParentState = true
+                setTextColor(nativeFocusAwareTextColors(Color.WHITE))
                 gravity = Gravity.CENTER
                 setShadowLayer(
                     activity.dp(2).toFloat(),
@@ -884,8 +891,9 @@ internal class NativePlaybackSurface(
                     gravity = Gravity.CENTER
                     isFocusable = true
                     isClickable = true
-                    background = activity.nativeLiquidGlassBackground()
-                    foreground = activity.nativeFocusRingForeground()
+                    // Build 28: focused event is the white plate (no orange
+                    // ring); the time label flips to dark with it.
+                    background = activity.nativeLiquidGlassFocusableBackground()
                     setPadding(activity.dp(6), activity.dp(6), activity.dp(6), activity.dp(6))
                     contentDescription = "${item.label}, ${item.timeLabel}"
                     layoutParams = LinearLayout.LayoutParams(
@@ -906,7 +914,8 @@ internal class NativePlaybackSurface(
                         TextView(activity).apply {
                             text = item.timeLabel
                             textSize = 14f
-                            setTextColor(Color.WHITE)
+                            duplicateParentState = true
+                            setTextColor(nativeFocusAwareTextColors(Color.WHITE))
                             gravity = Gravity.CENTER
                             setPadding(0, activity.dp(4), 0, 0)
                             setShadowLayer(
@@ -1204,7 +1213,9 @@ internal class NativePlaybackSurface(
     ): TextView = TextView(activity).apply {
         text = if (iconRes == null || labeled) label else ""
         textSize = if (labeled) 14f else 13f
-        setTextColor(Color.WHITE)
+        // Build 28: a focused button is a white plate with dark text and
+        // icons — the stateful colours/tint follow this view's own focus.
+        setTextColor(nativeFocusAwareTextColors(Color.WHITE))
         gravity = Gravity.CENTER
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
@@ -1213,12 +1224,10 @@ internal class NativePlaybackSurface(
         isClickable = true
         contentDescription = accessibilityLabel
         if (labeled) {
-            // Liquid-glass pill with the orange stage-1 focus ring on top;
-            // the short label sits under the icon. The fill is deliberately
-            // translucent, so the label gets a soft shadow to stay readable
-            // over bright video.
-            background = activity.nativeLiquidGlassBackground()
-            foreground = activity.nativeFocusRingForeground()
+            // Liquid-glass pill at rest; the white focus plate when focused.
+            // The fill is deliberately translucent, so the label gets a soft
+            // shadow to stay readable over bright video.
+            background = activity.nativeLiquidGlassFocusableBackground()
             setShadowLayer(
                 activity.dp(2).toFloat(),
                 0f,
@@ -1239,7 +1248,7 @@ internal class NativePlaybackSurface(
                 compoundDrawablePadding = 0
             }
         }
-        compoundDrawablesRelative.forEach { drawable -> drawable?.setTint(Color.WHITE) }
+        compoundDrawableTintList = nativeFocusAwareTintList(Color.WHITE)
         setPadding(activity.dp(if (labeled) 10 else 8), activity.dp(if (labeled) 8 else 5), activity.dp(if (labeled) 10 else 8), activity.dp(if (labeled) 8 else 5))
         layoutParams = LinearLayout.LayoutParams(
             if (labeled) activity.dp(84) else if (iconRes == null) LayoutParams.WRAP_CONTENT else activity.dp(42),
@@ -1978,7 +1987,9 @@ internal class NativePlaybackSurface(
             view.setCompoundDrawablesRelativeWithIntrinsicBounds(iconRes ?: 0, 0, 0, 0)
             view.compoundDrawablePadding = 0
         }
-        view.compoundDrawablesRelative.forEach { drawable -> drawable?.setTint(Color.WHITE) }
+        // Re-applying the stateful tint list (not a fixed white tint) so a
+        // focused button keeps its dark icon on the white plate.
+        view.compoundDrawableTintList = nativeFocusAwareTintList(Color.WHITE)
         if (view.hasFocus()) controlHint.text = accessibilityLabel
     }
 

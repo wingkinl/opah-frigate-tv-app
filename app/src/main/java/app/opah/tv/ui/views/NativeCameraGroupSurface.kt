@@ -478,7 +478,9 @@ internal class NativeCameraGroupSurface(
         tag = "group:control:$iconRes"
         textSize = 15f
         gravity = Gravity.CENTER
-        setTextColor(Color.WHITE)
+        // Build 28: a focused button is a white plate, so its label and
+        // icon must turn dark with it (stateful colours/tint).
+        setTextColor(nativeFocusAwareTextColors(Color.WHITE))
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
         includeFontPadding = false
@@ -487,7 +489,7 @@ internal class NativeCameraGroupSurface(
         isClickable = true
         setCompoundDrawablesRelativeWithIntrinsicBounds(iconRes, 0, 0, 0)
         compoundDrawablePadding = activity.dp(5)
-        compoundDrawablesRelative.forEach { drawable -> drawable?.setTint(Color.WHITE) }
+        compoundDrawableTintList = nativeFocusAwareTintList(Color.WHITE)
         setPadding(activity.dp(11), activity.dp(5), activity.dp(11), activity.dp(5))
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, activity.dp(40)).apply {
             marginStart = activity.dp(2)

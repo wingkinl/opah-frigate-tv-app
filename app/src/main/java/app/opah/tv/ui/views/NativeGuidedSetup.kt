@@ -402,8 +402,11 @@ internal class NativeGuidedSetup(
     private fun button(value: String, key: String, clicked: () -> Unit) = Button(activity).apply {
         text = value; tag = "setup:$key"; textSize = 14f; minHeight = 0; minimumHeight = 0; isAllCaps = false
         background = activity.nativeFlatFocusableBackground()
-        setTextColor(ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
-            intArrayOf(ColorUtils.setAlphaComponent(NativeTheme.palette.text, 100), NativeTheme.palette.text)))
+        // Build 28: a focused button is a white plate, so its label must
+        // turn dark with it — the focused entry comes first so it wins
+        // over the default (a focused button is never disabled).
+        setTextColor(ColorStateList(arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
+            intArrayOf(NativeTheme.palette.onFocus, ColorUtils.setAlphaComponent(NativeTheme.palette.text, 100), NativeTheme.palette.text)))
         setPadding(activity.dp(6), activity.dp(5), activity.dp(6), activity.dp(5))
         setOnClickListener { if (!closed && actions.status().canManage) clicked() }
     }

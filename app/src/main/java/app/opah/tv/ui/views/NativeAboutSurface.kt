@@ -48,7 +48,10 @@ internal class NativeAboutSurface(
         background = activity.nativeFlatFocusableBackground()
         setPadding(activity.dp(12), activity.dp(8), activity.dp(12), activity.dp(8))
         setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_chevron_right, 0)
-        compoundDrawablesRelative.forEach { it?.setTint(NativeTheme.palette.glassText) }
+        // Build 28: the row is a white plate when focused, so its label
+        // and chevron must turn dark with it (stateful colours/tint).
+        setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
+        compoundDrawableTintList = nativeFocusAwareTintList(NativeTheme.palette.glassText)
         setOnClickListener { onOpenProject() }
     }
 
@@ -87,6 +90,10 @@ internal class NativeAboutSurface(
         if (event.action == KeyEvent.ACTION_DOWN) {
             when (event.keyCode) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> { onNavigateOutLeft(); return true }
+                // Zone navigation: Back in the detail pane returns focus to
+                // the section bar first, like Left; Back from the section
+                // bar itself exits Settings (handled by the root layout).
+                KeyEvent.KEYCODE_BACK -> { onNavigateOutLeft(); return true }
                 KeyEvent.KEYCODE_DPAD_RIGHT -> return true
                 KeyEvent.KEYCODE_DPAD_UP -> {
                     if (project.hasFocus()) reading.requestFocus()

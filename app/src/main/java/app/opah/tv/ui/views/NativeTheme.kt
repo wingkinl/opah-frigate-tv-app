@@ -1,6 +1,7 @@
 package app.opah.tv.ui.views
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.ColorFilter
@@ -41,6 +42,26 @@ internal data class NativePalette(
      */
     val glassText: Int = text,
     val glassSecondaryText: Int = secondaryText,
+    /**
+     * Build 28 aerial focus language. A FOCUSED item is a near-white plate
+     * with near-black text — no coloured ring. [focusPlate] is the plate
+     * fill; [onFocus] is the text/icon colour on it. Both are resolved in
+     * [NativeTheme.snapshot]: on a white wallpaper-OFF canvas a near-white
+     * plate would blend in, so the plate drops to a light grey
+     * (0xFFE9E9EC) there, with a hairline border and the focus-motion lift
+     * keeping it distinct (see [nativeFocusPlateBackground]).
+     *
+     * A SELECTED-but-unfocused item (e.g. the settings category whose
+     * detail pane holds focus) is [selectedFill] (aerial FillStrong, 32%
+     * grey) with [selectedText]. [selectedText] deliberately follows the
+     * same gate as [glassText]: near-white over a wallpaper, palette text
+     * over the white wallpaper-OFF canvas — white text on FillStrong over
+     * white would measure ~1.3:1 and be unreadable.
+     */
+    val focusPlate: Int = 0xFFF5F5F7.toInt(),
+    val onFocus: Int = 0xFF1D1D1F.toInt(),
+    val selectedFill: Int = 0x52787880,
+    val selectedText: Int = glassText,
 )
 
 /** Immutable appearance for surfaces that can be shown while the foreground UI is absent. */
@@ -95,6 +116,21 @@ internal object NativeTheme {
             palette.copy(
                 glassText = if (glassOn) 0xFFF7F8FC.toInt() else palette.text,
                 glassSecondaryText = if (glassOn) 0xB3F7F8FC.toInt() else palette.secondaryText,
+                // Focus plate on a white canvas: a near-white plate on white
+                // blends in, so use a light grey plate there (Dark mode keeps
+                // the near-white plate — it stands out on the dark canvas).
+                // The plate's hairline + focus-motion lift are the second and
+                // third legs of the same guarantee; see
+                // nativeFocusPlateBackground().
+                focusPlate = if (
+                    !glassOn && ColorUtils.calculateLuminance(palette.background) > 0.5
+                ) 0xFFE9E9EC.toInt() else 0xFFF5F5F7.toInt(),
+                onFocus = 0xFF1D1D1F.toInt(),
+                selectedFill = 0x52787880,
+                // Selected text follows the glass gate for the same reason
+                // glass text does: FillStrong over a white canvas is a light
+                // grey, where white text would be unreadable.
+                selectedText = if (glassOn) 0xFFF7F8FC.toInt() else palette.text,
             )
         }
         return NativeThemeSnapshot(
@@ -129,7 +165,12 @@ internal object NativeTheme {
     )
 
     private fun lightPalette() = NativePalette(
-        background = 0xFFE8EDF3.toInt(),
+        // Build 28: wallpaper OFF is an overall WHITE canvas, not the old
+        // light grey-blue (#E8EDF3). The canvas gradient
+        // (nativeCanvasBackground) blends this with the white panel, so the
+        // OFF background reads as white / near-white. Dark mode keeps its
+        // dark canvas — the white request is about the light look.
+        background = Color.WHITE,
         panel = Color.WHITE,
         panelSelected = 0xFFD6E0ED.toInt(),
         focus = 0xFFD94B25.toInt(),
@@ -203,32 +244,69 @@ internal object NativeTheme {
             kotlin.math.abs(Color.blue(first) - Color.blue(second))
 }
 
-/** Shared focus states keep the active destination distinct from remote focus.
+/** Build 28 aerial focus language (replaces the stage-1 orange ring).
  *
- * Focused / selected / pressed fill is aerial FillStrong (32% grey), not
- * palette.panelSelected: labels on these surfaces now use palette.glassText
- * (near-white over a wallpaper), and near-white on the light palette's
- * panelSelected (0xFFD6E0ED) measures 1.26:1 — changing the text without the
- * fill would trade one unreadable state for another. Dark dialog text on
- * FillStrong over an opaque white dialog panel still measures ~7:1, and
- * near-white on FillStrong over the dimmed wallpaper ~12:1, so this fill is
- * safe for both. Resting stays transparent.
+ * Focused = [NativePalette.focusPlate] (near-white, light grey on a white
+ * wallpaper-OFF canvas) with [NativePalette.onFocus] (near-black) text and
+ * icons. Selected-but-unfocused = [NativePalette.selectedFill] (aerial
+ * FillStrong, 32% grey) with [NativePalette.selectedText]. Pressed is
+ * FillStrong, resting is transparent. Focused always wins over selected:
+ * the focused state is added before the selected state.
+ *
+ * The background alone is not enough: near-white label text on a white
+ * plate is unreadable, so every focusable view must also flip its labels
+ * to [NativePalette.onFocus] while focused. Use the stateful lists below —
+ * [nativeFocusAwareTextColors] for text, [nativeFocusAwareTintList] for
+ * icon tints — so the flip follows the view's own focused state (or its
+ * parent's, via `duplicateParentState = true` on labels inside a focusable
+ * container) with no listener code. Labels that are NOT flipped keep the
+ * resting colour and will be unreadable on the plate.
  */
+internal fun Context.nativeFocusPlateBackground(): GradientDrawable = GradientDrawable().apply {
+    shape = GradientDrawable.RECTANGLE
+    setColor(NativeTheme.palette.focusPlate)
+    cornerRadius = dp(if (NativeTheme.subtleRoundedCorners) 24 else 20).toFloat()
+    // Hairline so the plate stays distinct on a white canvas, where the
+    // near-white plate alone would blend in; the focus-motion lift
+    // (applyNativeFocusMotion) adds a shadow as well.
+    setStroke(dp(1), 0x33000000)
+}
+
+/**
+ * Static background for a selected-but-unfocused item — the state the
+ * zone-navigation work needs for a settings category while focus sits in
+ * its detail pane. Pair it with [NativePalette.selectedText] labels.
+ * Prefer the stateful focusable backgrounds below when the item can also
+ * take focus; they already use this fill for their selected state.
+ */
+internal fun Context.nativeSelectedUnfocusedBackground(): GradientDrawable =
+    nativeUiShape(NativeTheme.palette.selectedFill)
+
+/**
+ * Stateful text colours for a label on a focusable surface: [unfocused]
+ * at rest (and while selected-but-unfocused), [NativePalette.onFocus] on
+ * the white focus plate. Set once — the colour follows the view's focused
+ * state, or its parent's when the label sets `duplicateParentState = true`.
+ */
+internal fun nativeFocusAwareTextColors(unfocused: Int): ColorStateList = ColorStateList(
+    arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()),
+    intArrayOf(NativeTheme.palette.onFocus, unfocused),
+)
+
+/** Same stateful colours for an icon tint (compound drawables via
+ * `compoundDrawableTintList`, ImageViews via `imageTintList`). */
+internal fun nativeFocusAwareTintList(unfocused: Int): ColorStateList =
+    nativeFocusAwareTextColors(unfocused)
+
 internal fun Context.nativeFlatFocusableBackground(): StateListDrawable = StateListDrawable().apply {
-    addState(intArrayOf(android.R.attr.state_pressed), nativeUiShape(0x52787880))
+    addState(intArrayOf(android.R.attr.state_pressed), nativeUiShape(NativeTheme.palette.selectedFill))
     addState(
         intArrayOf(android.R.attr.state_focused),
-        nativeUiShape(0x52787880).also {
-            // Stage 1 redesign: a focused surface gets a 3dp orange ring,
-            // visible from 3 metres. The soft shadow comes from focus motion.
-            it.setStroke(dp(3), NativeTheme.palette.focus)
-        },
+        nativeFocusPlateBackground(),
     )
     addState(
         intArrayOf(android.R.attr.state_selected),
-        nativeUiShape(0x52787880).also {
-            it.setStroke(dp(1), NativeTheme.palette.focus)
-        },
+        nativeUiShape(NativeTheme.palette.selectedFill),
     )
     addState(intArrayOf(), nativeUiShape(Color.TRANSPARENT))
 }
@@ -399,23 +477,20 @@ internal fun Context.nativeDarkRailBackground(): Drawable = GradientDrawable(
 
 /**
  * Liquid-glass focusable row background for the Settings UI: the translucent
- * liquid-glass fill at rest, with the same 3dp orange focus ring as the flat
- * version when focused. Each state gets a fresh drawable so the stroke
- * mutation does not leak between states.
+ * liquid-glass fill at rest, the white focus plate when focused, and the
+ * FillStrong fill when selected-but-unfocused. Each state gets a fresh
+ * drawable so the mutation does not leak between states. (Build 28: the
+ * 3dp orange focus ring and the 1dp orange selected stroke are gone.)
  */
 internal fun Context.nativeLiquidGlassFocusableBackground(): StateListDrawable = StateListDrawable().apply {
     addState(intArrayOf(android.R.attr.state_pressed), nativeLiquidGlassBackground())
     addState(
         intArrayOf(android.R.attr.state_focused),
-        (nativeLiquidGlassBackground() as GradientDrawable).also {
-            it.setStroke(dp(3), NativeTheme.palette.focus)
-        },
+        nativeFocusPlateBackground(),
     )
     addState(
         intArrayOf(android.R.attr.state_selected),
-        (nativeLiquidGlassBackground() as GradientDrawable).also {
-            it.setStroke(dp(1), NativeTheme.palette.focus)
-        },
+        nativeUiShape(NativeTheme.palette.selectedFill),
     )
     addState(intArrayOf(), nativeLiquidGlassBackground())
 }
@@ -429,28 +504,6 @@ internal fun Context.nativeHeroScrimBackground(): Drawable = GradientDrawable(
         Color.argb(0xB3, 0x00, 0x00, 0x00),
     ),
 )
-
-/**
- * Focus ring drawn above the content (as a foreground). Used where the content
- * is a full-bleed image, so a background ring would be hidden behind it.
- * Resting state is fully transparent.
- */
-internal fun Context.nativeFocusRingForeground(): StateListDrawable = StateListDrawable().apply {
-    addState(
-        intArrayOf(android.R.attr.state_focused),
-        GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            setColor(Color.TRANSPARENT)
-            cornerRadius = dp(20).toFloat()
-            setStroke(dp(3), NativeTheme.palette.focus)
-        },
-    )
-    addState(intArrayOf(), GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        setColor(Color.TRANSPARENT)
-        cornerRadius = dp(20).toFloat()
-    })
-}
 
 internal fun Context.nativeCanvasBackground(): Drawable = GradientDrawable(
     GradientDrawable.Orientation.TL_BR,
@@ -566,15 +619,11 @@ internal fun Context.nativeFlatOverlayFocusableBackground(): StateListDrawable =
     StateListDrawable().apply {
         addState(
             intArrayOf(android.R.attr.state_focused),
-            nativeUiShape(0x52787880).also {
-                it.setStroke(dp(2), Color.WHITE)
-            },
+            nativeFocusPlateBackground(),
         )
         addState(
             intArrayOf(android.R.attr.state_selected),
-            nativeUiShape(0x52787880).also {
-                it.setStroke(dp(1), NativeTheme.palette.focus)
-            },
+            nativeUiShape(NativeTheme.palette.selectedFill),
         )
         addState(intArrayOf(), nativeUiShape(if (NativeTheme.reducedTransparency) 0xFF202733.toInt() else 0x2E787880))
     }
@@ -582,13 +631,11 @@ internal fun Context.nativeFlatOverlayFocusableBackground(): StateListDrawable =
 internal fun Context.nativeMotionRegionBackground(): StateListDrawable = StateListDrawable().apply {
     addState(
         intArrayOf(android.R.attr.state_focused),
-        nativeUiShape(0x52787880).also { it.setStroke(dp(3), NativeTheme.palette.focus) },
+        nativeFocusPlateBackground(),
     )
     addState(
         intArrayOf(android.R.attr.state_selected),
-        nativeUiShape((NativeTheme.palette.focus and 0x00FFFFFF) or 0x55000000).also {
-            it.setStroke(dp(2), NativeTheme.palette.focus)
-        },
+        nativeUiShape(NativeTheme.palette.selectedFill),
     )
     addState(
         intArrayOf(),

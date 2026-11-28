@@ -310,7 +310,9 @@ internal class NativeSettingsSurface(
         if (!detailHasActions) detailList.background = activity.nativeFlatScrollRegionBackground()
         for (index in 0 until detailTabs.childCount) {
             (detailTabs.getChildAt(index) as? TextView)?.apply {
-                setTextColor(NativeTheme.palette.glassText)
+                // Build 28: a focused tab is a white plate, so its label
+                // must turn dark with it (stateful colours).
+                setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
                 background = activity.nativeFlatFocusableBackground()
             }
         }
@@ -367,8 +369,36 @@ internal class NativeSettingsSurface(
         categoryList.focusRow(index)
     }
 
+    /**
+     * True while focus sits in the detail pane: the standard detail list
+     * (including the list itself when a read-only pane holds focus), the
+     * detail tabs, or the Appearance editor (every focusable view there
+     * carries an `appearance:` tag). Custom detail content with its own
+     * back flow — the guided setup and the Home Assistant setup in
+     * Connections — is deliberately excluded: Back there must still reach
+     * the controller's handleBack so their step-back handling runs.
+     */
+    private fun isFocusInDetailPane(): Boolean {
+        val focused = findFocus() ?: return false
+        if (focused === detailList || detailList.isAncestorOf(focused)) return true
+        if (detailTabs.isAncestorOf(focused)) return true
+        val tag = focused.tag as? String
+        return tag != null && tag.startsWith("appearance:") &&
+            currentDetailContent?.let { content ->
+                content === focused || (content as? ViewGroup)?.isAncestorOf(focused) == true
+            } == true
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) {
+            if (event.keyCode == KeyEvent.KEYCODE_BACK && isFocusInDetailPane()) {
+                // Zone navigation: Back in the detail pane returns focus to
+                // the section bar first. Back from the section bar is not
+                // consumed here, so the root layout runs handleBack and
+                // exits Settings.
+                focusSelectedCategory(null)
+                return true
+            }
             val focused = findFocus()
             when {
                 focused != null && categoryList.isAncestorOf(focused) -> {
@@ -391,11 +421,34 @@ internal class NativeSettingsSurface(
                         KeyEvent.KEYCODE_DPAD_UP,
                         KeyEvent.KEYCODE_DPAD_DOWN,
                         -> {
+                            // Zone navigation: moving between sections shows
+                            // that section's panel immediately — selection
+                            // follows focus, no extra press. The target key
+                            // is read from the adapter list, not from the
+                            // newly focused view: focusRow() posts the focus
+                            // request when the row is off-screen, so
+                            // findFocus() would still report the old row.
+                            // Activating here — not in the row's focus
+                            // listener — keeps framework-driven focus
+                            // landings (e.g. the orphaned-detail-focus
+                            // fallback dropping focus onto the first category
+                            // row) from switching pages; the build-16 safety
+                            // net still puts focus back in the detail pane.
+                            val forward = event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+                            val currentPosition = categoryList.findContainingViewHolder(focused)?.bindingAdapterPosition
+                                ?.takeIf { it != RecyclerView.NO_POSITION }
+                            val targetKey = currentPosition?.let { position ->
+                                adjacentFocusableRowPosition(categoryAdapter.currentList, position, forward)
+                                    ?.let { categoryAdapter.currentList.getOrNull(it)?.key }
+                            }
                             categoryList.focusAdjacentRow(
                                 categoryAdapter,
                                 focused,
-                                forward = event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN,
+                                forward = forward,
                             )
+                            if (targetKey != null && targetKey != selectedCategoryKey) {
+                                onActivate(targetKey)
+                            }
                             return true
                         }
                     }
@@ -595,7 +648,9 @@ internal class NativeSettingsSurface(
                         tag = tab.key
                         textSize = 14f
                         gravity = Gravity.CENTER
-                        setTextColor(NativeTheme.palette.glassText)
+                        // Build 28: a focused tab is a white plate, so its
+                        // label must turn dark with it (stateful colours).
+                        setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
                         background = activity.nativeFlatFocusableBackground()
                         setPadding(activity.dp(11), activity.dp(5), activity.dp(11), activity.dp(5))
                         setOnClickListener { onActivate(tab.key) }

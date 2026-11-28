@@ -40,7 +40,9 @@ internal fun showNativeCameraViewDialog(
     }
     fun button(value: String, action: () -> Unit) = TextView(activity).apply {
         text = value; textSize = 16f; gravity = Gravity.CENTER
-        setTextColor(NativeTheme.palette.text)
+        // Build 28: a focused button is a white plate, so its label must
+        // turn dark with it (stateful colours).
+        setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.text))
         background = activity.nativeFlatFocusableBackground()
         isFocusable = true; isClickable = true
         setPadding(activity.dp(16), activity.dp(10), activity.dp(16), activity.dp(10))
