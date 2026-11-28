@@ -8,6 +8,8 @@ class AppUpdateRepository(
     private val gateway: AppReleaseGateway,
     private val cache: UpdateCheckCache,
     private val installedVersionName: String,
+    /** CI run number baked into the installed build (0 for builds without one). */
+    private val installedBuildNumber: Int = 0,
     private val clock: () -> Long = System::currentTimeMillis,
     private val refreshIntervalMillis: Long = TimeUnit.HOURS.toMillis(24),
 ) {
@@ -57,7 +59,10 @@ class AppUpdateRepository(
         cached: CachedAppRelease,
         source: UpdateCheckSource,
     ): AppUpdateCheckResult = AppUpdateCheckResult(
-        availability = if (cached.release.version > installedVersion) {
+        availability = if (cached.release.version > installedVersion ||
+            (cached.release.version == installedVersion &&
+                cached.release.buildNumber > installedBuildNumber)
+        ) {
             AppUpdateAvailability.UPDATE_AVAILABLE
         } else {
             AppUpdateAvailability.UP_TO_DATE

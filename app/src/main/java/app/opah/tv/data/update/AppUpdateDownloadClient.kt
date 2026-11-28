@@ -23,9 +23,18 @@ class AppUpdateDownloadClient(
             if (file.isFile && (file.name.endsWith(".apk") || file.name.endsWith(".part"))) file.delete()
         }
 
-        val checksumBytes = downloadBytes(release.checksum, CHECKSUM_MAX_BYTES)
-        verifyOptionalGitHubDigest(release.checksum, sha256(checksumBytes))
-        val expectedApkDigest = parseChecksum(checksumBytes, release.apk.name)
+        // This fork's releases publish no .sha256 file, so the APK is verified
+        // against the SHA-256 digest GitHub reports for the asset. When a
+        // checksum file is present it is still used (and cross-checked against
+        // GitHub's digest). A release with neither is rejected in validateRelease.
+        val checksum = release.checksum
+        val expectedApkDigest = if (checksum != null) {
+            val checksumBytes = downloadBytes(checksum, CHECKSUM_MAX_BYTES)
+            verifyOptionalGitHubDigest(checksum, sha256(checksumBytes))
+            parseChecksum(checksumBytes, release.apk.name)
+        } else {
+            release.apk.sha256Digest ?: throw verificationFailure()
+        }
         val temporary = File(directory, "${release.apk.name}.part")
         val destination = File(directory, release.apk.name)
         try {
@@ -123,14 +132,19 @@ class AppUpdateDownloadClient(
     }
 
     private fun validateRelease(release: AppRelease) {
-        val tag = "v${release.version.canonical}"
-        if (release.tagName != tag) throw verificationFailure()
-        val expectedApk = "opah-$tag.apk"
-        if (release.apk.name != expectedApk || release.checksum.name != "$expectedApk.sha256") {
+        val (version, buildNumber) = parseReleaseTag(release.tagName) ?: throw verificationFailure()
+        if (version != release.version || buildNumber != release.buildNumber) {
             throw verificationFailure()
         }
-        validateInitialUrl(release.apk, tag)
-        validateInitialUrl(release.checksum, tag)
+        val expectedApk = "opah-${release.version.canonical}-noauth-anyport.apk"
+        if (release.apk.name != expectedApk) throw verificationFailure()
+        val checksum = release.checksum
+        if (checksum != null && checksum.name != "$expectedApk.sha256") {
+            throw verificationFailure()
+        }
+        if (checksum == null && release.apk.sha256Digest == null) throw verificationFailure()
+        validateInitialUrl(release.apk, release.tagName)
+        checksum?.let { validateInitialUrl(it, release.tagName) }
     }
 
     private fun validateInitialUrl(asset: AppReleaseAsset, tag: String) {

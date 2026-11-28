@@ -305,6 +305,11 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+            android.widget.Toast.makeText(
+                this,
+                "Turn on Install unknown apps for Opah, then tap Install again.",
+                android.widget.Toast.LENGTH_LONG,
+            ).show()
             val permissionIntent = Intent(
                 Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                 "package:$packageName".toUri(),

@@ -35,16 +35,20 @@ class DataStoreUpdateCheckCache(
         val major: Int,
         val minor: Int,
         val patch: Int,
+        // Default keeps entries cached by older builds readable.
+        val buildNumber: Int = 0,
         val releasePageUrl: String,
         val releaseNotes: String = "",
         val apkName: String,
         val apkDownloadUrl: String,
         val apkSizeBytes: Long,
         val apkSha256Digest: String?,
-        val checksumName: String,
-        val checksumDownloadUrl: String,
-        val checksumSizeBytes: Long,
-        val checksumSha256Digest: String?,
+        // Nullable with defaults: this fork's releases publish no .sha256
+        // checksum file, and older cached entries have no buildNumber.
+        val checksumName: String? = null,
+        val checksumDownloadUrl: String? = null,
+        val checksumSizeBytes: Long = 0L,
+        val checksumSha256Digest: String? = null,
     ) {
         fun toModel(): CachedAppRelease {
             require(schema == CURRENT_SCHEMA)
@@ -53,6 +57,7 @@ class DataStoreUpdateCheckCache(
                 release = AppRelease(
                     tagName = tagName,
                     version = AppVersion(major, minor, patch),
+                    buildNumber = buildNumber,
                     releasePageUrl = releasePageUrl,
                     releaseNotes = releaseNotes,
                     apk = AppReleaseAsset(
@@ -61,12 +66,16 @@ class DataStoreUpdateCheckCache(
                         apkSizeBytes,
                         apkSha256Digest,
                     ),
-                    checksum = AppReleaseAsset(
-                        checksumName,
-                        checksumDownloadUrl,
-                        checksumSizeBytes,
-                        checksumSha256Digest,
-                    ),
+                    checksum = if (checksumName != null && checksumDownloadUrl != null) {
+                        AppReleaseAsset(
+                            checksumName,
+                            checksumDownloadUrl,
+                            checksumSizeBytes,
+                            checksumSha256Digest,
+                        )
+                    } else {
+                        null
+                    },
                 ),
             )
         }
@@ -79,16 +88,17 @@ class DataStoreUpdateCheckCache(
                 major = value.release.version.major,
                 minor = value.release.version.minor,
                 patch = value.release.version.patch,
+                buildNumber = value.release.buildNumber,
                 releasePageUrl = value.release.releasePageUrl,
                 releaseNotes = value.release.releaseNotes,
                 apkName = value.release.apk.name,
                 apkDownloadUrl = value.release.apk.downloadUrl,
                 apkSizeBytes = value.release.apk.sizeBytes,
                 apkSha256Digest = value.release.apk.sha256Digest,
-                checksumName = value.release.checksum.name,
-                checksumDownloadUrl = value.release.checksum.downloadUrl,
-                checksumSizeBytes = value.release.checksum.sizeBytes,
-                checksumSha256Digest = value.release.checksum.sha256Digest,
+                checksumName = value.release.checksum?.name,
+                checksumDownloadUrl = value.release.checksum?.downloadUrl,
+                checksumSizeBytes = value.release.checksum?.sizeBytes ?: 0L,
+                checksumSha256Digest = value.release.checksum?.sha256Digest,
             )
         }
     }

@@ -6,13 +6,28 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-val opahVersionCode = providers.gradleProperty("opah.versionCode")
-    .map(String::toInt)
-    .orElse(7005)
-    .get()
 val opahVersionName = providers.gradleProperty("opah.versionName")
     .orElse("0.7.4")
     .get()
+
+// The CI run number makes each CI build's versionCode strictly increase, so the
+// in-app updater can offer same-version rebuilds: it only installs a package
+// whose versionCode is higher than the installed one. Run N becomes
+// versionCode 7000 + N, always above the 7005 of the builds installed by hand
+// before this. Local builds have no GITHUB_RUN_NUMBER and keep the
+// gradle-property/default versionCode.
+val githubRunNumber = providers.environmentVariable("GITHUB_RUN_NUMBER").orNull
+    ?.toIntOrNull()
+    ?.takeIf { it > 0 }
+    ?: 0
+val opahVersionCode = if (githubRunNumber > 0) {
+    7000 + githubRunNumber
+} else {
+    providers.gradleProperty("opah.versionCode")
+        .map(String::toInt)
+        .orElse(7005)
+        .get()
+}
 
 val releaseKeystoreFile = providers.environmentVariable("OPAH_RELEASE_KEYSTORE_FILE").orNull
 val releaseStorePassword = providers.environmentVariable("OPAH_RELEASE_STORE_PASSWORD").orNull
@@ -56,6 +71,9 @@ android {
         versionName = opahVersionName
         buildConfigField("boolean", "DOCUMENTATION_MODE", "false")
         buildConfigField("boolean", "NATIVE_VIEW_PRESENTATION", nativeViewPresentation.toString())
+        // CI run number (0 for local builds); the in-app updater compares it
+        // against the latest release's run number for same-version rebuilds.
+        buildConfigField("int", "GITHUB_RUN_NUMBER", githubRunNumber.toString())
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

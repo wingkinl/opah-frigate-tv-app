@@ -75,8 +75,7 @@ class GitHubReleaseApiClient(
             throw invalidResponse()
         }
         val tagName = root.string("tag_name") ?: throw invalidResponse()
-        val version = AppVersion.parse(tagName) ?: throw invalidResponse()
-        if (tagName != "v${version.canonical}") throw invalidResponse()
+        val (version, buildNumber) = parseReleaseTag(tagName) ?: throw invalidResponse()
 
         val releasePageUrl = root.string("html_url") ?: throw invalidResponse()
         validateReleasePageUrl(releasePageUrl, tagName)
@@ -93,11 +92,17 @@ class GitHubReleaseApiClient(
             val size = asset.long("size") ?: throw invalidResponse()
             RawAsset(name, url, size, parseDigest(asset.string("digest")))
         }
-        val expectedApkName = "opah-$tagName.apk"
+        // This fork publishes a single APK per release; a .sha256 checksum file
+        // is optional. When there is no checksum file, the APK is verified
+        // against the SHA-256 digest GitHub reports for the asset itself, so a
+        // release with neither a checksum file nor an asset digest is rejected.
+        val expectedApkName = "opah-${version.canonical}-noauth-anyport.apk"
         val expectedChecksumName = "$expectedApkName.sha256"
-        val requiredAssetNames = setOf(expectedApkName, expectedChecksumName)
+        val acceptedAssetNames = setOf(
+            setOf(expectedApkName),
+            setOf(expectedApkName, expectedChecksumName),
+        )
         val assetNames = assets.map(RawAsset::name)
-        val acceptedAssetNames = setOf(requiredAssetNames, requiredAssetNames + LATEST_APK_ALIAS)
         if (
             assetNames.toSet().size != assets.size ||
             assetNames.toSet() !in acceptedAssetNames
@@ -106,27 +111,20 @@ class GitHubReleaseApiClient(
         }
         val apk = assets.singleOrNull { it.name == expectedApkName } ?: throw invalidResponse()
         val checksum = assets.singleOrNull { it.name == expectedChecksumName }
-            ?: throw invalidResponse()
-        val latestAlias = assets.singleOrNull { it.name == LATEST_APK_ALIAS }
-        if (
-            apk.sizeBytes <= 0L || checksum.sizeBytes <= 0L ||
-            (latestAlias != null && (
-                latestAlias.sizeBytes <= 0L ||
-                    latestAlias.sizeBytes != apk.sizeBytes ||
-                    (apk.sha256Digest != null && latestAlias.sha256Digest != null &&
-                        apk.sha256Digest != latestAlias.sha256Digest)
-                ))
-        ) throw invalidResponse()
+        if (apk.sizeBytes <= 0L || (checksum != null && checksum.sizeBytes <= 0L)) {
+            throw invalidResponse()
+        }
+        if (checksum == null && apk.sha256Digest == null) throw invalidResponse()
 
         validateDownloadUrl(apk.downloadUrl, tagName, apk.name)
-        validateDownloadUrl(checksum.downloadUrl, tagName, checksum.name)
-        latestAlias?.let { validateDownloadUrl(it.downloadUrl, tagName, it.name) }
+        checksum?.let { validateDownloadUrl(it.downloadUrl, tagName, it.name) }
         return AppRelease(
             tagName = tagName,
             version = version,
+            buildNumber = buildNumber,
             releasePageUrl = releasePageUrl,
             apk = apk.toModel(),
-            checksum = checksum.toModel(),
+            checksum = checksum?.toModel(),
             releaseNotes = releaseNotes,
         )
     }
@@ -197,9 +195,8 @@ class GitHubReleaseApiClient(
     private fun JsonObject.long(key: String): Long? = get(key)?.jsonPrimitive?.longOrNull
 
     companion object {
-        const val OPAH_REPOSITORY_OWNER = "VibeCodingAntagonist"
+        const val OPAH_REPOSITORY_OWNER = "wingkinl"
         const val OPAH_REPOSITORY_NAME = "opah-frigate-tv-app"
-        const val LATEST_APK_ALIAS = "opah-latest.apk"
         private const val GITHUB_WEB_HOST = "github.com"
         private const val GITHUB_API_VERSION = "2022-11-28"
         private const val MAX_RELEASE_NOTES_LENGTH = 8_000

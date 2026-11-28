@@ -253,6 +253,7 @@ class AppContainer(context: Context) {
         gateway = updateApiClient,
         cache = DataStoreUpdateCheckCache(appContext),
         installedVersionName = BuildConfig.VERSION_NAME,
+        installedBuildNumber = BuildConfig.GITHUB_RUN_NUMBER,
     )
     val appUpdatePreparationRepository = AppUpdatePreparationRepository(
         downloadClient = AppUpdateDownloadClient(GitHubReleaseApiClient.downloadClient()),

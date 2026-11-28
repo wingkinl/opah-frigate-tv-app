@@ -378,7 +378,11 @@ internal fun AppUpdateUiState.afterSuccessfulCheck(result: AppUpdateCheckResult)
         availableRelease = result.availableRelease,
         preparedApkPath = preparedApkPath.takeIf {
             result.availability == AppUpdateAvailability.UPDATE_AVAILABLE &&
-                latestVersion == result.latestRelease.version.canonical
+                latestVersion == result.latestRelease.version.canonical &&
+                // Same-version rebuilds share a version string, so the build
+                // (run) number decides whether the prepared APK is still the
+                // latest release; otherwise it is dropped and re-downloaded.
+                availableRelease?.buildNumber == result.latestRelease.buildNumber
         },
         statusMessage = when (result.availability) {
             AppUpdateAvailability.UPDATE_AVAILABLE -> "Check complete • Opah ${result.latestRelease.version.canonical} is available"

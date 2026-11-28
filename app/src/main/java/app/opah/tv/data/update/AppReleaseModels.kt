@@ -38,11 +38,39 @@ data class AppReleaseAsset(
 data class AppRelease(
     val tagName: String,
     val version: AppVersion,
+    /** CI run number from a fork tag (`opah-X.Y.Z-<run>`); 0 for upstream-style `vX.Y.Z` tags. */
+    val buildNumber: Int = 0,
     val releasePageUrl: String,
     val apk: AppReleaseAsset,
-    val checksum: AppReleaseAsset,
+    /** Null when the release publishes no `.sha256` checksum file. */
+    val checksum: AppReleaseAsset?,
     val releaseNotes: String = "",
 )
+
+/**
+ * Parses a release tag from this fork (`opah-X.Y.Z-<run number>`) or an
+ * upstream-style stable tag (`vX.Y.Z`, build number 0). Returns the version
+ * and build (run) number, or null when the tag is not accepted.
+ *
+ * The `opah-` prefix is stripped and the trailing `-<digits>` run number is
+ * split off before parsing the version: [AppVersion.parse] would otherwise
+ * swallow the run number as an ignored build suffix.
+ */
+internal fun parseReleaseTag(tagName: String): Pair<AppVersion, Int>? {
+    if (tagName.startsWith("opah-")) {
+        val rest = tagName.removePrefix("opah-")
+        val separator = rest.lastIndexOf('-')
+        if (separator < 0) return null
+        val version = AppVersion.parse(rest.substring(0, separator)) ?: return null
+        val buildNumber = rest.substring(separator + 1).toIntOrNull() ?: return null
+        if (buildNumber <= 0) return null
+        if (tagName != "opah-${version.canonical}-$buildNumber") return null
+        return version to buildNumber
+    }
+    val version = AppVersion.parse(tagName) ?: return null
+    if (tagName != "v${version.canonical}") return null
+    return version to 0
+}
 
 enum class AppUpdateAvailability {
     UP_TO_DATE,
