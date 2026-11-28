@@ -506,7 +506,7 @@ internal class NativePlaybackSurface(
      *  the layout margins so it never overlaps the bottom toolbar. */
     private val eventRailScroll = ScrollView(activity).apply {
         tag = "playback:event-rail-scroll"
-        background = activity.nativeGlassOverlayBackground()
+        background = activity.nativeLiquidGlassBackground()
         addView(eventRail)
         visibility = View.GONE
     }
@@ -515,15 +515,23 @@ internal class NativePlaybackSurface(
         setTypeface(typeface, android.graphics.Typeface.BOLD)
         setTextColor(Color.WHITE)
         gravity = Gravity.CENTER
+        setShadowLayer(
+            activity.dp(2).toFloat(),
+            0f,
+            activity.dp(1).toFloat(),
+            0xCC000000.toInt(),
+        )
     }
     /** Slim collapsed event indicator: a narrow right-edge strip with the
-     *  event count. Stays visible while playing; focusing it (or pressing
-     *  Right with nowhere else to go) expands the full rail. */
+     *  event count. It is part of the chrome, so it auto-hides with the
+     *  rest of it while playing and comes back on any remote press.
+     *  Focusing it (or pressing Right with nowhere else to go) expands
+     *  the full rail. */
     private val eventRailCollapsed = LinearLayout(activity).apply {
         tag = "playback:event-rail-collapsed"
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
-        background = activity.nativeGlassOverlayBackground()
+        background = activity.nativeLiquidGlassBackground()
         foreground = activity.nativeFocusRingForeground()
         setPadding(activity.dp(8), activity.dp(12), activity.dp(8), activity.dp(12))
         isFocusable = true
@@ -536,6 +544,12 @@ internal class NativePlaybackSurface(
                 textSize = 13f
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
+                setShadowLayer(
+                    activity.dp(2).toFloat(),
+                    0f,
+                    activity.dp(1).toFloat(),
+                    0xCC000000.toInt(),
+                )
             },
         )
         addView(eventRailBadge)
@@ -652,7 +666,7 @@ internal class NativePlaybackSurface(
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(activity.dp(16), activity.dp(8), activity.dp(16), activity.dp(10))
-            background = activity.nativeGlassOverlayBackground()
+            background = activity.nativeLiquidGlassBackground()
             clipChildren = false
             addView(
                 actionMessage,
@@ -872,6 +886,12 @@ internal class NativePlaybackSurface(
                             setTextColor(Color.WHITE)
                             gravity = Gravity.CENTER
                             setPadding(0, activity.dp(4), 0, 0)
+                            setShadowLayer(
+                                activity.dp(2).toFloat(),
+                                0f,
+                                activity.dp(1).toFloat(),
+                                0xCC000000.toInt(),
+                            )
                         },
                     )
                     onFocusChangeListener = OnFocusChangeListener { view, focused ->
@@ -895,13 +915,15 @@ internal class NativePlaybackSurface(
             eventRailExpanded && chromeVisible && !request.compatibilityTest &&
             !pictureInPictureActive && !diagnosticsVisible
 
-    /** The slim indicator shows whenever live events exist and the rail is
-     *  collapsed — including while the chrome is hidden, so it stays visible
-     *  while playing. The Info overlay takes the right side instead. */
+    /** The slim indicator shows whenever live events exist, the rail is
+     *  collapsed and the chrome is open. It is part of the chrome: it fades
+     *  out with the top chips and bottom bar after 4s idle while playing,
+     *  and comes back with them on any remote press (including Right).
+     *  The Info overlay takes the right side instead. */
     private fun eventRailShouldShowCollapsed(): Boolean =
         request.kind == PlaybackKind.LIVE && liveEventItems.isNotEmpty() &&
             !eventRailExpanded && !request.compatibilityTest &&
-            !pictureInPictureActive && !diagnosticsVisible
+            !pictureInPictureActive && !diagnosticsVisible && chromeVisible
 
     private fun refreshEventRailVisibility() {
         eventRailScroll.visibility = if (eventRailShouldShowExpanded()) View.VISIBLE else View.GONE
@@ -931,9 +953,13 @@ internal class NativePlaybackSurface(
             }
         } else {
             refreshEventRailVisibility()
-            eventRailCollapsed.post {
+            // Focus the bottom bar, not the slim indicator: focusing the
+            // indicator re-expands the rail (its focus listener), so
+            // returning focus to it here would immediately reopen the rail
+            // and leave Back with nowhere to go.
+            playPause.post {
                 if (closed || eventRailExpanded) return@post
-                eventRailCollapsed.requestFocus()
+                playPause.requestFocus()
             }
         }
     }
@@ -1065,6 +1091,22 @@ internal class NativePlaybackSurface(
             if (up) scheduleChromeHide()
             return true
         }
+        // Up opens the event rail directly: from a hidden chrome, or from
+        // the bottom bar when the chrome is shown — no need to walk Right
+        // across every bar button first. Down from a hidden chrome just
+        // reveals the chrome (the generic reveal below focuses Pause).
+        // When the rail is already open, Up falls through so it scrolls
+        // the list instead.
+        if (down && key == KeyEvent.KEYCODE_DPAD_UP && request.kind == PlaybackKind.LIVE &&
+            liveEventItems.isNotEmpty() && !eventRailExpanded && !request.compatibilityTest &&
+            !pictureInPictureActive
+        ) {
+            val focused = findFocus()
+            if (!chromeVisible || (focused != null && bottomPanel.isAncestorOf(focused))) {
+                setEventRailExpanded(true)
+                return true
+            }
+        }
         val select = key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER ||
             key == KeyEvent.KEYCODE_NUMPAD_ENTER
         val directional = key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT ||
@@ -1148,10 +1190,18 @@ internal class NativePlaybackSurface(
         isClickable = true
         contentDescription = accessibilityLabel
         if (labeled) {
-            // Stage 2 live bar: dark glass pill with the orange stage-1 focus
-            // ring on top; the short label sits under the icon.
-            background = activity.nativeGlassOverlayBackground()
+            // Liquid-glass pill with the orange stage-1 focus ring on top;
+            // the short label sits under the icon. The fill is deliberately
+            // translucent, so the label gets a soft shadow to stay readable
+            // over bright video.
+            background = activity.nativeLiquidGlassBackground()
             foreground = activity.nativeFocusRingForeground()
+            setShadowLayer(
+                activity.dp(2).toFloat(),
+                0f,
+                activity.dp(1).toFloat(),
+                0xCC000000.toInt(),
+            )
             labeledControlButtons.add(this)
         } else {
             background = activity.nativeFlatOverlayFocusableBackground()
@@ -1265,7 +1315,10 @@ internal class NativePlaybackSurface(
             fadeChromeViewIn(bottomPanel, visible = !request.compatibilityTest)
             fadeChromeViewIn(eventRailScroll, visible = railVisible)
             eventRail.visibility = if (railVisible) View.VISIBLE else View.GONE
-            eventRailCollapsed.visibility = if (eventRailShouldShowCollapsed()) View.VISIBLE else View.GONE
+            // Fade the indicator in (and cancel a hide fade still in
+            // flight) rather than flipping visibility, which a running
+            // fade-out would undo at its end.
+            fadeChromeViewIn(eventRailCollapsed, visible = eventRailShouldShowCollapsed())
             fadeChromeViewIn(diagnostics, visible = diagnosticsVisible)
         }
         val focused = findFocus()
@@ -1307,12 +1360,12 @@ internal class NativePlaybackSurface(
             eventRailScroll.visibility = View.GONE
             eventRail.visibility = View.GONE
             diagnostics.visibility = View.GONE
-            eventRailCollapsed.visibility = if (eventRailShouldShowCollapsed()) View.VISIBLE else View.GONE
+            eventRailCollapsed.visibility = View.GONE
         } else {
             // Fade the whole chrome (top chips, bottom bar, expanded event
-            // rail) out, leaving clean full-screen video. The slim event
-            // indicator stays visible.
-            listOf(topPanel, bottomPanel, eventRailScroll, diagnostics).forEach { view ->
+            // rail, and the slim event indicator) out, leaving clean
+            // full-screen video.
+            listOf(topPanel, bottomPanel, eventRailScroll, diagnostics, eventRailCollapsed).forEach { view ->
                 if (view.visibility == View.VISIBLE) {
                     view.animate().cancel()
                     view.animate().alpha(0f).setDuration(CHROME_FADE_MILLIS).withEndAction {
@@ -1323,7 +1376,6 @@ internal class NativePlaybackSurface(
             }
             eventRail.visibility = View.GONE
         }
-        eventRailCollapsed.visibility = if (eventRailShouldShowCollapsed()) View.VISIBLE else View.GONE
         requestFocus()
     }
 

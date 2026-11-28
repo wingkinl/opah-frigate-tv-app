@@ -4057,7 +4057,7 @@ internal class NativeOpahController(
             onEnterPictureInPicture = actions.onEnterPictureInPicture,
             onCompatibilityTestStatus = viewModel::reportPlaybackCompatibilityStatus,
             onClose = {
-                viewModel.closePlayback()
+                closePlaybackOrReturnToLive()
                 if (request.compatibilityTest) viewModel.loadCameraPlaybackCompatibilityChoices()
             },
             onLoadEventThumbnail = { thumbnailRequest, imageView ->
@@ -4101,7 +4101,7 @@ internal class NativeOpahController(
                     timeLabel = formatEventTime(item.startTime),
                     label = item.objects.firstOrNull()?.humanize() ?: "Motion",
                     thumbnail = NativeThumbnailRequest(NativeThumbnailKind.REVIEW, item.id),
-                ) { viewModel.playReview(item) }
+                ) { viewModel.playReview(item, returnToLiveCameraName = cameraName) }
             }
     }
 
@@ -4677,11 +4677,28 @@ internal class NativeOpahController(
         render(currentState)
     }
 
+    /** Close the current playback. A review opened from the live event rail
+     *  returns to that camera's live stream instead of home — the user was
+     *  watching live when they tapped the event. Any other playback (live
+     *  itself, or a review opened from Activity/home) closes to home. */
+    private fun closePlaybackOrReturnToLive() {
+        val request = currentState.playback
+        val cameraName = request?.returnToLiveCameraName
+        if (request?.kind == app.opah.tv.playback.PlaybackKind.RECORDED && cameraName != null) {
+            val camera = viewModel.state.value.snapshot?.cameras?.firstOrNull { it.name == cameraName }
+            if (camera != null) {
+                viewModel.playAutomatic(camera)
+                return
+            }
+        }
+        viewModel.closePlayback()
+    }
+
     private fun handleBack() {
         when {
             root.navigationOpen -> root.closeNavigation()
             currentState.tvAlertPrivacyGateOpen -> viewModel.cancelTvAlertPrivacyGate()
-            currentState.playback != null -> if (activePlayback?.dismissPlaybackOsd() != true) viewModel.closePlayback()
+            currentState.playback != null -> if (activePlayback?.dismissPlaybackOsd() != true) closePlaybackOrReturnToLive()
             currentState.monitorMode != null -> if (activeMonitor?.dismissPlaybackOsd() != true) viewModel.closeMonitorMode()
             currentState.cameraGroupView != null -> if (activeCameraGroup?.dismissPlaybackOsd() != true) viewModel.closeCameraGroup()
             currentState.ptz.cameraName != null -> viewModel.closePtzControls()

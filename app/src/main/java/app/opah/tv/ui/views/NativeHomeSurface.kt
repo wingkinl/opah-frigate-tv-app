@@ -121,6 +121,14 @@ internal class NativeHomeSurface(
         val viewportDp = (metrics.heightPixels / metrics.density).toInt()
         (viewportDp - HEADER_HEIGHT_DP - RAIL_HEIGHT_DP - 24).coerceIn(180, 420)
     }
+    // Single-camera hero: nearly the whole viewport below the header, so a
+    // lone camera's live thumbnail fills the page instead of leaving the
+    // space for a rail and grid that have nothing to show.
+    private val singleCameraHeroHeightDp: Int = run {
+        val metrics = activity.resources.displayMetrics
+        val viewportDp = (metrics.heightPixels / metrics.density).toInt()
+        (viewportDp - HEADER_HEIGHT_DP - 32).coerceIn(180, 1200)
+    }
     private val heroImage = ImageView(activity).apply {
         layoutParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -409,6 +417,10 @@ internal class NativeHomeSurface(
                 ?: cameras.firstOrNull()
         } else null
         val railTiles = if (showCameraRows) cameras.filterNot { it.key == hero?.key } else emptyList()
+        // A single camera gets the whole page: with no rail and no saved
+        // views to fill the space below, the hero stretches to nearly the
+        // full viewport instead of the capped multi-camera height.
+        updateHeroHeight(showCameraRows && cameras.size == 1 && views.isEmpty())
         filterButtons.forEach { (key, view) -> view.isSelected = key == filterKey }
         updateHero(hero)
         heroContainer.visibility = if (hero != null) View.VISIBLE else View.GONE
@@ -456,6 +468,17 @@ internal class NativeHomeSurface(
                 }
             }
             firstSubmission = false
+        }
+    }
+
+    /** Stretch the hero to nearly the full viewport for a lone camera (no
+     *  rail, no saved views); otherwise the capped multi-camera height. */
+    private fun updateHeroHeight(singleCamera: Boolean) {
+        val targetDp = if (singleCamera) singleCameraHeroHeightDp else heroHeightDp
+        val params = heroContainer.layoutParams as? LayoutParams ?: return
+        if (params.height != activity.dp(targetDp)) {
+            params.height = activity.dp(targetDp)
+            heroContainer.layoutParams = params
         }
     }
 

@@ -286,6 +286,26 @@ internal fun Context.nativeGlassOverlayBackground(): Drawable = GradientDrawable
     setStroke(dp(1), 0x55FFFFFF)
 }
 
+/**
+ * Liquid-glass chrome for the player bottom bar and the event rail: a very
+ * translucent fill with a bright top sheen, a thin light border and a large
+ * radius. True backdrop blur is unavailable on API 30 (the Shield runs
+ * Android 11), so the glass look comes from translucency + border +
+ * highlight, not real blur. Text over it needs a shadow to stay readable
+ * over bright video.
+ */
+internal fun Context.nativeLiquidGlassBackground(): Drawable = GradientDrawable(
+    GradientDrawable.Orientation.TOP_BOTTOM,
+    intArrayOf(
+        0x40FFFFFF, // top sheen: white at ~25%
+        0x2B141C27, // mid: dark overlay tone at ~17%
+        0x4D141C27, // bottom: dark overlay tone at ~30%
+    ),
+).apply {
+    cornerRadius = dp(24).toFloat()
+    setStroke(dp(1), 0x66FFFFFF)
+}
+
 /** Bottom scrim for hero tiles: title text stays readable over bright video. */
 internal fun Context.nativeHeroScrimBackground(): Drawable = GradientDrawable(
     GradientDrawable.Orientation.TOP_BOTTOM,

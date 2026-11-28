@@ -2406,6 +2406,9 @@ class Phase0ViewModel private constructor(
         item: ReviewItem,
         useHomeActivityContext: Boolean = false,
         visibleActivityItemIds: List<String>? = null,
+        /** Camera to return to live for when this review is closed (set when
+         *  the review is opened from that camera's live event rail). */
+        returnToLiveCameraName: String? = null,
     ) {
         val current = if (visibleActivityItemIds != null) _state.value.projectForPrivacy() else _state.value
         if (visibleActivityItemIds != null && current.review.items.none { it.id == item.id }) return
@@ -2416,7 +2419,7 @@ class Phase0ViewModel private constructor(
             useHomeActivityContext = useHomeActivityContext,
             visibleActivityItemIds = visibleActivityItemIds,
         )
-        openReviewPlayback(item, context.itemIds, context.queue)
+        openReviewPlayback(item, context.itemIds, context.queue, returnToLiveCameraName = returnToLiveCameraName)
     }
 
     fun playBriefingHighlights() {
@@ -2545,6 +2548,7 @@ class Phase0ViewModel private constructor(
                 contextItemIds,
                 request.activityQueueContext,
                 request.briefingHighlight,
+                request.returnToLiveCameraName,
             )
             return
         }
@@ -2585,6 +2589,7 @@ class Phase0ViewModel private constructor(
                         contextItemIds,
                         request.activityQueueContext,
                         request.briefingHighlight,
+                        request.returnToLiveCameraName,
                     )
                     return@launch
                 }
@@ -2649,6 +2654,7 @@ class Phase0ViewModel private constructor(
         contextItemIds: List<String>,
         queueContext: Boolean,
         briefingHighlight: Boolean = false,
+        returnToLiveCameraName: String? = null,
     ) {
         if (
             !BuildConfig.DOCUMENTATION_MODE &&
@@ -2665,6 +2671,7 @@ class Phase0ViewModel private constructor(
                 briefingHighlight = briefingHighlight,
                 recordingStartTime = item.startTime,
                 recordingEndTime = item.endTime,
+                returnToLiveCameraName = returnToLiveCameraName,
             )
         } else {
             val profile = current.activeProfile ?: return
@@ -2685,6 +2692,7 @@ class Phase0ViewModel private constructor(
                 briefingHighlight = briefingHighlight,
                 recordingStartTime = item.startTime,
                 recordingEndTime = item.endTime,
+                returnToLiveCameraName = returnToLiveCameraName,
             )
         }
         _state.update { state ->
