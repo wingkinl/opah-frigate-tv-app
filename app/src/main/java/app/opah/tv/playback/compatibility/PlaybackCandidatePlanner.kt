@@ -209,9 +209,14 @@ class PlaybackCandidatePlanner {
     ): PlaybackCandidate? {
         if (failure.stopsFallback) return null
 
-        // megabitus98's issue #21 follow-up: keep the exact source and existing cycle budget.
+        // A failed RTSP source/SDP cannot be repaired by cycling RTSP variants of the same
+        // source, so offer the plain-TCP alternative connection (MSE). This covers both the
+        // missing-setup case (megabitus98's issue #21: RTSP_MISSING_FMTP/VPS/SPS/PPS) and
+        // any other RTSP source failure — e.g. a wrong/unreachable RTSP route (wrong port),
+        // which fails setup/SDP immediately instead of timing out. Keep the exact source
+        // and existing cycle budget; the version gate is still enforced downstream.
         if (!current.alternativeConnection && failure.category == FailureCategory.MEDIA_SOURCE_OR_SDP &&
-            failure.diagnosticCode.isMissingRtspSetup && current.sourceScope in plan.automaticAlternativeSources &&
+            current.sourceScope in plan.automaticAlternativeSources &&
             attempted.none { it.alternativeConnection && it.routeId == current.routeId && it.streamId == current.streamId }
         ) return current.copy(alternativeConnection = true, origin = CandidateOrigin.SAFE_FALLBACK,
             knownGoodRecordGeneration = null)
