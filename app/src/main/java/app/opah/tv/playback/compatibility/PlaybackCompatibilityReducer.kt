@@ -1181,12 +1181,14 @@ class PlaybackCompatibilityReducer(
                         state.attempt.lastVideoProgressElapsedMillis?.let {
                             it > firstFrame && it < event.elapsedMillis && it >= freshnessFloor
                         } == true
-                    val audioProgressIsFresh =
-                        state.attempt.candidate.audioMode == AudioMode.VIDEO_ONLY ||
-                            state.attempt.audioProgressEventCount > 0 &&
-                            state.attempt.lastAudioProgressElapsedMillis?.let {
-                                it > firstFrame && it < event.elapsedMillis && it >= freshnessFloor
-                            } == true
+                    // Missing audio never fails an otherwise good stream: as long as
+                    // the video is good, the stream keeps playing (video-only). A
+                    // camera can legitimately deliver no usable audio — e.g. G.711
+                    // A-law (PCMA), which Media3's RTSP path cannot decode — and
+                    // that must not stop the video. beginPersistence records the
+                    // verified strategy as VIDEO_ONLY when no audio progress was
+                    // observed, so the persisted record reflects what was actually
+                    // delivered.
                     when {
                         !videoProgressIsFresh -> handleFailure(
                             state,
@@ -1194,16 +1196,6 @@ class PlaybackCompatibilityReducer(
                                 category = FailureCategory.REPEATED_BUFFERING_OR_STALL,
                                 phase = FailurePhase.STABLE_DWELL_PROBE,
                                 diagnosticCode = PlaybackDiagnosticCode.VIDEO_PROGRESS_STALLED,
-                            ),
-                            event.elapsedMillis,
-                        )
-
-                        !audioProgressIsFresh -> handleFailure(
-                            state,
-                            ClassifiedPlaybackFailure(
-                                category = FailureCategory.AUDIO_RENDERER,
-                                phase = FailurePhase.STABLE_DWELL_PROBE,
-                                diagnosticCode = PlaybackDiagnosticCode.AUDIO_PROGRESS_MISSING,
                             ),
                             event.elapsedMillis,
                         )
@@ -1533,14 +1525,32 @@ class PlaybackCompatibilityReducer(
             audioProgressEventCount = state.attempt.audioProgressEventCount,
             decoderEvidence = state.attempt.decoderEvidence,
         )
+        // A stream that delivered good video but no audio progress is
+        // verified as video-only. This keeps the VerifiedPlaybackStrategy
+        // invariant (an audio-enabled strategy requires positive audio
+        // progress) and makes the persisted known-good strategy reflect
+        // what was actually delivered, so later sessions start video-only
+        // instead of failing on audio again. Audio is still verified as
+        // WITH_AUDIO whenever it was observed.
+        val effectiveCandidate = if (state.attempt.candidate.audioMode == AudioMode.WITH_AUDIO &&
+            state.attempt.audioProgressEventCount == 0
+        ) {
+            state.attempt.candidate.copy(
+                audioMode = AudioMode.VIDEO_ONLY,
+                origin = CandidateOrigin.SAFE_FALLBACK,
+                knownGoodRecordGeneration = null,
+            )
+        } else {
+            state.attempt.candidate
+        }
         val strategy = VerifiedPlaybackStrategy(
             identity = state.plan.identity,
-            candidate = state.attempt.candidate,
+            candidate = effectiveCandidate,
             evidence = evidence,
         )
         val run = state.run.accept(atMillis)
         val persistenceDeadline = safeAdd(atMillis, run.plan.budget.persistenceTimeoutMillis)
-        val attempt = state.attempt.copy(phase = AttemptPhase.VERIFIED)
+        val attempt = state.attempt.copy(phase = AttemptPhase.VERIFIED, candidate = effectiveCandidate)
         if (attempt.candidate.alternativeConnection) return PlaybackTransition(
             PlaybackCompatibilityState.UnpersistedLive(run, attempt, strategy,
                 PlaybackResult.UnpersistedLive(attempt.candidate, PersistenceFailureReason.SESSION_ONLY_CONNECTION,
