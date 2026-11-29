@@ -207,9 +207,11 @@ data class AppUpdateUiState(
 /**
  * Which localized update error to show on the Update page. Resolved to
  * text at render time (see [AppUpdateUiState.errorKind]) so it follows
- * the current language.
+ * the current language. Must stay public: AppUpdateUiState is a public
+ * data class, and a public type cannot expose an internal one (run #43
+ * failed on exactly this — same error class as run #37).
  */
-internal enum class AppUpdateErrorKind(@StringRes val stringRes: Int) {
+enum class AppUpdateErrorKind(@StringRes val stringRes: Int) {
     CHECK_FAILED(R.string.native_update_check_failed),
     DOWNLOAD_FAILED(R.string.native_update_download_failed),
     VERIFY_FAILED(R.string.native_update_verify_failed),
