@@ -39,12 +39,41 @@
         android:paddingEnd="36dp"
         android:paddingBottom="28dp" />
 
+    <!-- Blurred snapshot of the content while the nav rail is open
+         (build 34, BlurredScrim.kt): the content host is captured into a
+         small bitmap, box-blurred, and shown here, with a dark tint over
+         it. Same content-area geometry as the plain scrim below. If the
+         capture fails, this stays hidden and the plain scrim is used. -->
+    <ImageView
+        android:id="@+id/native_nav_scrim_blur"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginStart="88dp"
+        android:elevation="5dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:visibility="gone" />
+
+    <!-- Dark tint over the blurred snapshot (alpha set in code from
+         BlurredScrim.BLURRED_SCRIM_TINT_ALPHA, the single tuning knob).
+         Tapping it closes the rail, like the plain scrim. -->
+    <View
+        android:id="@+id/native_nav_scrim_tint"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginStart="88dp"
+        android:elevation="5dp"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
+
     <!-- Dim over the content while the nav rail is open: the rail is
          translucent frosted glass, so settings text showing through it is
          hard to read. True backdrop blur is unavailable on API 30, so a
          dark scrim does the job. It covers the content area only
          (marginStart matches the content host), so the wallpaper behind
-         the rail's left edge stays undimmed. Tapping it closes the rail. -->
+         the rail's left edge stays undimmed. Tapping it closes the rail.
+         This plain scrim is still the fallback when the blurred snapshot
+         (above) cannot be captured. -->
     <View
         android:id="@+id/native_nav_scrim"
         android:layout_width="match_parent"
