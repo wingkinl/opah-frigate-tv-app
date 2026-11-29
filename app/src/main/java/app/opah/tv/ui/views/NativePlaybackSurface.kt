@@ -507,6 +507,15 @@ internal class NativePlaybackSurface(
         .apply { tag = "playback:recovery-https" }
     private val recoveryConnection = controlButton(activity.getString(R.string.settings_page_connection), R.drawable.ic_videocam, activity.getString(R.string.native_playback_choose_another_connection), labeled = request.kind == PlaybackKind.LIVE) { liveRecoveryActions.chooseConnection?.invoke() }
         .apply { tag = "playback:recovery-connection" }
+    /**
+     * Failed-state Info: the primary bar (which holds the main Info button)
+     * is replaced by this recovery bar once the stream gives up, so without
+     * this button the diagnostics overlay — the only way to read the Last
+     * error / Player error — is unreachable in the failed state. It opens
+     * the same overlay as the main Info button (toggleDiagnostics).
+     */
+    private val recoveryDiagnostics = controlButton(activity.getString(R.string.native_playback_info), R.drawable.ic_playback_info, activity.getString(R.string.playback_controls_show_info), labeled = request.kind == PlaybackKind.LIVE) { toggleDiagnostics() }
+        .apply { tag = "playback:recovery-diagnostics" }
     private val recoveryBack = controlButton(activity.getString(R.string.settings_back), R.drawable.ic_arrow_back, activity.getString(R.string.settings_back), labeled = request.kind == PlaybackKind.LIVE, action = onClose)
         .apply { tag = "playback:recovery-back" }
     private val recoveryControls = LinearLayout(activity).apply {
@@ -517,6 +526,7 @@ internal class NativePlaybackSurface(
         addView(recoveryChooseStream)
         addView(recoveryRetry)
         addView(recoveryConnection)
+        addView(recoveryDiagnostics)
         addView(recoveryBack)
     }
     /** Stage 2 live event rail: recent events for this camera, right edge.
@@ -773,6 +783,12 @@ internal class NativePlaybackSurface(
         recoveryRetry.visibility = if (actions.retry == null || recoveryBackOnly || recoverySizeOnly) View.GONE else View.VISIBLE
         recoveryHttps.visibility = if (actions.tryHttps == null || recoveryBackOnly || recoverySizeOnly) View.GONE else View.VISIBLE
         recoveryConnection.visibility = if (actions.chooseConnection == null || recoveryBackOnly || recoverySizeOnly) View.GONE else View.VISIBLE
+        // The Info button follows the same back-only rule as the other
+        // recovery actions, and its selected state tracks the overlay so it
+        // reads correctly if the overlay was already open when the stream
+        // failed (or when actions are refreshed while it is showing).
+        recoveryDiagnostics.visibility = if (!diagnosticsEnabled || recoveryBackOnly) View.GONE else View.VISIBLE
+        recoveryDiagnostics.isSelected = diagnosticsVisible
         if (setupRecoveryVisible && findFocus()?.takeIf {
                 recoveryControls.isAncestorOf(it) && it.isShown && it.isEnabled && it.isFocusable
             } == null
@@ -977,6 +993,7 @@ internal class NativePlaybackSurface(
             diagnosticsVisible = false
             diagnostics.visibility = View.GONE
             diagnosticButton.isSelected = false
+            recoveryDiagnostics.isSelected = false
             showChrome(requestFocus = false)
             refreshEventRailVisibility()
             eventRail.post {
@@ -1065,6 +1082,7 @@ internal class NativePlaybackSurface(
         diagnosticsVisible = false
         updateMoreControlsVisibility()
         diagnosticButton.isSelected = false
+        recoveryDiagnostics.isSelected = false
         hideChrome(force = true)
         return true
     }
@@ -1300,6 +1318,7 @@ internal class NativePlaybackSurface(
             diagnosticsVisible = false
             diagnostics.visibility = View.GONE
             diagnosticButton.isSelected = false
+            recoveryDiagnostics.isSelected = false
         }
         updateMoreControlsVisibility()
         if (moreExpanded) {
@@ -1326,6 +1345,7 @@ internal class NativePlaybackSurface(
         }
         diagnostics.visibility = if (diagnosticsVisible && chromeVisible) View.VISIBLE else View.GONE
         diagnosticButton.isSelected = diagnosticsVisible
+        recoveryDiagnostics.isSelected = diagnosticsVisible
         refreshEventRailVisibility()
         updateDiagnostics()
         if (diagnosticsVisible) chromeHideJob?.cancel() else scheduleChromeHide()
