@@ -472,6 +472,14 @@ internal class NativeHomeSurface(
     private var heroPlayer: ExoPlayer? = null
     private var heroMuted = true
     private var heroMaximised = false
+    /** Pre-maximise hero geometry, saved by maximiseHero() and restored
+     *  verbatim by minimiseHero() (build 49). Recomputing the height on
+     *  minimise would measure against the still-full-height surface — the
+     *  content-host insets are only restored after — and bake in a hero
+     *  56dp too tall (the host padding), which also makes the video render
+     *  wider (RESIZE_MODE_FIT) and the focus border taller. */
+    private var savedHeroHeightPx: Int? = null
+    private var savedHeroTopMarginPx: Int? = null
     private var heroChromeVisible = false
     private var heroChromeHideJob: Job? = null
     private var heroDiagnosticsVisible = false
@@ -1167,6 +1175,10 @@ internal class NativeHomeSurface(
         getChildAt(0)?.visibility = View.GONE
         railView.visibility = View.GONE
         findViewWithTag<View>("home:grid-viewport")?.visibility = View.GONE
+        // Build 49: save the exact pre-maximise geometry before overwriting
+        // it — minimiseHero() restores these verbatim (see there).
+        savedHeroHeightPx = params.height
+        savedHeroTopMarginPx = params.topMargin
         params.height = LayoutParams.MATCH_PARENT
         params.topMargin = 0
         heroContainer.layoutParams = params
@@ -1201,11 +1213,40 @@ internal class NativeHomeSurface(
         getChildAt(0)?.visibility = View.VISIBLE
         railView.visibility = if (railAdapter.currentList.isNotEmpty()) View.VISIBLE else View.GONE
         findViewWithTag<View>("home:grid-viewport")?.visibility = View.VISIBLE
-        params.topMargin = activity.dp(HERO_TOP_MARGIN_DP)
+        // Build 49: restore the exact pre-maximise geometry saved by
+        // maximiseHero(), instead of recomputing the height here. The old
+        // code called updateHeroHeight() at this point, but the content-host
+        // insets are only restored by onHeroMaximisedChanged(false) below,
+        // so the surface was still full-viewport height (540dp at 1080p,
+        // not 484dp) and the fit baked in a hero 56dp too tall (454dp vs
+        // 398dp) — nothing re-fit it afterwards, so the video rendered
+        // wider (RESIZE_MODE_FIT) and the focus border stayed taller.
+        // The header height read is also stale-but-nonzero (a GONE child
+        // keeps its last laid-out height in a LinearLayout), so the fit
+        // did not even fall back — it computed the too-tall value.
+        val savedHeight = savedHeroHeightPx
+        val savedTopMargin = savedHeroTopMarginPx
+        savedHeroHeightPx = null
+        savedHeroTopMarginPx = null
+        params.topMargin = savedTopMargin ?: activity.dp(HERO_TOP_MARGIN_DP)
+        if (savedHeight != null) params.height = savedHeight
         heroContainer.layoutParams = params
-        updateHeroHeight(lastSingleCamera)
+        // Safety net: re-fit once laid out, when the restored insets give
+        // real measurements again — a no-op when the restored height
+        // already matches, and the correct value when nothing was saved.
+        heroContainer.doOnLayout { updateHeroHeight(lastSingleCamera) }
         onHeroMaximisedChanged(false)
         heroContainer.requestFocus()
+        // Build 49: re-assert focus on the hero after the layout settles.
+        // Hiding the maximised chrome (the focused play/pause button inside
+        // the now-GONE bottom panel) makes the framework re-assign focus
+        // during the next layout traversal, after the synchronous
+        // requestFocus() above — so focus ended up elsewhere and the focus
+        // listener left the hero border hidden. The listener shows the
+        // border once focus lands back on the hero.
+        heroContainer.doOnLayout {
+            if (!heroMaximised && !closed) heroContainer.requestFocus()
+        }
     }
 
     /** Back while maximised, mirroring the fullscreen dismissPlaybackOsd
