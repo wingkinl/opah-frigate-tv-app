@@ -460,50 +460,7 @@ data class AppSettings(
     val devBlurCaptureDownscale: Int = BlurredScrimDefaults.CAPTURE_DOWNSCALE,
     val devBlurTintPercent: Int = BlurredScrimDefaults.TINT_PERCENT,
     val devBlurredScrimEnabled: Boolean = BlurredScrimDefaults.ENABLED,
-    // DEV-ONLY DEBUG SECTION — remove before final release. The
-    // navigation-rail style the user is trying (build 37): the five
-    // choices from the rail mockups, persisted like any other setting.
-    // DEFAULT IS OPAQUE_GLASS, not CURRENT — the user picked mockup C
-    // ("Opaque glass", the less transparent bar) as the style build 37
-    // ships with. CURRENT stays in the list so the user can compare and
-    // go back to the existing look.
-    val devRailStyle: DevRailStyle = DevRailStyle.OPAQUE_GLASS,
 )
-
-/** DEV-ONLY rail styles (build 37) — remove before final release,
- *  together with the Dev section. The five choices on the Dev settings
- *  page, in list order: CURRENT is the existing transparent light
- *  frosted-glass rail + the Dev tint value; SOLID is mockup A (solid
- *  opaque white rail, dark text); DARK is mockup B (solid dark navy
- *  rail, near-white text); OPAQUE_GLASS is mockup C (milky-white
- *  frosted glass, ~70% white, hairline + drop shadow, dark text);
- *  DARKER_TINT is mockup D (current transparent glass rail, dark text,
- *  scrim tint fixed at DARKER_TINT_PERCENT, overriding the Dev tint
- *  value while active). Stored in DataStore by .name; see
- *  SettingsRepository.DEV_RAIL_STYLE. LIGHT + WALLPAPER-OFF BOOST
- *  (build 37 refinement): in Light mode with the wallpaper OFF the
- *  glass styles go near-opaque white — CURRENT / DARKER_TINT use a 90%
- *  white top/mid fading to ~95% at the bottom, OPAQUE_GLASS rises from
- *  ~70% to 90% white; SOLID and DARK are already opaque and unchanged.
- *  See NativeTheme.nativeRailBackground and
- *  NativeOpahController.boostRailOpacity. Public (not internal): the
- *  AppSettings field and the ViewModel updater are public, and Kotlin
- *  forbids a public function from exposing an internal parameter type
- *  (run #37 compile failure). */
-enum class DevRailStyle {
-    CURRENT,
-    SOLID,
-    DARK,
-    OPAQUE_GLASS,
-    DARKER_TINT,
-    ;
-
-    companion object {
-        /** Fixed scrim tint (percent) while DARKER_TINT is active —
-         *  overrides the Dev tint control; see BlurredScrim.applySettings. */
-        const val DARKER_TINT_PERCENT = 55
-    }
-}
 
 /** Defaults and valid ranges for the DEV-ONLY blur tuning. Single source
  *  of truth: AppSettings defaults, the ViewModel updaters, and

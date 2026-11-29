@@ -5,7 +5,6 @@ import android.graphics.Canvas
 import android.view.View
 import app.opah.tv.data.model.AppSettings
 import app.opah.tv.data.model.BlurredScrimDefaults
-import app.opah.tv.data.model.DevRailStyle
 
 /**
  * Blurred-snapshot scrim (build 34; tunable from the Dev settings page
@@ -36,11 +35,6 @@ import app.opah.tv.data.model.DevRailStyle
  * BlurredScrimDefaults — the user's tuned values from build-35 testing
  * (radius 2, downscale 4, tint 30%), not the build-34 defaults
  * (radius 7, downscale 6).
- *
- * RAIL STYLE (build 37, DEV-ONLY): when the Dev rail style is
- * DARKER_TINT the tint is fixed at DevRailStyle.DARKER_TINT_PERCENT
- * (55%), overriding the Dev tint control while that style is active;
- * the tint control still sets the tint for the other four styles.
  *
  * REVERT: turn the blurred scrim off on the Dev page (or flip
  * BlurredScrimDefaults.ENABLED to false) and the old plain 45% black
@@ -79,17 +73,12 @@ object BlurredScrim {
         captureDownscale = settings.devBlurCaptureDownscale
             .takeIf { it in BlurredScrimDefaults.CAPTURE_DOWNSCALE_OPTIONS }
             ?: BlurredScrimDefaults.CAPTURE_DOWNSCALE
-        // Build 37 (DEV-ONLY): the DARKER_TINT rail style fixes the scrim
-        // tint at 55%, overriding the Dev tint control while active.
-        // The tint control still sets the tint for the other styles.
-        tintAlpha = if (settings.devRailStyle == DevRailStyle.DARKER_TINT) {
-            DevRailStyle.DARKER_TINT_PERCENT / 100f
-        } else {
-            settings.devBlurTintPercent.coerceIn(
-                BlurredScrimDefaults.MIN_TINT_PERCENT,
-                BlurredScrimDefaults.MAX_TINT_PERCENT,
-            ) / 100f
-        }
+        // The Dev tint control always sets the tint now (build 39:
+        // the DARKER_TINT rail style that used to fix it at 55% is gone).
+        tintAlpha = settings.devBlurTintPercent.coerceIn(
+            BlurredScrimDefaults.MIN_TINT_PERCENT,
+            BlurredScrimDefaults.MAX_TINT_PERCENT,
+        ) / 100f
         enabled = settings.devBlurredScrimEnabled
     }
 

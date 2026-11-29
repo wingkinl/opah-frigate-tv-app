@@ -18,7 +18,6 @@ import android.view.animation.DecelerateInterpolator
 import androidx.core.graphics.ColorUtils
 import app.opah.tv.data.model.AppSettings
 import app.opah.tv.data.model.AppearanceMode
-import app.opah.tv.data.model.DevRailStyle
 import app.opah.tv.data.model.WallpaperMode
 import kotlin.math.roundToInt
 
@@ -527,61 +526,27 @@ internal fun Context.nativeDarkRailBackground(): Drawable = GradientDrawable(
 }
 
 /**
- * DEV-ONLY (build 37): the nav rail's background for the active Dev rail
- * style (see DevRailStyle). CURRENT and DARKER_TINT keep the existing
- * frosted glass (nativeDarkRailBackground); DARKER_TINT differs only in
- * its scrim tint, which BlurredScrim.applySettings handles. SOLID is
- * mockup A — solid opaque white with a faint 10%-black hairline so the
- * edge still reads against the light-grey wallpaper-OFF canvas.
- * DARK is mockup B — solid near-black navy 0xFF141C27 (the same navy as
- * the reduced-transparency fallback gradient's bottom) with a faint
- * 10%-white hairline. OPAQUE_GLASS is mockup C — milky-white frosted
+ * The nav rail's background (build 39): Opaque glass is now the only
+ * rail style — the user picked mockup C in build 37 and it ships
+ * hardcoded (the Dev rail-style picker is gone). Milky-white frosted
  * glass, ~70% white (0xB3FFFFFF), with a visible 20%-black 1dp
  * hairline; the soft drop shadow is the rail view's elevation, set in
- * NativeOpahController.styleRoot, not here (a Drawable cannot cast one).
+ * NativeOpahController.styleRoot (always 8dp now), not here (a
+ * Drawable cannot cast one).
  *
- * LIGHT + WALLPAPER-OFF BOOST (build 37 refinement): when [boostOpacity]
- * is true — Light mode (palette background luminance > 0.5, the same
- * gate snapshot() uses for lightCanvas) with the wallpaper OFF — the
- * glass styles go near-opaque white, because the translucent glass over
- * the light-grey canvas is the hardest-to-read rail: CURRENT and
- * DARKER_TINT use a 90% white top/mid fading to ~95% white at the
- * bottom (keeping the existing gradient direction), OPAQUE_GLASS rises
- * from ~70% to 90% white. SOLID and DARK are already opaque and ignore
- * the flag. With a wallpaper ON, or in Dark mode, the styles keep their
- * normal opacity. The flag is computed in NativeOpahController
- * (styleRoot's caller) from the fresh settings, because styleRoot can
- * run while currentState still holds the previous settings.
- * The rail's labels/icons use palette.glassText for every style except
- * DARK, which forces near-white — see NativeOpahController.railTextColor.
+ * LIGHT + WALLPAPER-OFF BOOST (build 37 refinement, kept): when
+ * [boostOpacity] is true — Light mode (palette background luminance >
+ * 0.5, the same gate snapshot() uses for lightCanvas) with the
+ * wallpaper OFF — the rail rises from ~70% to 90% white, because the
+ * translucent glass over the light-grey canvas is the hardest-to-read
+ * rail. With a wallpaper ON, or in Dark mode, it keeps its normal
+ * opacity. The flag is computed in NativeOpahController (styleRoot's
+ * caller) from the fresh settings, because styleRoot can run while
+ * currentState still holds the previous settings.
+ * The rail's labels/icons use palette.glassText.
  */
-internal fun Context.nativeRailBackground(style: DevRailStyle, boostOpacity: Boolean = false): Drawable = when (style) {
-    DevRailStyle.CURRENT, DevRailStyle.DARKER_TINT -> if (boostOpacity) {
-        GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(0xE6FFFFFF.toInt(), 0xE6FFFFFF.toInt(), 0xF2FFFFFF.toInt()),
-        ).apply {
-            cornerRadius = dp(if (NativeTheme.subtleRoundedCorners) 24 else 20).toFloat()
-            // Faint dark hairline (as on SOLID) so the near-white edge
-            // still reads against the light-grey canvas.
-            setStroke(dp(1), 0x14000000)
-        }
-    } else {
-        nativeDarkRailBackground()
-    }
-    DevRailStyle.SOLID -> GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        setColor(0xFFFFFFFF.toInt())
-        cornerRadius = dp(if (NativeTheme.subtleRoundedCorners) 24 else 20).toFloat()
-        setStroke(dp(1), 0x14000000)
-    }
-    DevRailStyle.DARK -> GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        setColor(0xFF141C27.toInt())
-        cornerRadius = dp(if (NativeTheme.subtleRoundedCorners) 24 else 20).toFloat()
-        setStroke(dp(1), 0x1AFFFFFF)
-    }
-    DevRailStyle.OPAQUE_GLASS -> GradientDrawable().apply {
+internal fun Context.nativeRailBackground(boostOpacity: Boolean = false): Drawable =
+    GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
         // ~70% white normally; 90% white when boostOpacity (Light +
         // wallpaper OFF) — clearly more opaque on the light-grey canvas.
@@ -589,24 +554,20 @@ internal fun Context.nativeRailBackground(style: DevRailStyle, boostOpacity: Boo
         cornerRadius = dp(if (NativeTheme.subtleRoundedCorners) 24 else 20).toFloat()
         setStroke(dp(1), 0x33000000)
     }
-}
 
 /**
- * DEV-ONLY (build 37): the rail items' focusable background for the
- * active Dev rail style. Same states as
+ * The rail items' focusable background (build 39): Opaque glass is
+ * the only rail style now, so the resting fill is transparent always
+ * (that was already the rest for OPAQUE_GLASS, and for every style
+ * while boosted) — no translucent glass pill shows on any row over
+ * the milky rail. Same states as
  * nativeFlatOverlayFocusableBackground (white focus plate when focused,
- * selectedFill when selected-but-unfocused) — but the resting fill is
- * transparent for the opaque styles (SOLID, DARK, OPAQUE_GLASS), so the
- * rail items do not show a translucent glass pill on every row over the
- * solid/milky rail, as the mockups show none. CURRENT and DARKER_TINT
- * keep the glassFill rest, exactly as before — except when
- * [boostOpacity] (Light + wallpaper OFF, see nativeRailBackground):
- * the boosted rail is near-opaque white, where the 18% grey glassFill
- * rest would show as a grey pill on every row, so the rest is
- * transparent for every style while boosted.
+ * selectedFill when selected-but-unfocused). [boostOpacity] (Light +
+ * wallpaper OFF, see nativeRailBackground) is kept for signature
+ * symmetry with nativeRailBackground; the rest is transparent with or
+ * without it.
  */
 internal fun Context.nativeRailItemFocusableBackground(
-    style: DevRailStyle,
     boostOpacity: Boolean = false,
 ): StateListDrawable =
     StateListDrawable().apply {
@@ -620,14 +581,7 @@ internal fun Context.nativeRailItemFocusableBackground(
         )
         addState(
             intArrayOf(),
-            nativeUiShape(
-                when {
-                    boostOpacity -> Color.TRANSPARENT
-                    style == DevRailStyle.CURRENT || style == DevRailStyle.DARKER_TINT ->
-                        if (NativeTheme.reducedTransparency) 0xFF202733.toInt() else NativeTheme.palette.glassFill
-                    else -> Color.TRANSPARENT
-                },
-            ),
+            nativeUiShape(Color.TRANSPARENT),
         )
     }
 

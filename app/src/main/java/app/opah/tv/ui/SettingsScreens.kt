@@ -63,7 +63,6 @@ import app.opah.tv.data.model.CustomThemeColors
 import app.opah.tv.data.model.StreamPreference
 import app.opah.tv.data.model.AppSettings
 import app.opah.tv.data.model.BlurredScrimDefaults
-import app.opah.tv.data.model.DevRailStyle
 import android.app.Activity
 import app.opah.tv.R
 import app.opah.tv.data.model.LanguagePreference
@@ -1955,7 +1954,6 @@ internal fun DevSettingsScreen(
     onBlurCaptureDownscale: (Int) -> Unit,
     onBlurTintPercent: (Int) -> Unit,
     onBlurredScrimEnabled: (Boolean) -> Unit,
-    onRailStyle: (DevRailStyle) -> Unit,
     onBack: () -> Unit,
     initialFocusRequester: FocusRequester,
 ) {
@@ -2006,33 +2004,6 @@ internal fun DevSettingsScreen(
                 label = { downscale -> "×$downscale" },
                 keyPrefix = "settings:dev:blur-downscale",
                 onSelect = onBlurCaptureDownscale,
-            )
-        }
-        SettingsSection(
-            stringResource(R.string.dev_rail_style),
-            stringResource(R.string.dev_rail_style_desc),
-        ) {
-            // ChoiceRow's label is a plain (T) -> String lambda, so
-            // resolve the five labels here in the composable body first.
-            val currentLabel = stringResource(R.string.dev_rail_style_current)
-            val solidLabel = stringResource(R.string.dev_rail_style_solid)
-            val darkLabel = stringResource(R.string.dev_rail_style_dark)
-            val opaqueGlassLabel = stringResource(R.string.dev_rail_style_opaque_glass)
-            val darkerTintLabel = stringResource(R.string.dev_rail_style_darker_tint)
-            ChoiceRow(
-                values = DevRailStyle.entries,
-                selected = settings.devRailStyle,
-                label = { style ->
-                    when (style) {
-                        DevRailStyle.CURRENT -> currentLabel
-                        DevRailStyle.SOLID -> solidLabel
-                        DevRailStyle.DARK -> darkLabel
-                        DevRailStyle.OPAQUE_GLASS -> opaqueGlassLabel
-                        DevRailStyle.DARKER_TINT -> darkerTintLabel
-                    }
-                },
-                keyPrefix = "settings:dev:rail-style",
-                onSelect = onRailStyle,
             )
         }
     }

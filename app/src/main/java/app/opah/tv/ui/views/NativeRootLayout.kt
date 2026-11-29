@@ -1,5 +1,8 @@
 package app.opah.tv.ui.views
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -8,11 +11,22 @@ import android.view.FocusFinder
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import androidx.core.view.isVisible
 import app.opah.tv.R
+import kotlin.math.roundToInt
+
+/**
+ * Rail open/close animation duration (build 39): the width animator in
+ * animateRailEntrance/animateRailExit and the controller's label fade
+ * (NativeOpahController.startRailLabelFade) share this so the labels
+ * finish fading exactly when the rail finishes narrowing. Matches the
+ * 200ms focus-motion duration.
+ */
+internal const val RAIL_ANIMATION_DURATION_MS = 200L
 
 internal class NativeRootLayout @JvmOverloads constructor(
     context: Context,
@@ -35,6 +49,19 @@ internal class NativeRootLayout @JvmOverloads constructor(
     // a rapid open-close-open from applying a stale close end-state after
     // the rail has already reopened (see animateRailExit).
     private var railAnimationGeneration = 0
+    // Build 39: the animator driving the rail width + slide (see
+    // animateRailEntrance/animateRailExit). Cancelled wherever
+    // navigationRail.animate().cancel() is called — finishRailExit(),
+    // and the start of either animation — so a stale animator can never
+    // keep moving the width after the rail has snapped or reopened.
+    private var railSlideAnimator: ValueAnimator? = null
+    // Build 39: a close animation is in flight and finishRailExit()
+    // still owes the controller its collapse callback. Set in
+    // animateRailExit, cleared in finishRailExit before the callback
+    // fires. openNavigation() snaps a still-closing rail via
+    // finishRailExit(), so the callback fires there too — and only
+    // there, never on a plain open with no close in flight.
+    private var railClosePending = false
 
     var navigationOpen: Boolean = false
         private set
@@ -42,6 +69,13 @@ internal class NativeRootLayout @JvmOverloads constructor(
     var onBackFromContent: (() -> Unit)? = null
     var onNavigationOpened: (() -> Unit)? = null
     var onNavigationStateChanged: ((Boolean) -> Unit)? = null
+    // Build 39 (issue 3): invoked at the end of finishRailExit(), after
+    // the narrow width and the scrim hide are applied — the controller
+    // applies the collapsed rail layout (labels gone, icons centred)
+    // here, not at close start. In the reduced-motion path
+    // finishRailExit() is called directly from animateRailExit(), so the
+    // callback fires immediately there too.
+    var onRailCollapseFinished: (() -> Unit)? = null
     var onRestoreContentFocus: (() -> Boolean)? = null
 
     override fun onFinishInflate() {
@@ -88,8 +122,10 @@ internal class NativeRootLayout @JvmOverloads constructor(
         // Capture the blurred snapshot BEFORE the rail widens: the capture
         // crops the content area out of the root, and a 172dp rail would
         // reach into that area and photograph itself into the snapshot.
+        // The widen itself is animated by animateRailEntrance (56dp ->
+        // 172dp alongside the slide), never snapped — the instant width
+        // set that used to live here was the jump the eye read.
         showNavigationScrim()
-        navigationRail.layoutParams = navigationRail.layoutParams.apply { width = context.dp(172) }
         animateRailEntrance()
         onNavigationStateChanged?.invoke(true)
         onNavigationOpened?.invoke()
@@ -110,7 +146,7 @@ internal class NativeRootLayout @JvmOverloads constructor(
                 contentHost.focusSearch(View.FOCUS_DOWN)?.requestFocus()
             }
         }
-        // The rail itself slides out over ~180ms (animateRailExit, the
+        // The rail itself slides out over ~200ms (animateRailExit, the
         // mirror of animateRailEntrance); the scrim hides and the rail
         // narrows when that animation ends. Focus, focusability, and the
         // state callback above all happen immediately, exactly as before
@@ -250,50 +286,86 @@ internal class NativeRootLayout @JvmOverloads constructor(
         if (!hasWindowFocus) consumedRootKey = null
     }
 
+    /**
+     * Rail entrance (build 39): the width is ANIMATED 56dp -> 172dp
+     * alongside the translationX slide (-6dp -> 0), one ValueAnimator
+     * driving both so they stay in sync, DecelerateInterpolator, 200ms
+     * (RAIL_ANIMATION_DURATION_MS, matching the 200ms focus-motion
+     * duration). Before build 39 the width snapped to 172dp instantly
+     * here and only the slide was animated — the snap was the jump the
+     * eye read. The blurred-snapshot capture still happens before this
+     * (in openNavigation), so a widened rail never photographs itself
+     * into the snapshot. With reduced motion the end state applies
+     * immediately, exactly like the instant open before.
+     */
     private fun animateRailEntrance() {
         // Bump first: if a close animation is cancelled by the call
         // below, its end-action must see a stale generation and no-op
         // (it may fire synchronously from cancel()).
         ++railAnimationGeneration
-        navigationRail.animate().cancel()
+        cancelRailAnimators()
+        val endWidth = context.dp(172)
         if (NativeTheme.reducedMotion) {
             navigationRail.translationX = 0f
+            setRailWidth(endWidth)
             return
         }
-        navigationRail.translationX = -context.dp(6).toFloat()
-        navigationRail.animate().translationX(0f).setDuration(180L).start()
+        val startWidth = navigationRail.layoutParams.width.takeIf { it > 0 } ?: context.dp(56)
+        val startTranslationX = -context.dp(6).toFloat()
+        navigationRail.translationX = startTranslationX
+        railSlideAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = RAIL_ANIMATION_DURATION_MS
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { animator ->
+                val fraction = animator.animatedValue as Float
+                setRailWidth((startWidth + (endWidth - startWidth) * fraction).roundToInt())
+                navigationRail.translationX = startTranslationX * (1f - fraction)
+            }
+            start()
+        }
     }
 
     /**
-     * Close animation (build 35): the exact mirror of
-     * animateRailEntrance — same animated property (translationX), same
-     * duration (180ms), same interpolator (the ViewPropertyAnimator
-     * default), reversed: the rail slides 0 -> -6dp instead of
-     * -6dp -> 0. The rail stays wide while it slides out; the narrow
-     * (56dp) end state and the scrim hide land in finishRailExit() when
-     * the slide ends, so the close reads as the open played backwards.
-     * With reduced motion the end state applies immediately, exactly
-     * like the instant close before build 35.
+     * Close animation (build 39): the exact mirror of
+     * animateRailEntrance — the same animator drives the width 172dp ->
+     * 56dp and the slide 0 -> -6dp, same duration (200ms), same
+     * interpolator, reversed. The narrow (56dp) end state and the scrim
+     * hide land in finishRailExit() when the animation ends, so the
+     * close reads as the open played backwards. With reduced motion the
+     * end state applies immediately, exactly like the instant close
+     * before build 35.
      */
     private fun animateRailExit() {
         // Bump first, then cancel: a stale end-action from an earlier
         // close (if any) must no-op, and this close's own end-action
         // captures the generation below.
         ++railAnimationGeneration
-        navigationRail.animate().cancel()
+        cancelRailAnimators()
+        railClosePending = true
         if (NativeTheme.reducedMotion) {
             finishRailExit()
             return
         }
         val generation = railAnimationGeneration
+        val startWidth = navigationRail.layoutParams.width.takeIf { it > 0 } ?: context.dp(172)
+        val endWidth = context.dp(56)
+        val endTranslationX = -context.dp(6).toFloat()
         navigationRail.translationX = 0f
-        navigationRail.animate()
-            .translationX(-context.dp(6).toFloat())
-            .setDuration(180L)
-            .withEndAction {
-                if (generation == railAnimationGeneration) finishRailExit()
+        railSlideAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = RAIL_ANIMATION_DURATION_MS
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { animator ->
+                val fraction = animator.animatedValue as Float
+                setRailWidth((startWidth + (endWidth - startWidth) * fraction).roundToInt())
+                navigationRail.translationX = endTranslationX * fraction
             }
-            .start()
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    if (generation == railAnimationGeneration) finishRailExit()
+                }
+            })
+            start()
+        }
     }
 
     /**
@@ -301,14 +373,39 @@ internal class NativeRootLayout @JvmOverloads constructor(
      * scrim hidden (and its bitmap recycled). Idempotent and safe to call
      * directly — openNavigation() does so to snap a still-closing rail
      * before capturing the blurred snapshot. Bumps the generation so a
-     * pending exit end-action can never fire after this.
+     * pending exit end-action can never fire after this. Fires
+     * onRailCollapseFinished when a close was actually pending, so the
+     * controller can apply the collapsed rail layout now (not at close
+     * start — see build 39, issue 3).
      */
     private fun finishRailExit() {
         ++railAnimationGeneration
-        navigationRail.animate().cancel()
+        cancelRailAnimators()
         navigationRail.translationX = 0f
         navigationRail.layoutParams = navigationRail.layoutParams.apply { width = context.dp(56) }
         hideNavigationScrim()
+        if (railClosePending) {
+            railClosePending = false
+            onRailCollapseFinished?.invoke()
+        }
+    }
+
+    /**
+     * Cancels every rail animation: the ViewPropertyAnimator (kept for
+     * safety — nothing starts one anymore) and the width/slide
+     * ValueAnimator. Called in finishRailExit(), and at the start of
+     * animateRailEntrance/animateRailExit. The generation is bumped by
+     * the caller first, so a cancelled exit animator's end-action sees
+     * a stale generation and no-ops.
+     */
+    private fun cancelRailAnimators() {
+        navigationRail.animate().cancel()
+        railSlideAnimator?.cancel()
+        railSlideAnimator = null
+    }
+
+    private fun setRailWidth(widthPx: Int) {
+        navigationRail.layoutParams = navigationRail.layoutParams.apply { width = widthPx }
     }
 
     private fun focusNavigationSibling(focused: View, forward: Boolean): Boolean {

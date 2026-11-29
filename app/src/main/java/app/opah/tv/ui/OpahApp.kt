@@ -1185,7 +1185,6 @@ fun OpahApp(
                                     onBlurCaptureDownscale = viewModel::updateDevBlurCaptureDownscale,
                                     onBlurTintPercent = viewModel::updateDevBlurTintPercent,
                                     onBlurredScrimEnabled = viewModel::updateDevBlurredScrimEnabled,
-                                    onRailStyle = viewModel::updateDevRailStyle,
                                     onBack = {
                                         settingsReturnPageName = SettingsPage.DEV.name
                                         settingsPageName = SettingsPage.MAIN.name
