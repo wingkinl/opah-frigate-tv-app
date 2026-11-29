@@ -73,6 +73,13 @@ android {
         versionCode = opahVersionCode
         versionName = opahVersionName
         buildConfigField("boolean", "DOCUMENTATION_MODE", "false")
+        // DEV SECTION FLAG — the Kotlin/Android equivalent of a C++ #ifdef.
+        // When false (the release default) the Dev settings section is
+        // hidden from the UI; set this to "true" and rebuild to bring it
+        // back. Only the Dev controls are gated — the blur tuning values
+        // themselves stay as shipped defaults (radius 2 / downscale 4 /
+        // tint 30%) via BlurredScrimDefaults.
+        buildConfigField("boolean", "DEV_SECTION_ENABLED", "false")
         buildConfigField("boolean", "NATIVE_VIEW_PRESENTATION", nativeViewPresentation.toString())
         // CI run number (0 for local builds); the in-app updater compares it
         // against the latest release's run number for same-version rebuilds.

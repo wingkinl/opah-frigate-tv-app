@@ -163,7 +163,7 @@ class AppUpdateDownloadClient(
         if (version != release.version || buildNumber != release.buildNumber) {
             throw verificationFailure()
         }
-        val expectedApk = "opah-${release.version.canonical}-noauth-anyport.apk"
+        val expectedApk = "opah-v${release.version.canonical}.apk"
         if (release.apk.name != expectedApk) throw verificationFailure()
         val checksum = release.checksum
         if (checksum != null && checksum.name != "$expectedApk.sha256") {

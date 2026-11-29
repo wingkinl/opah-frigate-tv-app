@@ -55,6 +55,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import app.opah.tv.BuildConfig
 import app.opah.tv.PictureInPictureRequest
 import app.opah.tv.R
 import app.opah.tv.data.model.Camera
@@ -1179,19 +1180,44 @@ fun OpahApp(
                                     initialFocusRequester = settingsDetailFocusRequester,
                                 )
 
-                                // DEV-ONLY DEBUG SECTION — remove before final release.
-                                SettingsPage.DEV -> DevSettingsScreen(
-                                    state = state,
-                                    onBlurRadius = viewModel::updateDevBlurRadius,
-                                    onBlurCaptureDownscale = viewModel::updateDevBlurCaptureDownscale,
-                                    onBlurTintPercent = viewModel::updateDevBlurTintPercent,
-                                    onBlurredScrimEnabled = viewModel::updateDevBlurredScrimEnabled,
-                                    onBack = {
-                                        settingsReturnPageName = SettingsPage.DEV.name
-                                        settingsPageName = SettingsPage.MAIN.name
-                                    },
-                                    initialFocusRequester = settingsDetailFocusRequester,
-                                )
+                                // DEV-ONLY DEBUG SECTION — gated by the
+                                // DEV_SECTION_ENABLED build flag
+                                // (build.gradle.kts): set it to true to bring
+                                // the Dev section back. When the flag is
+                                // false the Dev page can never be opened from
+                                // the hub (it is not in SETTINGS_PAGE_ORDER);
+                                // a stale restored page name falls back to
+                                // the hub.
+                                SettingsPage.DEV -> if (BuildConfig.DEV_SECTION_ENABLED) {
+                                    DevSettingsScreen(
+                                        state = state,
+                                        onBlurRadius = viewModel::updateDevBlurRadius,
+                                        onBlurCaptureDownscale = viewModel::updateDevBlurCaptureDownscale,
+                                        onBlurTintPercent = viewModel::updateDevBlurTintPercent,
+                                        onBlurredScrimEnabled = viewModel::updateDevBlurredScrimEnabled,
+                                        onBack = {
+                                            settingsReturnPageName = SettingsPage.DEV.name
+                                            settingsPageName = SettingsPage.MAIN.name
+                                        },
+                                        initialFocusRequester = settingsDetailFocusRequester,
+                                    )
+                                } else {
+                                    SettingsHubScreen(
+                                        update = state.appUpdate,
+                                        settings = state.settings,
+                                        privacy = state.privacy,
+                                        tvAlerts = state.tvAlerts,
+                                        restorePage = settingsReturnPageName?.let { name ->
+                                            runCatching { SettingsPage.valueOf(name) }.getOrNull()
+                                        },
+                                        initialFocusRequester = settingsMainFocusRequester,
+                                        onFocusRestored = { settingsReturnPageName = null },
+                                        onOpen = { page ->
+                                            settingsReturnPageName = page.name
+                                            settingsPageName = page.name
+                                        },
+                                    )
+                                }
                                 }
                             }
                         }

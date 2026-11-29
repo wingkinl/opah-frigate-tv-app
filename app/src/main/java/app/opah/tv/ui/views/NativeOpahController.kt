@@ -2573,8 +2573,12 @@ internal class NativeOpahController(
             SettingsPage.SYSTEM -> showServer(state)
             SettingsPage.ADVANCED -> showAdvanced(state)
             SettingsPage.ABOUT -> showAbout(state)
-            // DEV-ONLY DEBUG SECTION — remove before final release.
-            SettingsPage.DEV -> showDevSettings(state)
+            // DEV-ONLY DEBUG SECTION — gated by the DEV_SECTION_ENABLED
+            // build flag (build.gradle.kts): set it to true to bring the
+            // Dev section back. When the flag is false the Dev page can
+            // never be opened (it is not in SETTINGS_PAGE_ORDER); a stale
+            // route falls back to the hub.
+            SettingsPage.DEV -> if (BuildConfig.DEV_SECTION_ENABLED) showDevSettings(state) else showSettingsHub(state)
         }
     }
 
@@ -5544,7 +5548,9 @@ internal class NativeOpahController(
         SettingsPage.SYSTEM -> state.snapshot?.frigateVersion.orEmpty()
         SettingsPage.ADVANCED -> state.device?.model.orEmpty()
         SettingsPage.ABOUT -> displayedVersionName()
-        // DEV-ONLY DEBUG SECTION — remove before final release.
+        // DEV-ONLY DEBUG SECTION — gated by DEV_SECTION_ENABLED; only
+        // reachable when the flag is true (DEV is not in
+        // SETTINGS_PAGE_ORDER otherwise).
         SettingsPage.DEV -> if (state.settings.devBlurredScrimEnabled) activity.getString(R.string.native_state_on) else activity.getString(R.string.native_state_off)
         SettingsPage.MAIN,
         SettingsPage.PLAYBACK_TEST,

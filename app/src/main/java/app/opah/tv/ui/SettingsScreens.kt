@@ -115,10 +115,14 @@ internal val SETTINGS_PAGE_ORDER = listOf(
     SettingsPage.UPDATE,
     SettingsPage.ADVANCED,
     SettingsPage.ABOUT,
-    // DEV-ONLY DEBUG SECTION — remove before final release. Dev stays
-    // last so it never displaces a shipping category.
-    SettingsPage.DEV,
-)
+) + if (BuildConfig.DEV_SECTION_ENABLED) {
+    // DEV-ONLY DEBUG SECTION — gated by the DEV_SECTION_ENABLED build
+    // flag (build.gradle.kts): set it to true to bring the Dev section
+    // back. Dev stays last so it never displaces a shipping category.
+    listOf(SettingsPage.DEV)
+} else {
+    emptyList()
+}
 
 @Composable
 internal fun SettingsHubScreen(
@@ -204,7 +208,9 @@ private fun settingsPageValue(
     SettingsPage.MAIN,
     SettingsPage.PLAYBACK_TEST,
     SettingsPage.CAMERA_DIAGNOSTICS,
-    // DEV-ONLY DEBUG SECTION — remove before final release.
+    // DEV-ONLY DEBUG SECTION — gated by DEV_SECTION_ENABLED; only
+    // reachable when the flag is true (DEV is not in
+    // SETTINGS_PAGE_ORDER otherwise).
     SettingsPage.DEV,
     -> null
 }

@@ -134,7 +134,7 @@ jobs:
             exit 1
           fi
           echo "Found APK: $APK"
-          cp "$APK" "dist/opah-${{ steps.app_version.outputs.version }}-noauth-anyport.apk"
+          cp "$APK" "dist/opah-v${{ steps.app_version.outputs.version }}.apk"
           ls -lh dist/
 
       - name: Upload APK

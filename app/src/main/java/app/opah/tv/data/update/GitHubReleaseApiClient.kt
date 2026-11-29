@@ -96,7 +96,7 @@ class GitHubReleaseApiClient(
         // is optional. When there is no checksum file, the APK is verified
         // against the SHA-256 digest GitHub reports for the asset itself, so a
         // release with neither a checksum file nor an asset digest is rejected.
-        val expectedApkName = "opah-${version.canonical}-noauth-anyport.apk"
+        val expectedApkName = "opah-v${version.canonical}.apk"
         val expectedChecksumName = "$expectedApkName.sha256"
         val acceptedAssetNames = setOf(
             setOf(expectedApkName),
