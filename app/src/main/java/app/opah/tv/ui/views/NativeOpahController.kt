@@ -2661,7 +2661,21 @@ internal class NativeOpahController(
                         },
                     )
                     update.downloading -> add(
-                        action("update:download", activity.getString(R.string.native_downloading_update), value = activity.getString(R.string.native_download_in_progress)) {
+                        action(
+                            "update:download",
+                            // Build 40: the percentage lives in the row
+                            // title ("Downloading… 42%"), and the same
+                            // progress drives the thin bar under the row's
+                            // text (NativeRowModel.progress). The row keeps
+                            // its single focusable identity (update:download)
+                            // and the repeat-tap guard.
+                            activity.getString(
+                                R.string.native_downloading_update_percent,
+                                ((update.downloadProgress ?: 0f) * 100).toInt().coerceIn(0, 100),
+                            ),
+                            value = activity.getString(R.string.native_download_in_progress),
+                            progress = update.downloadProgress,
+                        ) {
                             // The row deliberately stays enabled while a download runs.
                             // Disabling it (or swapping it for an info row) makes
                             // Android drop focus from it, and the framework's
@@ -4905,6 +4919,16 @@ internal class NativeOpahController(
                 id = View.generateViewId()
                 gravity = Gravity.CENTER
                 textSize = 16f
+                // Build 40: single-line, clipped — never wrap. At
+                // intermediate rail widths during the open/close
+                // animation the label briefly wrapped to two lines; now
+                // it is cut off at the rail's right edge instead (no
+                // ellipsis — the "..." would be a visual artifact while
+                // the label fades/grows). The open-state gravity is
+                // START (set in updateNavigationAppearance), so the icon
+                // stays anchored at the left and the text reveals
+                // left-to-right as the rail widens.
+                maxLines = 1
                 // Build 28: the focused rail item is a white plate, so its
                 // label must turn dark with it (stateful colours). The icon
                 // tint is re-applied focus-aware in
@@ -4942,6 +4966,9 @@ internal class NativeOpahController(
             id = View.generateViewId()
             gravity = Gravity.CENTER
             textSize = 16f
+            // Build 40: single-line, clipped — same as the nav items
+            // above, so "退出 Opah" never wraps at intermediate widths.
+            maxLines = 1
             setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
             background = activity.nativeFlatFocusableBackground()
             isFocusable = true
@@ -4998,12 +5025,12 @@ internal class NativeOpahController(
         // in build 24. Its labels and icons use palette.glassText
         // (near-white over a wallpaper, palette text when the wallpaper is
         // Off; the glass tokens are resolved in NativeTheme.snapshot).
-        // Build 39: Opaque glass (mockup C) is the only rail style now —
-        // the rail background is the milky glass from
-        // nativeRailBackground, and the rail is ALWAYS lifted 8dp so its
-        // milky glass casts the soft drop shadow from mockup C.
-        // In Light mode with the wallpaper OFF the rail gets the opacity
-        // boost (near-opaque white) — see boostRailOpacity.
+        // Build 40: the rail background is conditional — the opaque bar
+        // ONLY in Light mode with the wallpaper OFF (see
+        // nativeRailBackground and boostRailOpacity); with a wallpaper
+        // ON, or in Dark mode, it is the transparent liquid glass. The
+        // rail is ALWAYS lifted 8dp so it casts the soft drop shadow
+        // from mockup C in the opaque case.
         navigationRail.background = activity.nativeRailBackground(boostOpacity)
         navigationRail.elevation = activity.dp(8).toFloat()
         navigationAppearanceKey = null
@@ -6335,12 +6362,16 @@ internal class NativeOpahController(
         enabled: Boolean = true,
         selected: Boolean = false,
         thumbnail: NativeThumbnailRequest? = null,
+        // Build 40: determinate progress (0f..1f) shown as a thin bar
+        // under the row's text; null hides the bar. Only the Update
+        // page's download row sets it.
+        progress: Float? = null,
         action: () -> Unit,
     ): NativeRowModel {
         val effectiveEnabled = interactionEnabled(key, enabled)
         adjustmentHandlers.remove(key)
         handlers[key] = action
-        return actionModel(key, title, description, value, effectiveEnabled, selected, thumbnail)
+        return actionModel(key, title, description, value, effectiveEnabled, selected, thumbnail, progress)
     }
 
     private fun actionModel(
@@ -6351,6 +6382,7 @@ internal class NativeOpahController(
         enabled: Boolean = true,
         selected: Boolean = false,
         thumbnail: NativeThumbnailRequest? = null,
+        progress: Float? = null,
     ) = NativeRowModel(
         key,
         title,
@@ -6360,6 +6392,7 @@ internal class NativeOpahController(
         enabled,
         selected,
         thumbnail,
+        progress = progress,
     )
 
     private fun toggle(

@@ -526,46 +526,66 @@ internal fun Context.nativeDarkRailBackground(): Drawable = GradientDrawable(
 }
 
 /**
- * The nav rail's background (build 39): Opaque glass is now the only
- * rail style — the user picked mockup C in build 37 and it ships
- * hardcoded (the Dev rail-style picker is gone). Milky-white frosted
- * glass, ~70% white (0xB3FFFFFF), with a visible 20%-black 1dp
- * hairline; the soft drop shadow is the rail view's elevation, set in
- * NativeOpahController.styleRoot (always 8dp now), not here (a
- * Drawable cannot cast one).
+ * The nav rail's background (build 40): CONDITIONAL on the Light +
+ * wallpaper-OFF case. The opaque bar is ONLY for that case — the user
+ * deliberately asked for it there (transparent glass over the plain
+ * light-grey canvas goes flat) and wants the transparent Liquid Glass
+ * back whenever a wallpaper is shown (glass over a picture is the
+ * whole point). Build 37 made Opaque glass the default for ALL cases
+ * and build 39 hardcoded it; this restores the split:
  *
- * LIGHT + WALLPAPER-OFF BOOST (build 37 refinement, kept): when
- * [boostOpacity] is true — Light mode (palette background luminance >
- * 0.5, the same gate snapshot() uses for lightCanvas) with the
- * wallpaper OFF — the rail rises from ~70% to 90% white, because the
- * translucent glass over the light-grey canvas is the hardest-to-read
- * rail. With a wallpaper ON, or in Dark mode, it keeps its normal
- * opacity. The flag is computed in NativeOpahController (styleRoot's
- * caller) from the fresh settings, because styleRoot can run while
- * currentState still holds the previous settings.
- * The rail's labels/icons use palette.glassText.
+ * - [boostOpacity] true (Light + wallpaper OFF) → the opaque bar:
+ *   near-opaque white (0xE6FFFFFF, the boosted Opaque glass fill),
+ *   1dp 20%-black hairline; the soft drop shadow is the rail view's
+ *   elevation, set in NativeOpahController.styleRoot (always 8dp now),
+ *   not here (a Drawable cannot cast one).
+ * - Otherwise → the transparent liquid glass (the original Current
+ *   style): palette.glassFill / glassFillStrong via
+ *   nativeDarkRailBackground — light frosted glass in Light mode, a
+ *   darker, more opaque navy glass in Dark mode with a wallpaper ON.
+ *   Reduced transparency / high contrast make it fully opaque, like
+ *   the panels.
+ *
+ * The flag is computed in NativeOpahController (styleRoot's caller)
+ * from the fresh settings, because styleRoot can run while
+ * currentState still holds the previous settings. The rail's
+ * labels/icons use palette.glassText (dark in Light+OFF, near-white
+ * with a wallpaper on or in Dark mode) — it already reads correctly
+ * in both cases, so no text-colour change is needed here.
  */
-internal fun Context.nativeRailBackground(boostOpacity: Boolean = false): Drawable =
-    GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        // ~70% white normally; 90% white when boostOpacity (Light +
-        // wallpaper OFF) — clearly more opaque on the light-grey canvas.
-        setColor((if (boostOpacity) 0xE6FFFFFF else 0xB3FFFFFF).toInt())
-        cornerRadius = dp(if (NativeTheme.subtleRoundedCorners) 24 else 20).toFloat()
-        setStroke(dp(1), 0x33000000)
+internal fun Context.nativeRailBackground(boostOpacity: Boolean = false): Drawable {
+    if (boostOpacity) {
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            // Near-opaque white — the opaque bar, Light + wallpaper OFF
+            // only.
+            setColor(0xE6FFFFFF.toInt())
+            cornerRadius = dp(if (NativeTheme.subtleRoundedCorners) 24 else 20).toFloat()
+            setStroke(dp(1), 0x33000000)
+        }
     }
+    if (NativeTheme.reducedTransparency || NativeTheme.highContrast) {
+        return GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(0xFF202733.toInt(), 0xFF141C27.toInt()),
+        ).apply {
+            cornerRadius = dp(if (NativeTheme.subtleRoundedCorners) 24 else 20).toFloat()
+            setStroke(dp(1), 0x40FFFFFF)
+        }
+    }
+    return nativeDarkRailBackground()
+}
 
 /**
- * The rail items' focusable background (build 39): Opaque glass is
- * the only rail style now, so the resting fill is transparent always
- * (that was already the rest for OPAQUE_GLASS, and for every style
- * while boosted) — no translucent glass pill shows on any row over
- * the milky rail. Same states as
- * nativeFlatOverlayFocusableBackground (white focus plate when focused,
- * selectedFill when selected-but-unfocused). [boostOpacity] (Light +
- * wallpaper OFF, see nativeRailBackground) is kept for signature
- * symmetry with nativeRailBackground; the rest is transparent with or
- * without it.
+ * The rail items' focusable background (build 40): the resting fill is
+ * conditional on the rail style, which is itself conditional on
+ * [boostOpacity] (Light + wallpaper OFF, see nativeRailBackground).
+ * When the opaque bar is active the rest is transparent — the 18%
+ * grey glassFill rest would show as a grey pill on the near-white
+ * bar (build 38 note). When the transparent liquid glass is active
+ * the rest is glassFill (the original Current-style rest). Same other
+ * states as nativeFlatOverlayFocusableBackground (white focus plate
+ * when focused, selectedFill when selected-but-unfocused).
  */
 internal fun Context.nativeRailItemFocusableBackground(
     boostOpacity: Boolean = false,
@@ -581,7 +601,9 @@ internal fun Context.nativeRailItemFocusableBackground(
         )
         addState(
             intArrayOf(),
-            nativeUiShape(Color.TRANSPARENT),
+            nativeUiShape(
+                if (boostOpacity) Color.TRANSPARENT else NativeTheme.palette.glassFill,
+            ),
         )
     }
 

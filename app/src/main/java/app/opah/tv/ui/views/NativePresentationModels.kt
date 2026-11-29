@@ -118,6 +118,10 @@ internal data class NativeRowModel(
     val secondaryActionKey: String? = null,
     val secondaryActionLabel: String = "",
     val adjustmentRange: NativeAdjustmentRange? = null,
+    // Build 40: determinate progress as a 0f..1f fraction, shown as a
+    // thin bar under the row's text; null (the default) hides the bar.
+    // Only the Update page's download row sets it.
+    val progress: Float? = null,
 ) {
     val focusable: Boolean get() = enabled && kind in FOCUSABLE_ROW_KINDS
     val actionable: Boolean get() = enabled && kind in ACTIONABLE_ROW_KINDS

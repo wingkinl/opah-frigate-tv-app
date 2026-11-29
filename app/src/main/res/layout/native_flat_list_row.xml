@@ -60,6 +60,19 @@
             android:maxLines="2"
             android:textColor="@color/native_opah_text_secondary"
             android:textSize="13sp" />
+
+        <!-- Build 40: thin determinate progress bar, shown only when the
+             row model carries a progress value (today only the Update
+             page's download row). Gone by default, so every other row is
+             unaffected. -->
+        <ProgressBar
+            android:id="@+id/native_row_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="4dp"
+            android:layout_marginTop="6dp"
+            android:max="100"
+            android:visibility="gone" />
     </LinearLayout>
 
     <TextView

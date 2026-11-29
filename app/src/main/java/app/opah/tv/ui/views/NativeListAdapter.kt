@@ -1,5 +1,6 @@
 package app.opah.tv.ui.views
 
+import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
@@ -12,7 +13,9 @@ import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -331,6 +334,7 @@ internal class NativeListAdapter(
         private val thumbnail: ImageView = view.findViewById(R.id.native_row_thumbnail)
         private val title: TextView = view.findViewById(R.id.native_row_title)
         private val description: TextView = view.findViewById(R.id.native_row_description)
+        private val progressBar: ProgressBar = view.findViewById(R.id.native_row_progress)
         private val value: TextView = view.findViewById(R.id.native_row_value)
         private val affordance: TextView = view.findViewById(R.id.native_row_affordance)
         private val selection: View = view.findViewById(R.id.native_row_selection)
@@ -347,6 +351,13 @@ internal class NativeListAdapter(
             description.setTextColor(secondaryColor)
             value.setTextColor(secondaryColor)
             affordance.setTextColor(titleColor)
+            // Build 40: the progress bar follows the same rule as the
+            // labels — dark on the white focus plate, glass text
+            // otherwise — so it stays readable in both states. The
+            // track is the same colour at ~30% alpha.
+            progressBar.progressTintList = ColorStateList.valueOf(titleColor)
+            progressBar.progressBackgroundTintList =
+                ColorStateList.valueOf(ColorUtils.setAlphaComponent(titleColor, 77))
         }
 
         fun showSelection(item: NativeRowModel, showMarker: Boolean, current: Boolean) {
@@ -434,6 +445,17 @@ internal class NativeListAdapter(
             title.showColorIndicator(item.indicatorColor)
             description.text = item.description
             description.visibility = if (item.description.isBlank()) View.GONE else View.VISIBLE
+            // Build 40: thin determinate progress bar under the row's text,
+            // shown only when the model carries a progress value (today
+            // only the Update page's download row). Gone otherwise, so
+            // every other row is unaffected.
+            val progress = item.progress
+            if (progress != null) {
+                progressBar.visibility = View.VISIBLE
+                progressBar.progress = (progress * 100).toInt().coerceIn(0, 100)
+            } else {
+                progressBar.visibility = View.GONE
+            }
             val visibleValue = item.value.takeUnless { item.kind == NativeRowKind.TOGGLE }.orEmpty()
             value.text = visibleValue
             value.visibility = if (visibleValue.isBlank()) View.GONE else View.VISIBLE

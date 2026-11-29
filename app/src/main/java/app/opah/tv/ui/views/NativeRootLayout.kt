@@ -49,7 +49,7 @@ internal class NativeRootLayout @JvmOverloads constructor(
     // a rapid open-close-open from applying a stale close end-state after
     // the rail has already reopened (see animateRailExit).
     private var railAnimationGeneration = 0
-    // Build 39: the animator driving the rail width + slide (see
+    // Build 39: the animator driving the rail width (see
     // animateRailEntrance/animateRailExit). Cancelled wherever
     // navigationRail.animate().cancel() is called — finishRailExit(),
     // and the start of either animation — so a stale animator can never
@@ -123,7 +123,7 @@ internal class NativeRootLayout @JvmOverloads constructor(
         // crops the content area out of the root, and a 172dp rail would
         // reach into that area and photograph itself into the snapshot.
         // The widen itself is animated by animateRailEntrance (56dp ->
-        // 172dp alongside the slide), never snapped — the instant width
+        // 172dp, width only), never snapped — the instant width
         // set that used to live here was the jump the eye read.
         showNavigationScrim()
         animateRailEntrance()
@@ -146,7 +146,7 @@ internal class NativeRootLayout @JvmOverloads constructor(
                 contentHost.focusSearch(View.FOCUS_DOWN)?.requestFocus()
             }
         }
-        // The rail itself slides out over ~200ms (animateRailExit, the
+        // The rail itself narrows over ~200ms (animateRailExit, the
         // mirror of animateRailEntrance); the scrim hides and the rail
         // narrows when that animation ends. Focus, focusability, and the
         // state callback above all happen immediately, exactly as before
@@ -287,13 +287,16 @@ internal class NativeRootLayout @JvmOverloads constructor(
     }
 
     /**
-     * Rail entrance (build 39): the width is ANIMATED 56dp -> 172dp
-     * alongside the translationX slide (-6dp -> 0), one ValueAnimator
-     * driving both so they stay in sync, DecelerateInterpolator, 200ms
+     * Rail entrance (build 40): the width is ANIMATED 56dp -> 172dp by
+     * one ValueAnimator, DecelerateInterpolator, 200ms
      * (RAIL_ANIMATION_DURATION_MS, matching the 200ms focus-motion
-     * duration). Before build 39 the width snapped to 172dp instantly
-     * here and only the slide was animated — the snap was the jump the
-     * eye read. The blurred-snapshot capture still happens before this
+     * duration). Width ONLY — the translationX slide (-6dp -> 0) that
+     * builds 35/39 animated alongside it is gone: it shifted the whole
+     * rail, so the left edge moved a little during open/close, and the
+     * user wants it pinned at x=0 with only the width changing. Before
+     * build 39 the width snapped to 172dp instantly here and only the
+     * slide was animated — the snap was the jump the eye read. The
+     * blurred-snapshot capture still happens before this
      * (in openNavigation), so a widened rail never photographs itself
      * into the snapshot. With reduced motion the end state applies
      * immediately, exactly like the instant open before.
@@ -306,34 +309,30 @@ internal class NativeRootLayout @JvmOverloads constructor(
         cancelRailAnimators()
         val endWidth = context.dp(172)
         if (NativeTheme.reducedMotion) {
-            navigationRail.translationX = 0f
             setRailWidth(endWidth)
             return
         }
         val startWidth = navigationRail.layoutParams.width.takeIf { it > 0 } ?: context.dp(56)
-        val startTranslationX = -context.dp(6).toFloat()
-        navigationRail.translationX = startTranslationX
         railSlideAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = RAIL_ANIMATION_DURATION_MS
             interpolator = DecelerateInterpolator()
             addUpdateListener { animator ->
                 val fraction = animator.animatedValue as Float
                 setRailWidth((startWidth + (endWidth - startWidth) * fraction).roundToInt())
-                navigationRail.translationX = startTranslationX * (1f - fraction)
             }
             start()
         }
     }
 
     /**
-     * Close animation (build 39): the exact mirror of
+     * Close animation (build 40): the exact mirror of
      * animateRailEntrance — the same animator drives the width 172dp ->
-     * 56dp and the slide 0 -> -6dp, same duration (200ms), same
-     * interpolator, reversed. The narrow (56dp) end state and the scrim
-     * hide land in finishRailExit() when the animation ends, so the
-     * close reads as the open played backwards. With reduced motion the
-     * end state applies immediately, exactly like the instant close
-     * before build 35.
+     * 56dp, width only (no slide — see animateRailEntrance), same
+     * duration (200ms), same interpolator, reversed. The narrow (56dp)
+     * end state and the scrim hide land in finishRailExit() when the
+     * animation ends, so the close reads as the open played backwards.
+     * With reduced motion the end state applies immediately, exactly
+     * like the instant close before build 35.
      */
     private fun animateRailExit() {
         // Bump first, then cancel: a stale end-action from an earlier
@@ -349,15 +348,12 @@ internal class NativeRootLayout @JvmOverloads constructor(
         val generation = railAnimationGeneration
         val startWidth = navigationRail.layoutParams.width.takeIf { it > 0 } ?: context.dp(172)
         val endWidth = context.dp(56)
-        val endTranslationX = -context.dp(6).toFloat()
-        navigationRail.translationX = 0f
         railSlideAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = RAIL_ANIMATION_DURATION_MS
             interpolator = DecelerateInterpolator()
             addUpdateListener { animator ->
                 val fraction = animator.animatedValue as Float
                 setRailWidth((startWidth + (endWidth - startWidth) * fraction).roundToInt())
-                navigationRail.translationX = endTranslationX * fraction
             }
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
@@ -392,7 +388,7 @@ internal class NativeRootLayout @JvmOverloads constructor(
 
     /**
      * Cancels every rail animation: the ViewPropertyAnimator (kept for
-     * safety — nothing starts one anymore) and the width/slide
+     * safety — nothing starts one anymore) and the width
      * ValueAnimator. Called in finishRailExit(), and at the start of
      * animateRailEntrance/animateRailExit. The generation is bumped by
      * the caller first, so a cancelled exit animator's end-action sees

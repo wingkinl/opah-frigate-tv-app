@@ -841,7 +841,7 @@
     <string name="native_download_in_progress">正在下载</string>
     <string name="native_download_update">下载更新</string>
     <string name="native_download_and_install_update">下载并安装</string>
-    <string name="native_downloading_update">正在下载…</string>
+    <string name="native_downloading_update_percent">正在下载…%1$d%%</string>
     <string name="native_earlier">更早</string>
     <string name="native_earlier_dates">更早的日期</string>
     <string name="native_edit_incident">编辑事件</string>
@@ -1649,7 +1649,6 @@
     <string name="settings_default_rtsp_transport_first_audio_enabled_hardw">默认先用 RTSP 传输 • 音频已启用 • 硬件、平台、软件解码器依次尝试</string>
     <string name="settings_delete_last_number">删除最后一位数字</string>
     <string name="settings_display_settings">显示设置</string>
-    <string name="settings_downloading">正在下载…</string>
     <string name="settings_end_snooze">结束暂停提醒</string>
     <string name="settings_enter_a_pin_then_enter_it_again_to_confirm">输入 PIN，然后再次输入以确认</string>
     <string name="settings_enter_the_current_pin_to_change_the_selections_o">输入当前 PIN 以更改此页的选择</string>

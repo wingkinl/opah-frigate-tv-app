@@ -1666,7 +1666,16 @@ internal fun UpdateSettingsScreen(
                 } else if (update.updateAvailable) {
                     PrimaryAction(
                         focusKey = "settings:update:download",
-                        label = if (update.downloading) stringResource(R.string.settings_downloading) else stringResource(R.string.native_download_update),
+                        // Build 40: show the percentage while downloading,
+                        // mirroring the native Update row.
+                        label = if (update.downloading) {
+                            stringResource(
+                                R.string.native_downloading_update_percent,
+                                ((update.downloadProgress ?: 0f) * 100).toInt().coerceIn(0, 100),
+                            )
+                        } else {
+                            stringResource(R.string.native_download_update)
+                        },
                         onClick = onDownload,
                         enabled = !update.downloading,
                         focusable = true,

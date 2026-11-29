@@ -188,6 +188,10 @@ data class AppUpdateUiState(
     val releaseNotes: String = "",
     val availableRelease: AppRelease? = null,
     val downloading: Boolean = false,
+    // Build 40: download progress as a 0f..1f fraction while downloading,
+    // null otherwise. Reported by the download client (throttled to whole
+    // percentage points) and shown on the Update page's download row.
+    val downloadProgress: Float? = null,
     val preparedApkPath: String? = null,
     val statusMessage: String? = null,
     val errorMessage: String? = null,
@@ -903,18 +907,36 @@ class Phase0ViewModel private constructor(
             it.copy(
                 appUpdate = it.appUpdate.copy(
                     downloading = true,
+                    // Build 40: progress starts at 0% and is reported by
+                    // the download client as the APK streams in.
+                    downloadProgress = 0f,
                     preparedApkPath = null,
                     errorMessage = null,
                 ),
             )
         }
         viewModelScope.launch {
-            runCatching { appUpdatePreparationRepository.prepare(release) }
+            // Build 40: the progress callback runs on the IO dispatcher
+            // (inside downloadAndVerify); StateFlow.update is thread-safe,
+            // and the client throttles to whole percentage points, so the
+            // Update page re-renders at most ~100 times per download.
+            runCatching {
+                appUpdatePreparationRepository.prepare(release) { downloaded, total ->
+                    _state.update {
+                        it.copy(
+                            appUpdate = it.appUpdate.copy(
+                                downloadProgress = downloaded.toFloat() / total.toFloat(),
+                            ),
+                        )
+                    }
+                }
+            }
                 .onSuccess { prepared ->
                     _state.update {
                         it.copy(
                             appUpdate = it.appUpdate.copy(
                                 downloading = false,
+                                downloadProgress = null,
                                 preparedApkPath = prepared.apkPath,
                             ),
                         )
@@ -938,6 +960,7 @@ class Phase0ViewModel private constructor(
                         it.copy(
                             appUpdate = it.appUpdate.copy(
                                 downloading = false,
+                                downloadProgress = null,
                                 preparedApkPath = null,
                                 errorMessage = failureMessage,
                             ),

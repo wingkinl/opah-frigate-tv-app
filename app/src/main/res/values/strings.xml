@@ -841,7 +841,7 @@ Check that Android System WebView is enabled in TV settings</string>
     <string name="native_download_in_progress">Download in progress</string>
     <string name="native_download_update">Download update</string>
     <string name="native_download_and_install_update">Download and install</string>
-    <string name="native_downloading_update">Downloading…</string>
+    <string name="native_downloading_update_percent">Downloading… %1$d%%</string>
     <string name="native_earlier">Earlier</string>
     <string name="native_earlier_dates">Earlier dates</string>
     <string name="native_edit_incident">Edit incident</string>
@@ -1649,7 +1649,6 @@ You can only undo this one item at a time</string>
     <string name="settings_default_rtsp_transport_first_audio_enabled_hardw">Default RTSP transport first • audio enabled • hardware, platform, then software decoder</string>
     <string name="settings_delete_last_number">Delete last number</string>
     <string name="settings_display_settings">display settings</string>
-    <string name="settings_downloading">Downloading…</string>
     <string name="settings_end_snooze">End snooze</string>
     <string name="settings_enter_a_pin_then_enter_it_again_to_confirm">Enter a PIN, then enter it again to confirm</string>
     <string name="settings_enter_the_current_pin_to_change_the_selections_o">Enter the current PIN to change the selections on this page</string>

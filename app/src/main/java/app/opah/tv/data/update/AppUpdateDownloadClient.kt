@@ -15,7 +15,21 @@ import java.security.MessageDigest
 class AppUpdateDownloadClient(
     private val httpClient: OkHttpClient,
 ) {
-    suspend fun downloadAndVerify(release: AppRelease, directory: File): File = withContext(Dispatchers.IO) {
+    /**
+     * Downloads and verifies the APK for [release] into [directory].
+     * [onProgress] is invoked on the IO dispatcher with the bytes
+     * downloaded so far and the expected total, throttled to whole
+     * percentage-point changes so the UI is not re-rendered per buffer
+     * read (the APK is ~4.5 MB, read in 8 KB chunks). The checksum file
+     * (≤ 4 KB) does not report progress — the APK download is the long
+     * one. Callers use this to surface the progress on the Update page's
+     * download row (build 40).
+     */
+    suspend fun downloadAndVerify(
+        release: AppRelease,
+        directory: File,
+        onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
+    ): File = withContext(Dispatchers.IO) {
         validateRelease(release)
         if (!directory.exists() && !directory.mkdirs()) throw downloadFailure()
         if (!directory.isDirectory) throw downloadFailure()
@@ -38,7 +52,7 @@ class AppUpdateDownloadClient(
         val temporary = File(directory, "${release.apk.name}.part")
         val destination = File(directory, release.apk.name)
         try {
-            val actualApkDigest = downloadFile(release.apk, temporary)
+            val actualApkDigest = downloadFile(release.apk, temporary, onProgress)
             if (actualApkDigest != expectedApkDigest) throw verificationFailure()
             verifyOptionalGitHubDigest(release.apk, actualApkDigest)
             if (!temporary.renameTo(destination)) throw downloadFailure()
@@ -74,7 +88,11 @@ class AppUpdateDownloadClient(
         }
     }
 
-    private fun downloadFile(asset: AppReleaseAsset, destination: File): String {
+    private fun downloadFile(
+        asset: AppReleaseAsset,
+        destination: File,
+        onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
+    ): String {
         if (asset.sizeBytes !in 1..APK_MAX_BYTES) throw verificationFailure()
         return executeAsset(asset).use { response ->
             val body = response.body
@@ -82,6 +100,7 @@ class AppUpdateDownloadClient(
             if (contentLength >= 0 && contentLength != asset.sizeBytes) throw verificationFailure()
             val digest = MessageDigest.getInstance("SHA-256")
             var total = 0L
+            var lastReportedPercent = -1
             destination.outputStream().buffered().use { output ->
                 body.byteStream().use { input ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -92,6 +111,14 @@ class AppUpdateDownloadClient(
                         if (total > asset.sizeBytes || total > APK_MAX_BYTES) throw verificationFailure()
                         digest.update(buffer, 0, read)
                         output.write(buffer, 0, read)
+                        // Build 40: report whole-percentage-point changes
+                        // only — a state update per 8 KB buffer would
+                        // re-render the Update page hundreds of times.
+                        val percent = (total * 100 / asset.sizeBytes).toInt()
+                        if (percent != lastReportedPercent) {
+                            lastReportedPercent = percent
+                            onProgress(total, asset.sizeBytes)
+                        }
                     }
                 }
             }
