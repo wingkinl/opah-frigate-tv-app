@@ -4946,6 +4946,18 @@ internal class NativeOpahController(
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, activity.dp(50)).apply {
                     bottomMargin = activity.dp(6)
                 }
+                // Build 41: the section bar (this item's background —
+                // the white focus plate when focused, the selected fill
+                // when selected) is pinned by this MATCH_PARENT layout.
+                // The item's left edge is the rail's left edge + the
+                // rail's fixed 6dp paddingStart, and the background
+                // drawables fill the item bounds with no insets, so the
+                // bar's left edge cannot move while the rail width
+                // animates — only its width changes, growing/shrinking
+                // to the right. The movement previously visible on the
+                // row was the icon's 3dp jump at the open/close layout
+                // switch (see the padding anchor in
+                // updateNavigationAppearance), not the bar.
                 onFocusChangeListener = View.OnFocusChangeListener { _, _ ->
                     updateNavigationAppearance(root.navigationOpen, force = true)
                 }
@@ -5279,8 +5291,22 @@ internal class NativeOpahController(
             // (iconTint already equals onFocus when focused).
             view.compoundDrawableTintList = nativeFocusAwareTintList(iconTint)
             view.compoundDrawablePadding = activity.dp(if (open) 12 else 0)
+            // Build 41 (issue 1): anchor the icon at the closed-rail
+            // centre so it never moves during the open/close animation.
+            // Closed, the icon is a foreground centred in the 56dp rail
+            // (centre 28dp from the rail's left edge). Open, it is a
+            // compound drawable whose left edge is the TextView's
+            // paddingStart, and the TextView starts 6dp inside the rail
+            // (the rail's paddingStart). So paddingStart must be
+            // 28dp - iconWidth/2 - 6dp for the centres to coincide
+            // (10dp for the 24dp icons); the label then starts at
+            // paddingStart + iconWidth + compoundDrawablePadding. The
+            // closed-state padding is untouched — the closed icon is a
+            // centred foreground and ignores padding.
+            val iconWidth = icon.intrinsicWidth.takeIf { it > 0 } ?: activity.dp(24)
+            val openPaddingStart = (activity.dp(28) - iconWidth / 2 - activity.dp(6)).coerceAtLeast(0)
             view.setPadding(
-                activity.dp(if (open) 13 else 5),
+                if (open) openPaddingStart else activity.dp(5),
                 activity.dp(8),
                 activity.dp(if (open) 13 else 5),
                 activity.dp(8),
@@ -5301,32 +5327,30 @@ internal class NativeOpahController(
             // same direct label colour (build 30).
             val exitIconTint = if (exit.hasFocus()) NativeTheme.palette.onFocus else NativeTheme.palette.glassText
             exit.setTextColor(exitIconTint)
+            val exitIcon = activity.nativeNavigationIcon(
+                R.drawable.ic_chevron_left,
+                tint = exitIconTint,
+            )
             if (open) {
                 exit.foreground = null
-                exit.setCompoundDrawablesRelativeWithIntrinsicBounds(
-                    activity.nativeNavigationIcon(
-                        R.drawable.ic_chevron_left,
-                        tint = exitIconTint,
-                    ),
-                    null,
-                    null,
-                    null,
-                )
+                exit.setCompoundDrawablesRelativeWithIntrinsicBounds(exitIcon, null, null, null)
             } else {
                 exit.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, null, null)
                 exit.foregroundGravity = Gravity.CENTER
-                exit.foreground = activity.nativeNavigationIcon(
-                    R.drawable.ic_chevron_left,
-                    tint = exitIconTint,
-                )
+                exit.foreground = exitIcon
             }
             // Build 39 (issue 1): same tint-list refresh as the rail
             // items above — the build-time list would otherwise stay
             // near-white on the near-white rail.
             exit.compoundDrawableTintList = nativeFocusAwareTintList(exitIconTint)
             exit.compoundDrawablePadding = activity.dp(if (open) 12 else 0)
+            // Build 41 (issue 1): same icon anchor as the rail items
+            // above — the chevron's centre stays at 28dp from the rail's
+            // left edge in both states.
+            val exitIconWidth = exitIcon.intrinsicWidth.takeIf { it > 0 } ?: activity.dp(24)
+            val exitOpenPaddingStart = (activity.dp(28) - exitIconWidth / 2 - activity.dp(6)).coerceAtLeast(0)
             exit.setPadding(
-                activity.dp(if (open) 13 else 5),
+                if (open) exitOpenPaddingStart else activity.dp(5),
                 activity.dp(8),
                 activity.dp(if (open) 13 else 5),
                 activity.dp(8),

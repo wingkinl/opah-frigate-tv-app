@@ -16,6 +16,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.doOnPreDraw
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -28,22 +29,56 @@ internal fun RecyclerView.addNativeFlatDividers(startInsetDp: Int = 12) {
 internal fun RecyclerView.focusRow(position: Int): Boolean {
     if (position < 0 || position >= (adapter?.itemCount ?: 0)) return false
     val visible = findViewHolderForAdapterPosition(position)?.itemView
-    if (visible != null) return visible.requestFocus()
+    if (visible != null) {
+        if (this is NativeSettingsColumn) {
+            // Build 41 (issue 2): scroll the row fully into view FIRST
+            // (synchronously), then focus without scrolling. The old
+            // plain requestFocus() let the layout manager scroll AFTER
+            // focus landed, so the highlight was drawn at the row's old
+            // (clipped) position and then had to chase the scroll —
+            // the scroll-up jitter (press Up to 更新: the white plate
+            // lands, then the bar shifts down and the row follows).
+            // Scrolling first puts the row in its final position before
+            // the highlight is applied, and focusWithoutScrolling
+            // suppresses any second scroll, so there is exactly one
+            // scroll and it precedes the focus.
+            scrollRowFullyIntoView(visible)
+            return focusWithoutScrolling(visible)
+        }
+        return visible.requestFocus()
+    }
     scrollToPosition(position)
     val itemId = adapter?.takeIf { it.hasStableIds() }?.getItemId(position)
-    post {
+    // Build 41 (issue 2): run the focus after the scroll layout, not
+    // merely posted. A post{} runnable can run before the
+    // scrollToPosition layout pass, focusing the row at its old position
+    // (or finding no holder at all). doOnPreDraw runs after the layout
+    // and before the draw, so the row is in its final position when the
+    // highlight lands — scroll and highlight in one frame.
+    doOnPreDraw {
         if (position < (adapter?.itemCount ?: 0) && (itemId == null || adapter?.getItemId(position) == itemId)) {
-            val target = findViewHolderForAdapterPosition(position)?.itemView ?: return@post
-            // Build 31: the posted requestFocus() used to trigger the layout
-            // manager's onRequestChildFocus, which scrolled a second time
-            // after scrollToPosition() — the double-scroll jitter seen when
-            // scrolling back up the section list. Focus without scrolling:
-            // scrollToPosition() already put the row in view, so there must
-            // be only one scroll.
+            val target = findViewHolderForAdapterPosition(position)?.itemView ?: return@doOnPreDraw
+            // Build 31: focus without scrolling — scrollToPosition()
+            // already put the row in view, so there must be only one
+            // scroll.
             if (this is NativeSettingsColumn) focusWithoutScrolling(target) else target.requestFocus()
         }
     }
     return true
+}
+
+// Scrolls a visible child fully into the RecyclerView's padded viewport,
+// synchronously — RecyclerView.scrollBy offsets children immediately, so
+// a subsequent focus lands on the row in its final position. No scroll
+// happens when the row is already fully visible. (Build 41, issue 2.)
+private fun RecyclerView.scrollRowFullyIntoView(child: View) {
+    val topDelta = child.top - paddingTop
+    if (topDelta < 0) {
+        scrollBy(0, topDelta)
+        return
+    }
+    val bottomDelta = child.bottom - (height - paddingBottom)
+    if (bottomDelta > 0) scrollBy(0, bottomDelta)
 }
 
 internal fun RecyclerView.focusAdjacentRow(

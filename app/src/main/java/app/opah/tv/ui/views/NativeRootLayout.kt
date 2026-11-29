@@ -62,6 +62,17 @@ internal class NativeRootLayout @JvmOverloads constructor(
     // finishRailExit(), so the callback fires there too — and only
     // there, never on a plain open with no close in flight.
     private var railClosePending = false
+    // Build 41: the animator fading the scrim (blur + tint + plain
+    // fallback) in sync with the rail width animation. Cancelled
+    // wherever the width animator is cancelled — finishRailExit(), and
+    // the start of either animation — so a stale fade can never leave
+    // the scrim half-faded or visible after the rail is closed.
+    private var scrimFadeAnimator: ValueAnimator? = null
+    // Build 41: current alpha of the scrim layers (0 = fully
+    // transparent, 1 = fully dimmed). Fade animators start from this
+    // value, so a close during an opening fade (or vice versa)
+    // continues from the current alpha instead of jumping.
+    private var scrimAlpha = 0f
 
     var navigationOpen: Boolean = false
         private set
@@ -190,7 +201,44 @@ internal class NativeRootLayout @JvmOverloads constructor(
         navigationScrim.visibility = View.GONE
     }
 
+    // Build 41: the dimming behind the rail is a transition too, not an
+    // instant change. All three scrim layers fade together (blurred
+    // snapshot, tint, plain fallback — only one path is visible at a
+    // time, but fading all three keeps them in sync whatever the path
+    // is). The fade uses the same 200ms and DecelerateInterpolator as
+    // the rail width animation and starts together with it, so the dim
+    // tracks the bar instead of snapping while the bar glides.
+    private fun setScrimAlpha(alpha: Float) {
+        scrimAlpha = alpha
+        navigationScrimBlur.alpha = alpha
+        navigationScrimTint.alpha = alpha
+        navigationScrim.alpha = alpha
+    }
+
+    private fun animateScrimAlpha(target: Float) {
+        scrimFadeAnimator?.cancel()
+        scrimFadeAnimator = null
+        if (NativeTheme.reducedMotion) {
+            setScrimAlpha(target)
+            return
+        }
+        val start = scrimAlpha
+        if (start == target) return
+        scrimFadeAnimator = ValueAnimator.ofFloat(start, target).apply {
+            duration = RAIL_ANIMATION_DURATION_MS
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { animator -> setScrimAlpha(animator.animatedValue as Float) }
+            start()
+        }
+    }
+
+    private fun cancelScrimFade() {
+        scrimFadeAnimator?.cancel()
+        scrimFadeAnimator = null
+    }
+
     override fun onDetachedFromWindow() {
+        cancelScrimFade()
         blurredScrimBitmap?.recycle()
         blurredScrimBitmap = null
         super.onDetachedFromWindow()
@@ -307,6 +355,11 @@ internal class NativeRootLayout @JvmOverloads constructor(
         // (it may fire synchronously from cancel()).
         ++railAnimationGeneration
         cancelRailAnimators()
+        // Build 41: fade the scrim in together with the widening — the
+        // snapshot was captured before this (in openNavigation), so the
+        // fade starts from alpha 0 (reset by the previous
+        // finishRailExit) and tracks the bar.
+        animateScrimAlpha(1f)
         val endWidth = context.dp(172)
         if (NativeTheme.reducedMotion) {
             setRailWidth(endWidth)
@@ -340,6 +393,11 @@ internal class NativeRootLayout @JvmOverloads constructor(
         // captures the generation below.
         ++railAnimationGeneration
         cancelRailAnimators()
+        // Build 41: fade the scrim out together with the narrowing, from
+        // the current alpha (1f normally, partial if the opening fade
+        // was interrupted). The hide/recycle stays in finishRailExit at
+        // the end — never here at close start.
+        animateScrimAlpha(0f)
         railClosePending = true
         if (NativeTheme.reducedMotion) {
             finishRailExit()
@@ -377,6 +435,15 @@ internal class NativeRootLayout @JvmOverloads constructor(
     private fun finishRailExit() {
         ++railAnimationGeneration
         cancelRailAnimators()
+        // Build 41: the scrim fade ends here with the width animation —
+        // cancel it, pin alpha to 0, and only then hide the scrim and
+        // recycle the bitmap. Hiding here (never at close start) is
+        // what keeps a half-faded scrim from ever being visible after
+        // the rail is closed. openNavigation() also funnels through
+        // here to snap a still-closing rail, which resets the fade so
+        // the new open starts cleanly from alpha 0.
+        cancelScrimFade()
+        setScrimAlpha(0f)
         navigationRail.translationX = 0f
         navigationRail.layoutParams = navigationRail.layoutParams.apply { width = context.dp(56) }
         hideNavigationScrim()
