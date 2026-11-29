@@ -312,6 +312,22 @@ internal class NativeListAdapter(
                     LinearLayout(itemView.context).apply {
                         orientation = LinearLayout.VERTICAL
                         setPadding(itemView.context.dp(8), itemView.context.dp(2), itemView.context.dp(8), itemView.context.dp(2))
+                        // Build 42: the category label sits on its own
+                        // first line and the value below it. The value
+                        // (e.g. a long uptime or an inference range) can
+                        // wrap at 25sp in a narrow column; with the label
+                        // first, the label never wraps with the value. The
+                        // value keeps maxLines = 2 and may wrap on its own
+                        // lines below the label.
+                        addView(
+                            TextView(itemView.context).apply {
+                                text = metric.label
+                                textSize = 13f
+                                setTextColor(NativeTheme.palette.glassSecondaryText)
+                                showColorIndicator(metric.color)
+                                maxLines = 1
+                            },
+                        )
                         addView(
                             TextView(itemView.context).apply {
                                 text = metric.value
@@ -326,14 +342,6 @@ internal class NativeListAdapter(
                                 setTextColor(NativeTheme.palette.glassText)
                                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                                 maxLines = 2
-                            },
-                        )
-                        addView(
-                            TextView(itemView.context).apply {
-                                text = metric.label
-                                textSize = 13f
-                                setTextColor(NativeTheme.palette.glassSecondaryText)
-                                showColorIndicator(metric.color)
                             },
                         )
                     },

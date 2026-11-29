@@ -232,7 +232,25 @@ internal class NativeSettingsSurface(
         updateDetailTabs(state.detailTabs)
         updateDetailContent(state.detailContent)
         categoryAdapter.submitList(state.categories) {
-            restore?.categoryScroll?.let { categoryList.layoutManager?.onRestoreInstanceState(it) }
+            // Build 42: do NOT restore a saved category scroll while the
+            // user is actively navigating the category list — that restore
+            // is the scroll-up jitter build 41 could not fix. The Up/Down
+            // path already scrolled the focused row into view (focusRow)
+            // BEFORE the highlight landed, but this commit callback runs
+            // 1–2 frames later, after the async diff lands, and
+            // onRestoreInstanceState re-scrolls the list to the STALE
+            // offset saved when this page was last left. So the highlight
+            // lands first, then the bar shifts and the highlighted row has
+            // to catch up — exactly the reported repro (Dev -> ... ->
+            // 设备信息 -> 更新). The build-41 fix only ordered the
+            // synchronous focus-time scroll; the jitter's scroll came from
+            // this async restore, not from the focus itself. While the
+            // category list holds focus the scroll belongs to the focus
+            // logic, so skip the restore; when focus is elsewhere (detail
+            // pane, first creation) the restore still applies as before.
+            if (!categoryList.hasFocus()) {
+                restore?.categoryScroll?.let { categoryList.layoutManager?.onRestoreInstanceState(it) }
+            }
         }
         if (state.detailContent != null) {
             detailUpdatePending = false
