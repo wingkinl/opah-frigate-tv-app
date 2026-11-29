@@ -427,6 +427,8 @@ data class StreamSelection(
 data class AppSettings(
     val streamPreference: StreamPreference = StreamPreference.AUTOMATIC,
     val autoHidePlayerControls: Boolean = true,
+    /** Home hero plays the live feed (muted) instead of a still snapshot. */
+    val liveHeroPreview: Boolean = true,
     val wallpaperMode: WallpaperMode = WallpaperMode.CINEMATIC,
     val preferRtpTcp: Boolean = true,
     val startLiveMuted: Boolean = false,

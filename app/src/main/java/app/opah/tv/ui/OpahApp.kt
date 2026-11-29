@@ -1017,6 +1017,7 @@ fun OpahApp(
                                     onPlaybackDetails = viewModel::updateDiagnosticsEnabled,
                                     onAutoMarkReviewed = viewModel::updateAutoMarkReviewedAfterPlayback,
                                     onAutoHidePlayerControls = viewModel::updateAutoHidePlayerControls,
+                                    onLiveHeroPreview = viewModel::updateLiveHeroPreview,
                                     onTestCamera = {
                                         settingsPageName = SettingsPage.PLAYBACK_TEST.name
                                     },

@@ -36,6 +36,7 @@ class SettingsRepository(
             val updated = transform(decode(preferences))
             preferences[STREAM_PREFERENCE] = updated.streamPreference.name
             preferences[AUTO_HIDE_PLAYER_CONTROLS] = updated.autoHidePlayerControls
+            preferences[LIVE_HERO_PREVIEW] = updated.liveHeroPreview
             preferences[WALLPAPER_MODE] = updated.wallpaperMode.name
             preferences[PREFER_RTP_TCP] = updated.preferRtpTcp
             preferences[START_LIVE_MUTED] = updated.startLiveMuted
@@ -82,6 +83,7 @@ class SettingsRepository(
                 ?.let { runCatching { StreamPreference.valueOf(it) }.getOrNull() }
                 ?: StreamPreference.AUTOMATIC,
             autoHidePlayerControls = preferences[AUTO_HIDE_PLAYER_CONTROLS] ?: true,
+            liveHeroPreview = preferences[LIVE_HERO_PREVIEW] ?: true,
             wallpaperMode = preferences[WALLPAPER_MODE]
                 ?.let { runCatching { WallpaperMode.valueOf(it) }.getOrNull() }
                 ?: WallpaperMode.CINEMATIC,
@@ -227,6 +229,7 @@ class SettingsRepository(
         val LAST_VIEWED_TARGET = stringPreferencesKey("last_viewed_target")
         val AUTO_MARK_REVIEWED_AFTER_PLAYBACK = booleanPreferencesKey("auto_mark_reviewed_after_playback")
         val AUTO_HIDE_PLAYER_CONTROLS = booleanPreferencesKey("auto_hide_player_controls")
+        val LIVE_HERO_PREVIEW = booleanPreferencesKey("live_hero_preview")
         val WALLPAPER_MODE = stringPreferencesKey("wallpaper_mode")
         val RECENT_ACTIVITY_SEARCHES = stringPreferencesKey("recent_activity_searches")
         // DEV-ONLY DEBUG SECTION — remove before final release.

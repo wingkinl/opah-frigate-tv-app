@@ -868,11 +868,15 @@ internal class NativeOpahController(
             tiles = tiles.sortedBy { if (it.kind == NativeHomeTileKind.CAMERA) 0 else 1 },
             quickActions = quickActions,
             // Stage 1 hero: most recent unreviewed alert camera, else the first camera.
-            heroCameraName = homeNewAlerts(snapshot.recentReviewItems).firstOrNull()?.camera
+            // Build 46: an explicit Prev/Next choice while the hero is maximised
+            // (heroCameraOverride) wins until the user leaves Home.
+            heroCameraName = state.heroCameraOverride
+                ?: homeNewAlerts(snapshot.recentReviewItems).firstOrNull()?.camera
                 ?: cameras.firstOrNull()?.name,
         )
         if (activeSurfaceKey == "home:dashboard" && activeHome != null) {
             activeHome?.update(homeState)
+            activeHome?.updateHeroLive(heroLiveState(homeState.heroCameraName))
             return
         }
         clearActiveSurface()
@@ -886,11 +890,55 @@ internal class NativeOpahController(
             refreshBitmap = { cameraName, height -> viewModel.refreshCameraImage(cameraName, height).getOrNull()?.bitmap },
             onPrimary = ::activateHomeTile,
             onOptions = ::showHomeTileOptions,
+            heroLiveState = heroLiveState(homeState.heroCameraName),
+            onHeroSessionFailed = viewModel::clearHeroLive,
+            onHeroMaximisedChanged = { maximised ->
+                setNavigationVisible(!maximised)
+                setContentInsets(fullScreen = maximised)
+            },
+            onEnterPictureInPicture = actions.onEnterPictureInPicture,
+            onLoadEventThumbnail = { thumbnailRequest, imageView ->
+                loadThumbnailRequest(thumbnailRequest, imageView)
+            },
         )
         activeHome = surface
         contentHost.removeAllViews()
         contentHost.addView(surface, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         homeBookmark?.let { surface.restoreBookmark(it, requestFocus = !root.navigationOpen) }
+    }
+
+    /**
+     * Prepared hero live session for the home surface, or null when the
+     * preview is off / nothing is prepared. Calls ensureHeroLive first so the
+     * request id is fresh — it is idempotent (no-ops when it already matches
+     * the camera), so calling it on every Home render is safe. The controls
+     * reuse the fullscreen playbackControls list, but Prev/Next switch the
+     * hero camera instead of opening the fullscreen player.
+     */
+    private fun heroLiveState(heroCameraName: String?): NativeHeroLiveState? {
+        if (heroCameraName == null) return null
+        if (!viewModel.state.value.settings.liveHeroPreview) return null
+        viewModel.ensureHeroLive(heroCameraName)
+        val hero = viewModel.state.value.heroLive?.takeIf { it.cameraName == heroCameraName } ?: return null
+        val latest = viewModel.state.value
+        val request = app.opah.tv.playback.PlaybackRequest(
+            title = heroCameraName,
+            uri = "",
+            kind = app.opah.tv.playback.PlaybackKind.LIVE,
+            cameraName = heroCameraName,
+            liveStreamName = hero.streamName,
+        )
+        return NativeHeroLiveState(
+            requestId = hero.requestId,
+            cameraName = heroCameraName,
+            previewEnabled = true,
+            controls = playbackControls(latest, request, onSelectCamera = viewModel::switchHeroCamera),
+            eventItems = liveEventRailItems(latest, request),
+            diagnostics = livePlaybackDiagnostics(latest, request),
+            autoHideControls = latest.settings.autoHidePlayerControls,
+            diagnosticsEnabled = latest.settings.diagnosticsEnabled,
+            pictureInPictureAvailable = actions.pictureInPictureAvailable,
+        )
     }
 
     private fun activateHomeTile(tile: NativeHomeTile) {
@@ -2979,6 +3027,11 @@ internal class NativeOpahController(
             add(toggle("playback:autohide", activity.getString(R.string.native_auto_hide_player_control), state.settings.autoHidePlayerControls) {
                 viewModel.updateAutoHidePlayerControls(!state.settings.autoHidePlayerControls)
             })
+            // Build 46: the Home hero plays the live feed (muted) instead of
+            // a still snapshot. Turning it off restores the snapshot hero.
+            add(toggle("playback:hero-live", activity.getString(R.string.native_live_hero_preview), state.settings.liveHeroPreview) {
+                viewModel.updateLiveHeroPreview(!state.settings.liveHeroPreview)
+            })
             add(section("playback:tools", activity.getString(R.string.native_camera_tools)))
             add(
                 action(
@@ -4523,16 +4576,21 @@ internal class NativeOpahController(
         }
     }
 
-    private fun playbackControls(state: Phase0UiState, request: app.opah.tv.playback.PlaybackRequest): List<NativePlaybackControl> {
+    private fun playbackControls(state: Phase0UiState, request: app.opah.tv.playback.PlaybackRequest,
+        onSelectCamera: ((Camera) -> Unit)? = null): List<NativePlaybackControl> {
         if (request.compatibilityTest) return emptyList()
         val snapshot = state.snapshot
         val cameras = snapshot?.cameras.orEmpty()
+        // Build 46: the hero passes switchHeroCamera so Prev/Next switch the
+        // hero camera instead of opening the fullscreen player. Every other
+        // caller leaves this null and gets playAutomatic, as before.
+        val selectCamera = onSelectCamera ?: viewModel::playAutomatic
         val controls = mutableListOf<NativePlaybackControl>()
         if (request.kind == app.opah.tv.playback.PlaybackKind.LIVE) {
             val (previous, next) = cameraNeighbors(cameras, request.cameraName ?: state.activeCameraName)
             previous?.let { camera ->
                 controls += NativePlaybackControl("previous", activity.getString(R.string.native_previous, camera.displayName)) {
-                    viewModel.playAutomatic(camera)
+                    selectCamera(camera)
                 }
             }
             request.cameraName?.takeIf { cameraName -> cameras.any { it.name == cameraName } }?.let { cameraName ->
@@ -4542,7 +4600,7 @@ internal class NativeOpahController(
             }
             next?.let { camera ->
                 controls += NativePlaybackControl("next", activity.getString(R.string.native_next, camera.displayName)) {
-                    viewModel.playAutomatic(camera)
+                    selectCamera(camera)
                 }
             }
             request.cameraName
@@ -4898,6 +4956,9 @@ internal class NativeOpahController(
         activeConnections = null
         activeHome?.close()
         activeHome = null
+        // Build 46: leaving Home drops the explicit hero camera (Prev/Next
+        // while maximised), so the hero resets to the default camera next time.
+        viewModel.clearHeroCameraOverride()
         activeSettings = null
         activeAppearance = null
         activeAbout = null

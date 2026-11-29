@@ -14,6 +14,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextClock
 import android.widget.TextView
 import androidx.activity.ComponentActivity
@@ -21,22 +22,34 @@ import androidx.core.view.doOnLayout
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import app.opah.tv.OpahApplication
+import app.opah.tv.PictureInPictureRequest
 import app.opah.tv.R
+import app.opah.tv.pipAspectRatio
+import app.opah.tv.playback.compatibility.PlaybackCompatibilityState
+import app.opah.tv.playback.media3.PlayerViewMedia3VideoOutputTarget
+import app.opah.tv.playback.media3.SingleLivePlaybackRequestId
+import app.opah.tv.playback.media3.SingleLivePlaybackSession
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.ceil
 
 internal enum class NativeHomeTileKind { CAMERA, CAMERA_GROUP, SAVED_VIEW, BIRDSEYE }
@@ -83,6 +96,26 @@ internal data class NativeHomeBookmark(
     val anchorOffset: Int = 0,
 )
 
+/**
+ * Prepared Home hero live session, from the controller. The request id is a
+ * SINGLE_LIVE coordinator request (prepared by Phase0ViewModel.ensureHeroLive);
+ * the surface opens it and owns the PlayerView. The dynamic bottom-bar
+ * controls are the same [NativePlaybackControl] list the fullscreen player
+ * uses, but with Prev/Next bound to switch the hero camera instead of
+ * opening fullscreen (see NativeOpahController.playbackControls).
+ */
+internal data class NativeHeroLiveState(
+    val requestId: String,
+    val cameraName: String,
+    val previewEnabled: Boolean,
+    val controls: List<NativePlaybackControl> = emptyList(),
+    val eventItems: List<NativeLiveEventItem> = emptyList(),
+    val diagnostics: NativeLivePlaybackDiagnostics? = null,
+    val autoHideControls: Boolean = true,
+    val diagnosticsEnabled: Boolean = false,
+    val pictureInPictureAvailable: Boolean = false,
+)
+
 @SuppressLint("ViewConstructor", "SetTextI18n")
 internal class NativeHomeSurface(
     private val activity: ComponentActivity,
@@ -92,6 +125,19 @@ internal class NativeHomeSurface(
     private val onPrimary: (NativeHomeTile) -> Unit,
     private val onOptions: (NativeHomeTile) -> Unit,
     private val imageLoadedAtMillis: (String) -> Long? = { null },
+    /** Prepared hero live session (request id + controls), or null when the
+     *  preview is off / nothing is prepared yet. Updated via [updateHeroLive]. */
+    heroLiveState: NativeHeroLiveState? = null,
+    /** The hero session failed (stream unavailable); the controller clears the
+     *  prepared session so the hero falls back to the snapshot poster. */
+    private val onHeroSessionFailed: () -> Unit = {},
+    /** Maximised state changed: the controller hides the nav rail and removes
+     *  the content-host insets while maximised, and restores them on minimise. */
+    private val onHeroMaximisedChanged: (Boolean) -> Unit = {},
+    private val onEnterPictureInPicture: (PictureInPictureRequest) -> Boolean = { false },
+    private val onLoadEventThumbnail: (NativeThumbnailRequest, ImageView) -> Unit = { _, _ -> },
+    private val openLiveSession: suspend (SingleLivePlaybackRequestId, PlayerViewMedia3VideoOutputTarget, Boolean) -> SingleLivePlaybackSession =
+        { id, output, videoOnly -> (activity.application as OpahApplication).container.singleLivePlaybackCoordinator.open(id, output, videoOnly) },
 ) : LinearLayout(activity) {
     private val subtitleView = text(16f, secondary = true).apply {
         // Bare-wallpaper text: aerial's small-text shadow (black 50%, blur 8).
@@ -205,6 +251,248 @@ internal class NativeHomeSurface(
         isFocusable = false
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
+    // ---- Home hero live preview (build 46) ----
+    // One player, one session, owned by Home. The hero PlayerView IS the live
+    // player: it never moves, so maximising the hero cannot restart the
+    // stream or flash black. The snapshot poster (heroImage) stays underneath
+    // and shows while the stream loads and as the fallback if it fails.
+    // The session is a SINGLE_LIVE session (not MONITOR — MONITOR drops the
+    // audio track, so it could never unmute); the hero opens with audio
+    // attached but volume 0f, so unmuting on maximise is just volume 1f.
+    private val heroPlayerView = PlayerView(activity).apply {
+        useController = false
+        resizeMode = nativePlaybackResizeMode(false)
+        setBackgroundColor(Color.BLACK)
+        visibility = View.INVISIBLE
+        isFocusable = false
+        layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        )
+    }
+    private val heroTopTitle = TextView(activity).apply {
+        textSize = 28f
+        setTypeface(typeface, Typeface.BOLD)
+        setTextColor(Color.WHITE)
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+    }
+    private val heroTopLiveBadge = TextView(activity).apply {
+        text = "● ${activity.getString(R.string.native_live_badge)}"
+        textSize = 13f
+        setTypeface(typeface, Typeface.BOLD)
+        setTextColor(Color.WHITE)
+        background = activity.getDrawable(R.drawable.native_live_badge_alert)
+        setPadding(activity.dp(10), activity.dp(4), activity.dp(10), activity.dp(4))
+    }
+    private val heroTopClock = TextClock(activity).apply {
+        format12Hour = "h:mm a"
+        format24Hour = "HH:mm"
+        textSize = 20f
+        setTypeface(typeface, Typeface.BOLD)
+        setTextColor(Color.WHITE)
+        gravity = Gravity.END
+    }
+    /** Top chips over the maximised hero — same language as the fullscreen
+     *  player's top panel (LIVE badge + camera name left, clock right). */
+    private val heroTopPanel = LinearLayout(activity).apply {
+        tag = "home:hero-top"
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        visibility = View.GONE
+        addView(
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(activity.dp(18), activity.dp(12), activity.dp(18), activity.dp(12))
+                background = activity.nativeLiquidGlassBackground()
+                addView(
+                    LinearLayout(activity).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        addView(heroTopLiveBadge)
+                        addView(
+                            heroTopTitle,
+                            LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                                marginStart = activity.dp(10)
+                            },
+                        )
+                    },
+                )
+            },
+            LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT),
+        )
+        addView(View(activity), LinearLayout.LayoutParams(0, 0, 1f))
+        addView(
+            LinearLayout(activity).apply {
+                background = activity.nativeLiquidGlassBackground()
+                setPadding(activity.dp(18), activity.dp(12), activity.dp(18), activity.dp(12))
+                addView(heroTopClock)
+            },
+            LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT),
+        )
+    }
+    /** Focused-button description, above the bottom bar (fullscreen parity). */
+    private val heroControlHint = TextView(activity).apply {
+        textSize = 14f
+        setTextColor(Color.WHITE)
+        gravity = Gravity.CENTER
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        visibility = View.GONE
+    }
+    private val heroExitButton = heroControlButton(
+        activity.getString(R.string.native_playback_exit),
+        R.drawable.ic_arrow_back,
+        activity.getString(R.string.native_playback_exit),
+        labeled = true,
+    ) { minimiseHero() }.apply { tag = "home:hero-exit" }
+    private val heroPlayPause = heroControlButton(
+        activity.getString(R.string.playback_controls_pause),
+        R.drawable.ic_pause,
+        activity.getString(R.string.native_playback_pause_playback),
+        emphasized = true,
+        labeled = true,
+    ) { toggleHeroPlayback() }.apply { tag = "home:hero-play-pause" }
+    private val heroAudio = heroControlButton(
+        activity.getString(R.string.native_playback_audio_label),
+        R.drawable.ic_volume_on,
+        activity.getString(R.string.playback_mute_audio),
+        labeled = true,
+    ) { toggleHeroAudio() }.apply { tag = "home:hero-audio" }
+    private val heroPictureInPicture = heroControlButton(
+        activity.getString(R.string.native_playback_pip_short),
+        R.drawable.ic_picture_in_picture,
+        activity.getString(R.string.native_camgroup_pip),
+        labeled = true,
+    ) { enterHeroPictureInPicture() }.apply { tag = "home:hero-pip" }
+    private val heroDiagnosticButton = heroControlButton(
+        activity.getString(R.string.native_playback_info),
+        R.drawable.ic_playback_info,
+        activity.getString(R.string.playback_controls_show_info),
+        labeled = true,
+    ) { toggleHeroDiagnostics() }.apply { tag = "home:hero-info" }
+    /** Dynamic controls from the controller (Prev / Rewind / Next / Snapshot /
+     *  Record) — the same NativePlaybackControl list as fullscreen, with
+     *  Prev/Next bound to switch the hero camera. */
+    private val heroContextControls = LinearLayout(activity).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
+    private val heroPrimaryControls = LinearLayout(activity).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        addView(heroPlayPause)
+        addView(heroAudio)
+        addView(heroPictureInPicture)
+        addView(heroDiagnosticButton)
+    }
+    private val heroMainControlRow = LinearLayout(activity).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        addView(heroExitButton)
+        addView(heroContextControls)
+        addView(heroPrimaryControls)
+    }
+    /** Bottom bar over the maximised hero — same language as the fullscreen
+     *  player's bottom panel. No timeline: the hero is live-only. */
+    private val heroBottomPanel = LinearLayout(activity).apply {
+        tag = "home:hero-controls"
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        setPadding(activity.dp(16), activity.dp(8), activity.dp(16), activity.dp(10))
+        background = activity.nativeLiquidGlassBackground()
+        clipChildren = false
+        visibility = View.GONE
+        addView(heroControlHint, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        addView(heroMainControlRow, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+    }
+    /** Info overlay (route / stream facts), same content as fullscreen. */
+    private val heroDiagnostics = TextView(activity).apply {
+        tag = "home:hero-diagnostics"
+        textSize = 14f
+        setTextColor(Color.WHITE)
+        background = activity.nativeLiquidGlassBackground()
+        setPadding(activity.dp(16), activity.dp(12), activity.dp(16), activity.dp(12))
+        visibility = View.GONE
+    }
+    private val heroEventRail = LinearLayout(activity).apply {
+        tag = "home:hero-event-rail"
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        setPadding(activity.dp(10), activity.dp(6), activity.dp(10), activity.dp(6))
+        layoutParams = FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+    }
+    private val heroEventRailScroll = ScrollView(activity).apply {
+        tag = "home:hero-event-rail-scroll"
+        background = activity.nativeLiquidGlassBackground()
+        addView(heroEventRail)
+        visibility = View.GONE
+    }
+    private val heroEventRailBadge = TextView(activity).apply {
+        textSize = 18f
+        setTypeface(typeface, Typeface.BOLD)
+        setTextColor(Color.WHITE)
+        gravity = Gravity.CENTER
+        setShadowLayer(activity.dp(2).toFloat(), 0f, activity.dp(1).toFloat(), 0xCC000000.toInt())
+    }
+    /** Slim collapsed event indicator on the right edge — focusing it expands
+     *  the full rail (fullscreen parity). */
+    private val heroEventRailCollapsed = LinearLayout(activity).apply {
+        tag = "home:hero-event-rail-collapsed"
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        background = activity.nativeLiquidGlassFocusableBackground()
+        setPadding(activity.dp(8), activity.dp(12), activity.dp(8), activity.dp(12))
+        isFocusable = true
+        isClickable = true
+        contentDescription = activity.getString(R.string.native_playback_show_events)
+        visibility = View.GONE
+        addView(
+            TextView(activity).apply {
+                text = activity.getString(R.string.native_playback_events)
+                textSize = 13f
+                isDuplicateParentStateEnabled = true
+                setTextColor(nativeFocusAwareTextColors(Color.WHITE))
+                gravity = Gravity.CENTER
+                setShadowLayer(activity.dp(2).toFloat(), 0f, activity.dp(1).toFloat(), 0xCC000000.toInt())
+            },
+        )
+        addView(heroEventRailBadge)
+        onFocusChangeListener = View.OnFocusChangeListener { view, focused ->
+            view.applyNativeFocusMotion(focused)
+            if (focused) setHeroEventRailExpanded(true)
+        }
+        setOnClickListener { setHeroEventRailExpanded(true) }
+    }
+    private var currentHeroLiveState: NativeHeroLiveState? = heroLiveState
+    private var heroSessionJob: Job? = null
+    private var heroSessionRequestId: String? = null
+    private var heroSessionLive = false
+    private var heroPlayer: ExoPlayer? = null
+    private var heroMuted = true
+    private var heroMaximised = false
+    private var heroChromeVisible = false
+    private var heroChromeHideJob: Job? = null
+    private var heroDiagnosticsVisible = false
+    private var heroEventRailExpanded = false
+    private var heroEventItems: List<NativeLiveEventItem> = emptyList()
+    private var heroPlaying = true
+    /** Key that revealed the chrome while maximised; its key-up is consumed too. */
+    private var heroRevealKey: Int? = null
+    private val heroDynamicButtons = linkedMapOf<String, TextView>()
+    /** First rendered frame: the video is actually showing, so reveal the
+     *  PlayerView and fade the poster out. Until then the poster stays. */
+    private val heroFirstFrameListener = object : Player.Listener {
+        override fun onRenderedFirstFrame() {
+            heroPlayerView.visibility = View.VISIBLE
+            heroSessionLive = true
+            if (NativeTheme.reducedMotion) {
+                heroImage.alpha = 0f
+            } else {
+                heroImage.animate().alpha(0f).setDuration(250L).start()
+            }
+        }
+    }
     private val heroContainer = FrameLayout(activity).apply {
         tag = "home:hero"
         clipToOutline = true
@@ -212,20 +500,92 @@ internal class NativeHomeSurface(
         isFocusable = true
         isClickable = true
         addView(heroImage)
+        addView(heroPlayerView)
         addView(heroScrim)
         addView(heroLiveBadge)
         addView(heroTitle)
         addView(heroFocusBorder)
+        addView(
+            heroTopPanel,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP,
+            ).apply {
+                topMargin = activity.dp(24)
+                marginStart = activity.dp(36)
+                marginEnd = activity.dp(36)
+            },
+        )
+        addView(
+            heroBottomPanel,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
+            ).apply {
+                marginStart = activity.dp(36)
+                marginEnd = activity.dp(36)
+                bottomMargin = activity.dp(24)
+            },
+        )
+        addView(
+            heroDiagnostics,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.END,
+            ).apply {
+                topMargin = activity.dp(108)
+                marginEnd = activity.dp(36)
+            },
+        )
+        addView(
+            heroEventRailCollapsed,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.END or Gravity.CENTER_VERTICAL,
+            ).apply { marginEnd = activity.dp(16) },
+        )
+        addView(
+            heroEventRailScroll,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                Gravity.END,
+            ).apply {
+                // Bounded above the bottom toolbar and below the top chips,
+                // so the expanded rail can never cover either.
+                topMargin = activity.dp(112)
+                bottomMargin = activity.dp(170)
+                marginEnd = activity.dp(36)
+            },
+        )
         onFocusChangeListener = View.OnFocusChangeListener { view, focused ->
             // Full-width hero: no focus scale — scaling it would push the title
             // and LIVE badge off the screen edges. Build 30: focus is the
             // white outline around the whole hero (heroFocusBorder), not a
             // plate behind the title — the plate read as a white bar.
             view.applyNativeFocusMotion(focused, scale = 1f)
-            heroFocusBorder.visibility = if (focused) View.VISIBLE else View.GONE
+            heroFocusBorder.visibility = if (focused && !heroMaximised) View.VISIBLE else View.GONE
             if (focused) heroTile?.let(::selectTile)
         }
-        setOnClickListener { heroTile?.let { tile -> selectTile(tile); onPrimary(tile) } }
+        // Build 46: tapping the live hero maximises it in place (the
+        // PlayerView never moves, so the stream does not restart); tapping
+        // the maximised hero toggles the chrome. When the session is not
+        // live (snapshot fallback) the tap still opens the fullscreen
+        // player, which retries with its own chain.
+        setOnClickListener {
+            heroTile?.let { tile ->
+                selectTile(tile)
+                when {
+                    heroMaximised -> toggleHeroChrome()
+                    heroSessionLive -> maximiseHero()
+                    else -> onPrimary(tile)
+                }
+            }
+        }
         setOnLongClickListener { heroTile?.let { tile -> selectTile(tile); onOptions(tile) }; true }
     }
     private var heroTile: NativeHomeTile? = null
@@ -371,6 +731,7 @@ internal class NativeHomeSurface(
         }, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         updateDate()
         update(initialState)
+        updateHeroLive(heroLiveState)
         // Build 33: re-fit the hero once laid out — the first submitTiles
         // above ran before layout, so it used the displayMetrics fallback;
         // the measured fit (surface height minus the real header height)
@@ -416,11 +777,38 @@ internal class NativeHomeSurface(
 
     fun close() {
         closed = true
+        stopHeroSession()
+        heroChromeHideJob?.cancel()
+        heroChromeHideJob = null
         tilePreviews.values.forEach { it.job?.cancel() }
         tilePreviews.clear()
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (heroMaximised) {
+            // The press that reveals the chrome is consumed whole, including
+            // its key-up (fullscreen revealKey parity) — otherwise the
+            // key-up would click the hero and hide the chrome again.
+            if (event.keyCode == heroRevealKey) {
+                if (event.action == KeyEvent.ACTION_UP) {
+                    heroRevealKey = null
+                    scheduleHeroChromeHide()
+                }
+                return true
+            }
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+                    return dismissHeroOsd()
+                }
+                if (!heroChromeVisible) {
+                    heroRevealKey = event.keyCode
+                    showHeroChrome(requestFocus = false)
+                    return true
+                }
+                heroChromeHideJob?.cancel()
+                scheduleHeroChromeHide()
+            }
+        }
         if (event.action == KeyEvent.ACTION_DOWN) {
             val focused = findFocus()
             if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN &&
@@ -531,6 +919,9 @@ internal class NativeHomeSurface(
      *  rail, no saved views); otherwise the capped multi-camera height. */
     private fun updateHeroHeight(singleCamera: Boolean) {
         lastSingleCamera = singleCamera
+        // Build 46: while maximised the hero is MATCH_PARENT — a render must
+        // not shrink it back to the normal height.
+        if (heroMaximised) return
         val targetDp = fitHeroHeightDp(singleCamera)
             ?: if (singleCamera) singleCameraHeroHeightDp else heroHeightDp
         val params = heroContainer.layoutParams as? LayoutParams ?: return
@@ -591,6 +982,7 @@ internal class NativeHomeSurface(
         if (tile == null) {
             releaseTileImage(heroImage)
             heroImage.setImageDrawable(null)
+            stopHeroSession()
             return
         }
         heroTitle.text = tile.title
@@ -600,6 +992,7 @@ internal class NativeHomeSurface(
             heroImage.alpha = 0f
             loadTileImage(tile, heroImage, null)
         }
+        syncHeroSession()
     }
 
     private fun fadeHeroImageIn() {
@@ -608,6 +1001,561 @@ internal class NativeHomeSurface(
         } else if (heroImage.alpha < 1f) {
             heroImage.animate().alpha(1f).setDuration(250L).start()
         }
+    }
+
+    // ---- Home hero live session (build 46) ----
+
+    /** New prepared session (or a setting change) from the controller. */
+    fun updateHeroLive(liveState: NativeHeroLiveState?) {
+        currentHeroLiveState = liveState
+        updateHeroControls(liveState?.controls.orEmpty())
+        updateHeroEventRail(liveState?.eventItems.orEmpty())
+        updateHeroDiagnostics()
+        heroPictureInPicture.visibility =
+            if (liveState?.pictureInPictureAvailable == true) View.VISIBLE else View.GONE
+        heroDiagnosticButton.visibility =
+            if (liveState?.diagnosticsEnabled == true) View.VISIBLE else View.GONE
+        syncHeroSession()
+    }
+
+    /**
+     * Start the hero session for the prepared request, stop it when the
+     * preview is off / the hero has no camera / the request is for another
+     * camera. The surface never prepares a request itself — the controller
+     * re-prepares (ensureHeroLive) and hands the new id to [updateHeroLive].
+     */
+    private fun syncHeroSession() {
+        val liveState = currentHeroLiveState
+        val cameraName = heroCameraName
+        if (liveState == null || !liveState.previewEnabled || cameraName == null) {
+            stopHeroSession()
+            return
+        }
+        if (liveState.cameraName != cameraName) {
+            // Camera switch in progress (Prev/Next while maximised): stop the
+            // old session but stay maximised — the controller re-prepares and
+            // the new session starts via updateHeroLive.
+            stopHeroSession(minimise = false)
+            return
+        }
+        if (liveState.requestId != heroSessionRequestId) {
+            startHeroSession(liveState.requestId)
+        }
+    }
+
+    /**
+     * Open the prepared SINGLE_LIVE session on the hero PlayerView. Mirrors
+     * NativeMonitorSurface.showLive: the same coordinator, the same output
+     * target, the same snapshot states. Audio is attached (videoOnly=false)
+     * but the volume is 0f on Home, so unmuting on maximise needs no
+     * restart. The PlayerView stays INVISIBLE until the first frame renders
+     * (see [heroFirstFrameListener]) so the poster is never hidden by black
+     * while buffering; on detach it is concealed again and the poster
+     * reappears automatically.
+     */
+    private fun startHeroSession(requestId: String) {
+        heroSessionJob?.cancel()
+        heroSessionRequestId = requestId
+        heroSessionLive = false
+        heroPlayerView.visibility = View.INVISIBLE
+        heroSessionJob = activity.lifecycleScope.launch {
+            activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                val session = try {
+                    openLiveSession(
+                        SingleLivePlaybackRequestId(requestId),
+                        PlayerViewMedia3VideoOutputTarget(
+                            playerView = heroPlayerView,
+                            onAttached = { player ->
+                                heroPlayer = player
+                                player.volume = if (heroMuted) 0f else 1f
+                                player.playWhenReady = heroPlaying
+                                player.addListener(heroFirstFrameListener)
+                                // attach() just set the view VISIBLE; put it
+                                // back until the first frame actually renders.
+                                heroPlayerView.visibility = View.INVISIBLE
+                            },
+                            onDetached = { player ->
+                                player.removeListener(heroFirstFrameListener)
+                                if (heroPlayer === player) heroPlayer = null
+                            },
+                        ),
+                        false,
+                    )
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    heroSessionRequestId = null
+                    onHeroSessionFailed()
+                    return@repeatOnLifecycle
+                }
+                try {
+                    session.snapshots.collect { snapshot ->
+                        when (snapshot.state) {
+                            is PlaybackCompatibilityState.Finished -> {
+                                val result = snapshot.state.result
+                                if (result !is app.opah.tv.playback.compatibility.PlaybackResult.VerifiedLive &&
+                                    result !is app.opah.tv.playback.compatibility.PlaybackResult.UnpersistedLive &&
+                                    result !is app.opah.tv.playback.compatibility.PlaybackResult.Cancelled
+                                ) {
+                                    heroSessionRequestId = null
+                                    onHeroSessionFailed()
+                                }
+                            }
+                            else -> Unit
+                        }
+                    }
+                } finally {
+                    withContext(NonCancellable) { session.close() }
+                }
+            }
+        }
+    }
+
+    /** Stop the hero session (poster returns). The session close runs in the
+     *  job's finally, so a fullscreen live open right after a tile tap may
+     *  briefly find the single-session slot still closing — the fullscreen
+     *  surface retries that exact error (see NativePlaybackSurface). */
+    private fun stopHeroSession(minimise: Boolean = true) {
+        heroSessionJob?.cancel()
+        heroSessionJob = null
+        heroSessionRequestId = null
+        heroSessionLive = false
+        heroPlayer = null
+        heroPlayerView.visibility = View.INVISIBLE
+        // The poster was faded out while video showed; bring it back (the
+        // video covers it again on the next first frame).
+        heroImage.animate().cancel()
+        heroImage.alpha = 1f
+        if (minimise && heroMaximised) minimiseHero()
+    }
+
+    // ---- Hero maximise / minimise (build 46) ----
+
+    /**
+     * Expand the hero to fill the screen IN PLACE. The PlayerView never
+     * moves — the hero container just grows to MATCH_PARENT while the header,
+     * rail and grid hide — so there is no surface recreation, no black flash
+     * and no stream restart. The controller removes the content-host insets
+     * and hides the nav rail (onHeroMaximisedChanged) so the hero is truly
+     * edge-to-edge. Audio unmutes; the full controls fade in.
+     */
+    private fun maximiseHero() {
+        if (heroMaximised || !heroSessionLive) return
+        val params = heroContainer.layoutParams as? LayoutParams ?: return
+        heroMaximised = true
+        heroMuted = false
+        heroPlayer?.volume = 1f
+        updateHeroAudioButton()
+        // Hide the home chrome; the hero is the only visible child.
+        getChildAt(0)?.visibility = View.GONE
+        railView.visibility = View.GONE
+        findViewWithTag<View>("home:grid-viewport")?.visibility = View.GONE
+        params.height = LayoutParams.MATCH_PARENT
+        params.topMargin = 0
+        heroContainer.layoutParams = params
+        heroTitle.visibility = View.GONE
+        heroLiveBadge.visibility = View.GONE
+        heroScrim.visibility = View.GONE
+        heroFocusBorder.visibility = View.GONE
+        heroTopTitle.text = heroTile?.title.orEmpty()
+        onHeroMaximisedChanged(true)
+        showHeroChrome(requestFocus = true)
+    }
+
+    /** Reverse of [maximiseHero]: chrome back, hero shrinks, audio mutes. */
+    private fun minimiseHero() {
+        if (!heroMaximised) return
+        val params = heroContainer.layoutParams as? LayoutParams ?: return
+        heroMaximised = false
+        heroMuted = true
+        heroPlayer?.volume = 0f
+        updateHeroAudioButton()
+        heroChromeHideJob?.cancel()
+        heroChromeHideJob = null
+        heroChromeVisible = false
+        heroTopPanel.visibility = View.GONE
+        heroBottomPanel.visibility = View.GONE
+        heroDiagnostics.visibility = View.GONE
+        heroDiagnosticsVisible = false
+        setHeroEventRailExpanded(false)
+        heroTitle.visibility = View.VISIBLE
+        heroLiveBadge.visibility = View.VISIBLE
+        heroScrim.visibility = View.VISIBLE
+        getChildAt(0)?.visibility = View.VISIBLE
+        railView.visibility = if (railAdapter.currentList.isNotEmpty()) View.VISIBLE else View.GONE
+        findViewWithTag<View>("home:grid-viewport")?.visibility = View.VISIBLE
+        params.topMargin = activity.dp(HERO_TOP_MARGIN_DP)
+        heroContainer.layoutParams = params
+        updateHeroHeight(lastSingleCamera)
+        onHeroMaximisedChanged(false)
+        heroContainer.requestFocus()
+    }
+
+    /** Back while maximised, mirroring the fullscreen dismissPlaybackOsd
+     *  order: collapse the event rail, then hide the chrome, then minimise.
+     *  Returns false when minimised, so the root layout's Back handling
+     *  (navigation history / exit) runs — the second Back exits. */
+    private fun dismissHeroOsd(): Boolean {
+        if (!heroMaximised) return false
+        if (heroEventRailExpanded) {
+            setHeroEventRailExpanded(false)
+            return true
+        }
+        if (heroChromeVisible) {
+            hideHeroChrome()
+            return true
+        }
+        minimiseHero()
+        return true
+    }
+
+    private fun toggleHeroChrome() {
+        if (heroChromeVisible) hideHeroChrome() else showHeroChrome(requestFocus = false)
+    }
+
+    private fun showHeroChrome(requestFocus: Boolean) {
+        heroChromeVisible = true
+        heroTopPanel.visibility = View.VISIBLE
+        heroBottomPanel.visibility = View.VISIBLE
+        heroEventRailCollapsed.visibility =
+            if (heroEventItems.isNotEmpty()) View.VISIBLE else View.GONE
+        heroDiagnostics.visibility = if (heroDiagnosticsVisible) View.VISIBLE else View.GONE
+        if (requestFocus) {
+            heroPlayPause.post { if (heroMaximised) heroPlayPause.requestFocus() }
+        }
+        scheduleHeroChromeHide()
+    }
+
+    private fun hideHeroChrome() {
+        heroChromeVisible = false
+        heroChromeHideJob?.cancel()
+        heroChromeHideJob = null
+        heroTopPanel.visibility = View.GONE
+        heroBottomPanel.visibility = View.GONE
+        heroEventRailCollapsed.visibility = View.GONE
+        heroDiagnostics.visibility = View.GONE
+        setHeroEventRailExpanded(false)
+    }
+
+    /** Auto-hide after 4s idle while maximised (fullscreen parity), unless
+     *  the user turned the setting off. Any key press re-shows the chrome
+     *  (see dispatchKeyEvent) and restarts the timer. */
+    private fun scheduleHeroChromeHide() {
+        heroChromeHideJob?.cancel()
+        heroChromeHideJob = null
+        if (currentHeroLiveState?.autoHideControls != true) return
+        heroChromeHideJob = activity.lifecycleScope.launch {
+            delay(HERO_CHROME_AUTO_HIDE_MILLIS)
+            if (heroMaximised && heroChromeVisible) hideHeroChrome()
+        }
+    }
+
+    private fun toggleHeroPlayback() {
+        heroPlaying = !heroPlaying
+        heroPlayer?.playWhenReady = heroPlaying
+        updateHeroPlayPauseButton()
+    }
+
+    private fun updateHeroPlayPauseButton() {
+        updateHeroControlContent(
+            heroPlayPause,
+            if (heroPlaying) activity.getString(R.string.playback_controls_pause) else activity.getString(R.string.playback_controls_play),
+            if (heroPlaying) R.drawable.ic_pause else R.drawable.ic_play,
+            if (heroPlaying) activity.getString(R.string.native_playback_pause_playback) else activity.getString(R.string.playback_controls_play),
+        )
+    }
+
+    private fun toggleHeroAudio() {
+        heroMuted = !heroMuted
+        heroPlayer?.volume = if (heroMuted) 0f else 1f
+        updateHeroAudioButton()
+    }
+
+    /** PiP from the maximised hero (fullscreen enterPictureInPicture parity).
+     *  Only offered when the controller says PiP is available (SDK 34+ with
+     *  the TV PiP feature — the Shield on Android 11 hides the button). */
+    private fun enterHeroPictureInPicture() {
+        if (!heroSessionLive) return
+        val videoSize = heroPlayer?.videoSize
+        val sourceRect = Rect().takeIf { heroPlayerView.getGlobalVisibleRect(it) }
+        onEnterPictureInPicture(
+            PictureInPictureRequest(
+                title = heroTile?.title.orEmpty(),
+                subtitle = activity.getString(R.string.playback_context_live),
+                aspectRatio = videoSize?.let { pipAspectRatio(it.width, it.height) },
+                sourceRectHint = sourceRect,
+            ),
+        )
+    }
+
+    private fun updateHeroAudioButton() {
+        updateHeroControlContent(
+            heroAudio,
+            if (heroMuted) activity.getString(R.string.monitor_muted) else activity.getString(R.string.native_playback_audio_label),
+            if (heroMuted) R.drawable.ic_volume_off else R.drawable.ic_volume_on,
+            if (heroMuted) activity.getString(R.string.playback_mute_turn_on_audio) else activity.getString(R.string.playback_mute_audio),
+        )
+    }
+
+    private fun toggleHeroDiagnostics() {
+        heroDiagnosticsVisible = !heroDiagnosticsVisible
+        heroDiagnosticButton.isSelected = heroDiagnosticsVisible
+        updateHeroDiagnostics()
+        heroDiagnostics.visibility = if (heroDiagnosticsVisible && heroChromeVisible) View.VISIBLE else View.GONE
+        if (heroDiagnosticsVisible) heroChromeHideJob?.cancel() else scheduleHeroChromeHide()
+    }
+
+    /** Same content as the fullscreen Info overlay: player state, routes,
+     *  stream details, video/audio format. Refreshed when the diagnostics
+     *  are toggled and whenever the hero live state changes. */
+    private fun updateHeroDiagnostics() {
+        val active = heroPlayer
+        val playbackState = when (active?.playbackState) {
+            Player.STATE_BUFFERING -> activity.getString(R.string.playback_state_buffering)
+            Player.STATE_READY -> if (active.isPlaying) activity.getString(R.string.activity_playing) else activity.getString(R.string.settings_ready)
+            Player.STATE_ENDED -> activity.getString(R.string.native_playback_finished_state)
+            else -> activity.getString(R.string.native_playback_starting_state)
+        }
+        val video = active?.videoFormat
+        val audioFormat = active?.audioFormat
+        heroDiagnostics.text = buildList {
+            add(activity.getString(
+                R.string.native_playback_diag_state_kind,
+                playbackState,
+                activity.getString(R.string.playback_context_live),
+            ))
+            currentHeroLiveState?.diagnostics?.let { diag ->
+                add(activity.getString(R.string.native_playback_diag_rtsp_route, diag.rtspRoute))
+                add(activity.getString(R.string.native_playback_diag_configured_route, diag.configuredRoute))
+                add(activity.getString(
+                    R.string.native_playback_diag_mse,
+                    diag.mseUrl ?: activity.getString(R.string.native_playback_diag_mse_unavailable),
+                ))
+                if (diag.streamDetails.isEmpty()) {
+                    add(activity.getString(R.string.native_playback_diag_stream_details_missing))
+                } else {
+                    diag.streamDetails.forEach { add(activity.getString(R.string.native_playback_diag_stream, it)) }
+                }
+            }
+            video?.let { format ->
+                val size = if (format.width > 0 && format.height > 0) "${format.width} × ${format.height}" else activity.getString(R.string.native_playback_diag_size_pending)
+                val codecs = format.codecs?.let { " ($it)" }.orEmpty()
+                val mime = format.sampleMimeType ?: activity.getString(R.string.native_playback_diag_unknown)
+                add(activity.getString(R.string.native_playback_diag_video, "$mime$codecs", size))
+            }
+            audioFormat?.let { format ->
+                val mime = format.sampleMimeType ?: activity.getString(R.string.native_playback_diag_unknown)
+                add(if (heroMuted) activity.getString(R.string.native_playback_diag_audio_muted, mime) else activity.getString(R.string.native_audio, mime))
+            }
+        }.joinToString("\n")
+    }
+
+    // ---- Hero controls (build 46) ----
+    // DUPLICATION, not extraction: the fullscreen surface's controls are
+    // private methods coupled to its session/player/request lifecycle, so
+    // extracting them would mean refactoring 2000+ lines of working code.
+    // The hero overlay below mirrors the same visual language (glass pill,
+    // white-plate focus, icon + short label) and the same NativePlaybackControl
+    // list, but is self-contained and leaves the fullscreen surface untouched.
+
+    private fun heroControlButton(
+        label: String,
+        iconRes: Int?,
+        accessibilityLabel: String,
+        emphasized: Boolean = false,
+        labeled: Boolean = false,
+        action: () -> Unit,
+    ): TextView = TextView(activity).apply {
+        text = if (iconRes == null || labeled) label else ""
+        textSize = if (labeled) 14f else 13f
+        setTextColor(nativeFocusAwareTextColors(Color.WHITE))
+        gravity = Gravity.CENTER
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        includeFontPadding = false
+        isFocusable = true
+        isClickable = true
+        contentDescription = accessibilityLabel
+        if (labeled) {
+            background = activity.nativeLiquidGlassFocusableBackground()
+            setShadowLayer(activity.dp(2).toFloat(), 0f, activity.dp(1).toFloat(), 0xCC000000.toInt())
+        } else {
+            background = activity.nativeFlatOverlayFocusableBackground()
+        }
+        if (emphasized) setTypeface(typeface, Typeface.BOLD)
+        if (labeled) {
+            setCompoundDrawablesRelativeWithIntrinsicBounds(0, iconRes ?: 0, 0, 0)
+            compoundDrawablePadding = activity.dp(2)
+        } else {
+            iconRes?.let { resource ->
+                setCompoundDrawablesRelativeWithIntrinsicBounds(resource, 0, 0, 0)
+                compoundDrawablePadding = 0
+            }
+        }
+        compoundDrawableTintList = nativeFocusAwareTintList(Color.WHITE)
+        setPadding(activity.dp(if (labeled) 10 else 8), activity.dp(if (labeled) 8 else 5), activity.dp(if (labeled) 10 else 8), activity.dp(if (labeled) 8 else 5))
+        layoutParams = LinearLayout.LayoutParams(
+            if (labeled) activity.dp(84) else if (iconRes == null) LayoutParams.WRAP_CONTENT else activity.dp(42),
+            activity.dp(if (labeled) 64 else 40),
+        ).apply {
+            marginStart = activity.dp(2)
+            marginEnd = activity.dp(2)
+        }
+        onFocusChangeListener = OnFocusChangeListener { _, focused ->
+            applyNativeFocusMotion(focused, scale = 1.05f)
+            if (focused) {
+                heroControlHint.text = contentDescription
+                heroControlHint.visibility = View.VISIBLE
+            } else if (heroControlHint.text == contentDescription) {
+                heroControlHint.text = ""
+                heroControlHint.visibility = View.GONE
+            }
+        }
+        setOnClickListener { action() }
+    }
+
+    /** Short visible labels for the live bar; the full label stays the content description. */
+    private fun heroPlaybackControlShortLabel(key: String): String? = when (key) {
+        "previous" -> activity.getString(R.string.review_previous)
+        "next" -> activity.getString(R.string.review_next)
+        "rewind" -> activity.getString(R.string.native_playback_rewind)
+        "snapshot" -> activity.getString(R.string.native_playback_snapshot)
+        "recording" -> activity.getString(R.string.native_playback_record)
+        "stretch" -> activity.getString(R.string.native_playback_stretch)
+        else -> null
+    }
+
+    private fun heroPlaybackControlIcon(key: String): Int? = when (key) {
+        "previous" -> R.drawable.ic_chevron_left
+        "next" -> R.drawable.ic_chevron_right
+        "rewind" -> R.drawable.ic_replay
+        "recording" -> R.drawable.ic_videocam
+        "snapshot" -> R.drawable.ic_snapshot
+        "stretch" -> R.drawable.ic_stretch
+        else -> null
+    }
+
+    /** Reconcile the dynamic bottom-bar controls (fullscreen updateControls parity). */
+    private fun updateHeroControls(updated: List<NativePlaybackControl>) {
+        val nextKeys = updated.map(NativePlaybackControl::key).toSet()
+        heroDynamicButtons.keys.filter { it !in nextKeys }.toList().forEach { key ->
+            heroDynamicButtons.remove(key)?.let { button ->
+                (button.parent as? ViewGroup)?.removeView(button)
+            }
+        }
+        updated.forEachIndexed { index, control ->
+            val icon = heroPlaybackControlIcon(control.key)
+            val labeled = icon != null
+            val visibleLabel = if (labeled) heroPlaybackControlShortLabel(control.key) ?: control.label else control.label
+            val button = heroDynamicButtons.getOrPut(control.key) {
+                heroControlButton(visibleLabel, icon, control.label, labeled = labeled, action = control.onClick)
+                    .apply { tag = "home:hero-control:${control.key}" }
+            }
+            if (heroContextControls.indexOfChild(button) != index) {
+                (button.parent as? ViewGroup)?.removeView(button)
+                heroContextControls.addView(button, index)
+            }
+            if (button.contentDescription?.toString() != control.label) {
+                updateHeroControlContent(button, visibleLabel, icon, control.label)
+            }
+            button.isEnabled = control.enabled
+            button.isSelected = control.selected
+            button.alpha = if (control.enabled) 1f else 0.5f
+            button.setOnClickListener { control.onClick() }
+        }
+        heroContextControls.visibility = if (heroContextControls.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun updateHeroControlContent(button: TextView, label: String, iconRes: Int?, accessibilityLabel: String) {
+        button.text = label
+        button.contentDescription = accessibilityLabel
+        if (iconRes != null) {
+            button.setCompoundDrawablesRelativeWithIntrinsicBounds(0, iconRes, 0, 0)
+        }
+    }
+
+    // ---- Hero event rail (build 46) ----
+
+    /** Rebuilt only when the event ids change; thumbnails arrive through the
+     *  controller's thumbnail pipeline (fullscreen updateLiveEventRail parity). */
+    private fun updateHeroEventRail(items: List<NativeLiveEventItem>) {
+        val nextIds = items.map { it.id }
+        if (nextIds == heroEventItems.map { it.id }) return
+        heroEventItems = items
+        heroEventRail.removeAllViews()
+        items.forEach { item ->
+            heroEventRail.addView(
+                LinearLayout(activity).apply {
+                    tag = "home:hero-event:${item.id}"
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    isFocusable = true
+                    isClickable = true
+                    background = activity.nativeLiquidGlassFocusableBackground()
+                    setPadding(activity.dp(6), activity.dp(6), activity.dp(6), activity.dp(6))
+                    contentDescription = "${item.label}, ${item.timeLabel}"
+                    layoutParams = LinearLayout.LayoutParams(
+                        LayoutParams.WRAP_CONTENT,
+                        LayoutParams.WRAP_CONTENT,
+                    ).apply { bottomMargin = activity.dp(8) }
+                    addView(
+                        ImageView(activity).apply {
+                            layoutParams = LinearLayout.LayoutParams(activity.dp(144), activity.dp(81))
+                            scaleType = ImageView.ScaleType.CENTER_CROP
+                            background = activity.nativeLiquidGlassBackground()
+                            clipToOutline = true
+                            item.thumbnail?.let { thumbnail -> onLoadEventThumbnail(thumbnail, this) }
+                        },
+                    )
+                    addView(
+                        TextView(activity).apply {
+                            text = item.label
+                            textSize = 14f
+                            setTextColor(Color.WHITE)
+                            gravity = Gravity.CENTER
+                            maxLines = 1
+                            ellipsize = TextUtils.TruncateAt.END
+                        },
+                    )
+                    addView(
+                        TextView(activity).apply {
+                            text = item.timeLabel
+                            textSize = 12f
+                            setTextColor(Color.WHITE)
+                            gravity = Gravity.CENTER
+                        },
+                    )
+                    setOnClickListener { item.onClick() }
+                },
+            )
+        }
+        heroEventRailBadge.text = if (items.isEmpty()) "" else "${items.size}"
+        heroEventRailBadge.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
+        if (heroMaximised && heroChromeVisible) {
+            heroEventRailCollapsed.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
+        }
+        refreshHeroEventRailVisibility()
+    }
+
+    private fun setHeroEventRailExpanded(expanded: Boolean) {
+        if (!heroMaximised) return
+        heroEventRailExpanded = expanded && heroEventItems.isNotEmpty()
+        refreshHeroEventRailVisibility()
+        if (heroEventRailExpanded) {
+            heroChromeHideJob?.cancel()
+            heroEventRailScroll.post {
+                heroEventRail.getChildAt(0)?.requestFocus()
+            }
+        } else {
+            scheduleHeroChromeHide()
+        }
+    }
+
+    private fun refreshHeroEventRailVisibility() {
+        val expanded = heroEventRailExpanded && heroMaximised
+        heroEventRailScroll.visibility = if (expanded) View.VISIBLE else View.GONE
+        heroEventRailCollapsed.visibility =
+            if (heroMaximised && heroChromeVisible && !expanded && heroEventItems.isNotEmpty()) View.VISIBLE else View.GONE
     }
 
     private fun restoreFocusedKey(key: String?) {
@@ -1016,6 +1964,8 @@ internal class NativeHomeSurface(
 
     private companion object {
         const val BUTTON_FOCUS_SCALE = 1.06f
+        /** Live hero chrome fades out after 4s of no remote input (fullscreen parity). */
+        const val HERO_CHROME_AUTO_HIDE_MILLIS = 4_000L
         const val GRID_COLUMNS = 3
         const val TILE_IMAGE_HEIGHT = 320
         const val PREVIEW_REFRESH_MILLIS = 10_000L

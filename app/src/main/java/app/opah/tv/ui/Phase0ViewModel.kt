@@ -351,6 +351,15 @@ data class CameraGroupViewUiState(
     val decoderWarning: Boolean = false,
 )
 
+/** Prepared Home hero live session: the hero camera and its SINGLE_LIVE coordinator request id.
+ *  The request is prepared by [Phase0ViewModel.ensureHeroLive] and opened by the home surface;
+ *  it is NOT a fullscreen playback request (state.playback stays null while the hero plays). */
+data class HeroLiveUiState(
+    val cameraName: String,
+    val requestId: String,
+    val streamName: String? = null,
+)
+
 data class MonitorModeUiState(
     val title: String,
     val cameras: List<Camera>,
@@ -542,6 +551,12 @@ data class Phase0UiState(
     val tvAlertNavigation: TvAlertNavigationUiState? = null,
     val tvAlertPrivacyGateOpen: Boolean = false,
     val monitorMode: MonitorModeUiState? = null,
+    /** Prepared Home hero live session (camera + coordinator request id), or null when none is prepared. */
+    val heroLive: HeroLiveUiState? = null,
+    /** Explicit hero camera chosen with Prev/Next while the hero is maximised; null = the default
+     *  hero camera (most recent unreviewed alert camera, else the first camera). Cleared when the
+     *  user leaves Home, so the hero resets to the default next time. */
+    val heroCameraOverride: String? = null,
     val briefing: BriefingUiState = BriefingUiState(),
     val automaticLiveRecovery: app.opah.tv.data.AutomaticLiveRecoveryPreference = app.opah.tv.data.AutomaticLiveRecoveryPreference(),
 )
@@ -1820,9 +1835,13 @@ class Phase0ViewModel private constructor(
             activeCameraName = latest.name, errorMessage = null) }
     }
 
-    internal suspend fun prepareAuthenticatedHttpLive(request: PlaybackRequest, automaticRequestId: String? = null): app.opah.tv.playback.AuthenticatedHttpLive? {
+    internal suspend fun prepareAuthenticatedHttpLive(request: PlaybackRequest, automaticRequestId: String? = null,
+        requestMatches: (() -> Boolean)? = null): app.opah.tv.playback.AuthenticatedHttpLive? {
         val current = _state.value
-        fun currentRequestMatches(): Boolean = if (automaticRequestId != null) {
+        // An explicit matcher wins (the Home hero validates against state.heroLive, not
+        // state.playback, which is null while the hero plays). Otherwise the match is
+        // derived from the request, as before.
+        fun currentRequestMatches(): Boolean = requestMatches?.invoke() ?: if (automaticRequestId != null) {
             _state.value.playback?.let { it.liveCompatibilityRequestId == automaticRequestId &&
                 it.kind == PlaybackKind.LIVE && !it.compatibilityTest } == true
         } else _state.value.playback?.httpsLiveRequestId == request.httpsLiveRequestId && request.httpsLiveRequestId != null
@@ -3587,6 +3606,107 @@ class Phase0ViewModel private constructor(
 
     fun updateAutoHidePlayerControls(enabled: Boolean) =
         updateSettings { it.copy(autoHidePlayerControls = enabled) }
+
+    fun updateLiveHeroPreview(enabled: Boolean) =
+        updateSettings { it.copy(liveHeroPreview = enabled) }
+
+    /**
+     * Prepare (or reuse) the Home hero live session for the given camera. Idempotent: no-ops
+     * when the prepared session already matches the camera, so the controller can call it on
+     * every Home render without re-preparing or looping. The request is a SINGLE_LIVE session
+     * with the same RTSP→MSE automatic alternative as fullscreen live (see
+     * [prepareHeroAutomaticHttpLive]); it is opened by the home surface, never by state.playback.
+     * On failure the hero state is cleared, so the home surface falls back to the snapshot poster.
+     */
+    fun ensureHeroLive(cameraName: String) {
+        val current = _state.value
+        if (!current.settings.liveHeroPreview) return
+        if (current.heroLive?.cameraName == cameraName) return
+        // Bounded retry: after a hero-session failure, wait 10s before
+        // re-preparing, so a down stream does not spin prepare/open attempts
+        // on every Home render. (clearHeroLive records the failure time.)
+        if (SystemClock.elapsedRealtime() - lastHeroLiveFailureMillis < 10_000L) return
+        val profile = current.activeProfile ?: return
+        val snapshot = current.snapshot ?: return
+        val device = current.device ?: return
+        val camera = snapshot.cameras.firstOrNull {
+            it.name == cameraName && it.name in snapshot.user.allowedCameras
+        } ?: return
+        val option = streamSelector.select(
+            camera = camera,
+            deviceCodecs = device.codecs,
+            preference = current.settings.streamPreference,
+        ).getOrNull()?.option
+        if (option == null) {
+            _state.update { it.copy(heroLive = null) }
+            return
+        }
+        runCatching {
+            container.singleLivePlaybackCoordinator.prepare(
+                profile = profile,
+                snapshot = snapshot,
+                camera = camera,
+                preferredStreamName = option.streamName,
+                device = device,
+                preferRtpTcp = current.settings.preferRtpTcp,
+                purpose = PlaybackPurpose.SINGLE_LIVE,
+                automaticAlternativeEnabled = ::automaticLiveRecoveryEnabled,
+                prepareAlternative = ::prepareHeroAutomaticHttpLive,
+            ) to option.streamName
+        }.onSuccess { (requestId, streamName) ->
+            _state.update { it.copy(heroLive = HeroLiveUiState(cameraName, requestId.value, streamName)) }
+        }.onFailure {
+            _state.update { it.copy(heroLive = null) }
+        }
+    }
+
+    /** Prev/Next while the hero is maximised: the hero camera follows the choice and stays
+     *  maximised (the fullscreen player is NOT opened). The override is cleared when the user
+     *  leaves Home, so the hero resets to the default camera next time. */
+    fun switchHeroCamera(camera: Camera) {
+        _state.update { it.copy(heroCameraOverride = camera.name) }
+        ensureHeroLive(camera.name)
+    }
+
+    fun clearHeroCameraOverride() {
+        if (_state.value.heroCameraOverride != null) {
+            _state.update { it.copy(heroCameraOverride = null) }
+        }
+    }
+
+    /** Drop the prepared hero session (e.g. its request expired after a revocation), so the
+     *  next Home render re-prepares it. The home surface falls back to the snapshot poster. */
+    fun clearHeroLive() {
+        lastHeroLiveFailureMillis = SystemClock.elapsedRealtime()
+        if (_state.value.heroLive != null) {
+            _state.update { it.copy(heroLive = null) }
+        }
+    }
+
+    /** Last hero-session failure (elapsedRealtime); see ensureHeroLive. */
+    private var lastHeroLiveFailureMillis: Long = 0L
+
+    /** MSE alternative for the hero session. Mirrors [prepareAutomaticHttpLive], but validates
+     *  against the prepared hero session (state.heroLive) instead of state.playback, which is
+     *  null while the hero plays on Home. */
+    private suspend fun prepareHeroAutomaticHttpLive(requestId: app.opah.tv.playback.media3.SingleLivePlaybackRequestId,
+        streamName: String): app.opah.tv.playback.AuthenticatedHttpLive? {
+        val current = _state.value
+        val hero = current.heroLive?.takeIf { it.requestId == requestId.value } ?: return null
+        if (!automaticLiveRecoveryEnabled()) return null
+        val request = PlaybackRequest(
+            title = "",
+            uri = "",
+            kind = PlaybackKind.LIVE,
+            cameraName = hero.cameraName,
+            httpsLiveRequestId = java.util.UUID.randomUUID().toString(),
+            liveStreamName = streamName,
+        )
+        return prepareAuthenticatedHttpLive(
+            request,
+            requestMatches = { _state.value.heroLive?.requestId == requestId.value },
+        )
+    }
 
     fun updatePreferRtpTcp(enabled: Boolean) = updateSettings { it.copy(preferRtpTcp = enabled) }
 

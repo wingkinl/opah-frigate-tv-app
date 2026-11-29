@@ -1595,6 +1595,36 @@ internal class NativePlaybackSurface(
         updatePlayPauseControl(true)
     }
 
+    /**
+     * Build 46: the Home hero session may still be closing when a tile tap
+     * opens fullscreen live — the coordinator allows only one live session,
+     * and its open() throws "Another live camera is still closing" while the
+     * hero's close runs. The hero close is quick (it releases the slot within
+     * a frame or two), so retry exactly that error a bounded number of times
+     * before giving up; every other failure fails immediately, as before.
+     * Without this, a tap from Home could show "Live video could not start"
+     * on a race that has nothing to do with the stream.
+     */
+    private suspend fun openLiveSessionWithRetry(
+        requestId: SingleLivePlaybackRequestId,
+        target: PlayerViewMedia3VideoOutputTarget,
+        videoOnly: Boolean,
+    ): SingleLivePlaybackSession {
+        var lastError: Exception? = null
+        repeat(3) { attempt ->
+            try {
+                return openLiveSession(requestId, target, videoOnly)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                lastError = error
+                if (error.message?.contains("Another live camera is still closing") != true || attempt == 2) throw error
+                delay(150L)
+            }
+        }
+        throw lastError ?: IllegalStateException("Live playback could not start")
+    }
+
     private fun startCompatibilityPlayback(rawRequestId: String) {
         liveJob = activity.lifecycleScope.launch {
             activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -1617,7 +1647,7 @@ internal class NativePlaybackSurface(
                 )
                 liveConnectionPreparing = true
                 val session = try {
-                    openLiveSession(
+                    openLiveSessionWithRetry(
                         SingleLivePlaybackRequestId(rawRequestId),
                         target,
                         request.compatibilityTestVideoOnly,

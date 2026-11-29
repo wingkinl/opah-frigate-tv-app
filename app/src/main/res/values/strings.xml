@@ -940,6 +940,7 @@ Check that Android System WebView is enabled in TV settings</string>
     <string name="native_leave_the_protected_alert_closed">Leave the protected alert closed</string>
     <string name="native_leave_this_review">Leave this review</string>
     <string name="native_license_plate">License plate</string>
+    <string name="native_live_hero_preview">Live hero preview</string>
     <string name="native_live_preview">Live preview</string>
     <string name="native_live_streams">Live streams</string>
     <string name="native_live_video_address_different_address">Live video address  •  Different address</string>

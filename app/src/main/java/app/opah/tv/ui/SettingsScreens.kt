@@ -2057,6 +2057,7 @@ internal fun PlaybackSettingsScreen(
     onPlaybackDetails: (Boolean) -> Unit,
     onAutoMarkReviewed: (Boolean) -> Unit,
     onAutoHidePlayerControls: (Boolean) -> Unit,
+    onLiveHeroPreview: (Boolean) -> Unit,
     onTestCamera: () -> Unit,
     onDiagnosticData: () -> Unit,
     onBack: () -> Unit,
@@ -2101,6 +2102,11 @@ internal fun PlaybackSettingsScreen(
                 stringResource(R.string.native_auto_hide_player_control),
                 state.settings.autoHidePlayerControls,
                 onAutoHidePlayerControls,
+            )
+            SettingToggle(
+                stringResource(R.string.native_live_hero_preview),
+                state.settings.liveHeroPreview,
+                onLiveHeroPreview,
             )
         }
         SettingsSection(

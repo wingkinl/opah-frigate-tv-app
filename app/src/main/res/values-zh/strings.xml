@@ -940,6 +940,7 @@
     <string name="native_leave_the_protected_alert_closed">保持受保护的提醒关闭</string>
     <string name="native_leave_this_review">离开本次查看</string>
     <string name="native_license_plate">车牌</string>
+    <string name="native_live_hero_preview">首页实时预览</string>
     <string name="native_live_preview">直播预览</string>
     <string name="native_live_streams">直播流</string>
     <string name="native_live_video_address_different_address">直播视频地址 • 不同地址</string>
