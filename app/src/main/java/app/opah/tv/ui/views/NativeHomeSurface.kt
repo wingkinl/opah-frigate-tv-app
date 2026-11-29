@@ -1463,7 +1463,7 @@ internal class NativeHomeSurface(
             button.alpha = if (control.enabled) 1f else 0.5f
             button.setOnClickListener { control.onClick() }
         }
-        heroContextControls.visibility = if (heroContextControls.isEmpty()) View.GONE else View.VISIBLE
+        heroContextControls.visibility = if (heroContextControls.childCount == 0) View.GONE else View.VISIBLE
     }
 
     private fun updateHeroControlContent(button: TextView, label: String, iconRes: Int?, accessibilityLabel: String) {
