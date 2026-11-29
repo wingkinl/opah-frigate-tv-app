@@ -43,6 +43,12 @@
         <item quantity="one">Choose two to four cameras • %1$d selected</item>
         <item quantity="other">Choose two to four cameras • %1$d selected</item>
     </plurals>
+    <string name="native_briefing_headline">Catch up on recent activity</string>
+    <plurals name="native_briefing_highlights_cameras">
+        <item quantity="one">Highlights from %1$d camera since your last visit</item>
+        <item quantity="other">Highlights from %1$d cameras since your last visit</item>
+    </plurals>
+    <string name="native_briefing_more_available">More activity may be available</string>
     <string name="native_state_on">On</string>
     <string name="native_state_off">Off</string>
     <string name="native_reduce_motion_state">Reduce motion   %1$s</string>

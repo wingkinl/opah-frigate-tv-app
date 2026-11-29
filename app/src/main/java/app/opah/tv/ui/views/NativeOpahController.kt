@@ -795,7 +795,7 @@ internal class NativeOpahController(
                     NativeHomeQuickAction(
                         key = "briefing",
                         title = activity.getString(R.string.native_highlights),
-                        detail = state.briefing.errorMessage ?: "${briefing.headline} • ${briefing.detail}",
+                        detail = state.briefing.errorMessage ?: "${briefingHeadline()} • ${briefingDetail(briefing.cameraCount, briefing.capped)}",
                         iconRes = R.drawable.ic_play,
                         accentColor = NativeTheme.palette.focus,
                         value = if (state.briefing.loading) activity.getString(R.string.native_saving) else activity.getString(R.string.native_clips, briefing.entries.size),
@@ -1041,12 +1041,30 @@ internal class NativeOpahController(
         }
     }
 
+    /** Briefing headline/detail resolved in the current locale at render time
+     *  (never cached in the ViewModel — see build 43). */
+    private fun briefingHeadline(): String =
+        activity.getString(R.string.native_briefing_headline)
+
+    private fun briefingDetail(cameraCount: Int, capped: Boolean): String {
+        val highlights = activity.resources.getQuantityString(
+            R.plurals.native_briefing_highlights_cameras,
+            cameraCount,
+            cameraCount,
+        )
+        return if (capped) {
+            "$highlights • ${activity.getString(R.string.native_briefing_more_available)}"
+        } else {
+            highlights
+        }
+    }
+
     private fun showBriefingActions() {
         if (currentState.briefing.loading) return
         val briefing = currentState.briefing.summary ?: return
         showChoiceDialog(
-            title = briefing.headline,
-            explanation = currentState.briefing.errorMessage ?: briefing.detail,
+            title = briefingHeadline(),
+            explanation = currentState.briefing.errorMessage ?: briefingDetail(briefing.cameraCount, briefing.capped),
             choices = listOf(
                 Triple("play", activity.getString(R.string.native_play_highlights), activity.getString(R.string.native_clips_play_automatically, briefing.entries.size)),
                 Triple("review", activity.getString(R.string.native_review_as_a_list), activity.getString(R.string.native_open_the_highlighted_activity)),

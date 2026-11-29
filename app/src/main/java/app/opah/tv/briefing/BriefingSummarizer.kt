@@ -13,8 +13,7 @@ data class BriefingEntry(
 )
 
 data class BriefingSummary(
-    val headline: String,
-    val detail: String,
+    val cameraCount: Int,
     val entries: List<BriefingEntry>,
     val unseenCount: Int,
     val capped: Boolean,
@@ -40,7 +39,7 @@ fun BriefingSummary.afterPresentedEntriesAcknowledged(reviewIds: Set<String>): B
     if (remainingEntries.isEmpty()) return null
     val cameraCount = remainingEntries.map { it.item.camera }.distinct().size
     return copy(
-        detail = briefingDetail(cameraCount, capped),
+        cameraCount = cameraCount,
         entries = remainingEntries,
         unseenCount = (unseenCount - removedIds.size).coerceAtLeast(remainingEntries.size),
         dismissalTargets = dismissalTargets.filterNot { it.reviewId in removedIds },
@@ -83,9 +82,7 @@ object BriefingSummarizer {
             )
         }
         val cameraCount = unseen.map { it.item.camera }.distinct().size
-        val headline = "Catch up on recent activity"
-        val detail = briefingDetail(cameraCount, capped)
-        return BriefingSummary(headline, detail, entries, unseen.size, capped, dismissalTargets)
+        return BriefingSummary(cameraCount, entries, unseen.size, capped, dismissalTargets)
     }
 
     fun contentVersion(item: ReviewItem): String {
@@ -156,17 +153,6 @@ object BriefingSummarizer {
             ReviewSeverity.SIGNIFICANT_MOTION -> 1
             ReviewSeverity.UNKNOWN -> 0
         }
-}
-
-private fun briefingDetail(cameraCount: Int, capped: Boolean): String = buildString {
-    append(
-        if (cameraCount == 1) {
-            "Highlights from 1 camera since your last visit"
-        } else {
-            "Highlights from $cameraCount cameras since your last visit"
-        },
-    )
-    if (capped) append(" • More activity may be available")
 }
 
 internal fun ReviewItem.containsBriefingRecognition(): Boolean =

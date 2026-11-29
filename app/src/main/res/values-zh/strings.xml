@@ -43,6 +43,12 @@
         <item quantity="one">请选择 2 到 4 个摄像头 · 已选 %1$d 个</item>
         <item quantity="other">请选择 2 到 4 个摄像头 · 已选 %1$d 个</item>
     </plurals>
+    <string name="native_briefing_headline">回顾近期动态</string>
+    <plurals name="native_briefing_highlights_cameras">
+        <item quantity="one">自上次访问以来，%1$d 个摄像头的精彩内容</item>
+        <item quantity="other">自上次访问以来，%1$d 个摄像头的精彩内容</item>
+    </plurals>
+    <string name="native_briefing_more_available">可能还有更多动态</string>
     <string name="native_state_on">开</string>
     <string name="native_state_off">关</string>
     <string name="native_reduce_motion_state">减少动态效果   %1$s</string>

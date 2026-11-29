@@ -822,6 +822,18 @@ internal fun HomeScreen(
         }
         state.briefing.summary?.let { briefing ->
             item(key = "home-briefing") {
+                // Headline/detail resolved in the current locale at render time
+                // (never cached in the ViewModel — see build 43).
+                val highlights = pluralStringResource(
+                    R.plurals.native_briefing_highlights_cameras,
+                    briefing.cameraCount,
+                    briefing.cameraCount,
+                )
+                val briefingDetail = if (briefing.capped) {
+                    "$highlights • ${stringResource(R.string.native_briefing_more_available)}"
+                } else {
+                    highlights
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -833,12 +845,12 @@ internal fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        briefing.headline,
+                        stringResource(R.string.native_briefing_headline),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        briefing.detail,
+                        briefingDetail,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                     )

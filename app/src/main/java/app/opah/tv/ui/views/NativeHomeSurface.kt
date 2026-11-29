@@ -264,6 +264,7 @@ internal class NativeHomeSurface(
         resizeMode = nativePlaybackResizeMode(false)
         setBackgroundColor(Color.BLACK)
         visibility = View.INVISIBLE
+        alpha = 0f
         isFocusable = false
         layoutParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -481,14 +482,19 @@ internal class NativeHomeSurface(
     private var heroRevealKey: Int? = null
     private val heroDynamicButtons = linkedMapOf<String, TextView>()
     /** First rendered frame: the video is actually showing, so reveal the
-     *  PlayerView and fade the poster out. Until then the poster stays. */
+     *  PlayerView (alpha 0f -> 1f) and fade the poster out. Until then the
+     *  poster stays. The PlayerView is hidden with alpha, never with
+     *  visibility — a SurfaceView has no surface while INVISIBLE, so hiding
+     *  it would stop the first frame ever rendering (build 47 bug). */
     private val heroFirstFrameListener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
             heroPlayerView.visibility = View.VISIBLE
             heroSessionLive = true
             if (NativeTheme.reducedMotion) {
+                heroPlayerView.alpha = 1f
                 heroImage.alpha = 0f
             } else {
+                heroPlayerView.animate().alpha(1f).setDuration(250L).start()
                 heroImage.animate().alpha(0f).setDuration(250L).start()
             }
         }
@@ -1048,16 +1054,19 @@ internal class NativeHomeSurface(
      * NativeMonitorSurface.showLive: the same coordinator, the same output
      * target, the same snapshot states. Audio is attached (videoOnly=false)
      * but the volume is 0f on Home, so unmuting on maximise needs no
-     * restart. The PlayerView stays INVISIBLE until the first frame renders
-     * (see [heroFirstFrameListener]) so the poster is never hidden by black
-     * while buffering; on detach it is concealed again and the poster
-     * reappears automatically.
+     * restart. The PlayerView stays VISIBLE but at alpha 0f until the first
+     * frame renders (see [heroFirstFrameListener]), so the poster shows
+     * while buffering; it must stay VISIBLE — a SurfaceView has no surface
+     * while INVISIBLE, so hiding it would stop the first frame ever
+     * rendering. On detach it is concealed again and the poster reappears
+     * automatically.
      */
     private fun startHeroSession(requestId: String) {
         heroSessionJob?.cancel()
         heroSessionRequestId = requestId
         heroSessionLive = false
-        heroPlayerView.visibility = View.INVISIBLE
+        heroPlayerView.visibility = View.VISIBLE
+        heroPlayerView.alpha = 0f
         heroSessionJob = activity.lifecycleScope.launch {
             activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 val session = try {
@@ -1070,9 +1079,15 @@ internal class NativeHomeSurface(
                                 player.volume = if (heroMuted) 0f else 1f
                                 player.playWhenReady = heroPlaying
                                 player.addListener(heroFirstFrameListener)
-                                // attach() just set the view VISIBLE; put it
-                                // back until the first frame actually renders.
-                                heroPlayerView.visibility = View.INVISIBLE
+                                // attach() just set the view VISIBLE; keep
+                                // it VISIBLE. A PlayerView renders through a
+                                // SurfaceView, whose surface only exists while
+                                // the view is VISIBLE — hiding it here starves
+                                // the player of a surface, so the first frame
+                                // can never render and the hero stays a poster
+                                // forever (build 47). Hide it with alpha 0f
+                                // instead, so the poster shows until then.
+                                heroPlayerView.alpha = 0f
                             },
                             onDetached = { player ->
                                 player.removeListener(heroFirstFrameListener)
@@ -1121,6 +1136,8 @@ internal class NativeHomeSurface(
         heroSessionRequestId = null
         heroSessionLive = false
         heroPlayer = null
+        heroPlayerView.animate().cancel()
+        heroPlayerView.alpha = 0f
         heroPlayerView.visibility = View.INVISIBLE
         // The poster was faded out while video showed; bring it back (the
         // video covers it again on the next first frame).
