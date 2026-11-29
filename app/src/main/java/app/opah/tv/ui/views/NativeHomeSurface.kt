@@ -1206,7 +1206,16 @@ internal class NativeHomeSurface(
         heroBottomPanel.visibility = View.GONE
         heroDiagnostics.visibility = View.GONE
         heroDiagnosticsVisible = false
-        setHeroEventRailExpanded(false)
+        // Build 50: collapse the event rail directly. setHeroEventRailExpanded
+        // is a no-op once heroMaximised is false (it returns early), so the
+        // old call here never hid the collapsed indicator — leaving a visible
+        // focusable descendant inside the hero, which both requestFocus() on
+        // the container (FOCUS_AFTER_DESCENDANTS tries descendants first)
+        // and the framework's post-layout restoreDefaultFocus can hand focus
+        // to instead of the container itself. refreshHeroEventRailVisibility
+        // hides both rail views now that heroMaximised is false.
+        heroEventRailExpanded = false
+        refreshHeroEventRailVisibility()
         heroTitle.visibility = View.VISIBLE
         heroLiveBadge.visibility = View.VISIBLE
         heroScrim.visibility = View.VISIBLE
@@ -1237,15 +1246,27 @@ internal class NativeHomeSurface(
         heroContainer.doOnLayout { updateHeroHeight(lastSingleCamera) }
         onHeroMaximisedChanged(false)
         heroContainer.requestFocus()
-        // Build 49: re-assert focus on the hero after the layout settles.
-        // Hiding the maximised chrome (the focused play/pause button inside
-        // the now-GONE bottom panel) makes the framework re-assign focus
-        // during the next layout traversal, after the synchronous
-        // requestFocus() above — so focus ended up elsewhere and the focus
-        // listener left the hero border hidden. The listener shows the
-        // border once focus lands back on the hero.
-        heroContainer.doOnLayout {
-            if (!heroMaximised && !closed) heroContainer.requestFocus()
+        // Build 50: re-assert focus on the hero AFTER the layout traversal
+        // finishes, with View.post — not doOnLayout (build 49, which did not
+        // fix it). doOnLayout fires from an OnLayoutChangeListener DURING the
+        // layout pass, but the framework's focus resolution for the hidden
+        // maximised chrome (the focused play/pause button inside the now-GONE
+        // bottom panel — when a view clears focus the framework gives focus
+        // to the first focusable view from the top, and ViewRootImpl calls
+        // restoreDefaultFocus on the focused ViewGroup after layout)
+        // completes after the traversal, so the build-49 re-assert ran too
+        // early and focus still ended up elsewhere (a header control),
+        // leaving the hero border hidden. A posted runnable runs after the
+        // traversal, so the hero gets focus last. The border is synced
+        // explicitly too: if focus was already on the hero (no focus change)
+        // the focus listener never fires and the border maximiseHero() hid
+        // would stay GONE.
+        heroContainer.post {
+            if (!heroMaximised && !closed) {
+                heroContainer.requestFocus()
+                heroFocusBorder.visibility =
+                    if (heroContainer.isFocused) View.VISIBLE else View.GONE
+            }
         }
     }
 
