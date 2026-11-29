@@ -1551,6 +1551,16 @@ internal class NativeHomeSurface(
         if (iconRes != null) {
             button.setCompoundDrawablesRelativeWithIntrinsicBounds(0, iconRes, 0, 0)
         }
+        // Build 58: re-apply the stateful tint list (not a fixed white tint)
+        // after swapping the drawable, so a focused button keeps its dark
+        // icon on the white plate — fullscreen updateControlContent does the
+        // same. Without this, the swapped-in drawable falls back to its
+        // intrinsic white fill, which reads as grey on the translucent focus
+        // plate. The hero audio button hits this on every maximise /
+        // minimise / toggle (updateHeroAudioButton), which is why its icon
+        // stayed grey on focus while the other buttons (never re-swapped)
+        // turned black.
+        button.compoundDrawableTintList = nativeFocusAwareTintList(Color.WHITE)
     }
 
     // ---- Hero event rail (build 46) ----
