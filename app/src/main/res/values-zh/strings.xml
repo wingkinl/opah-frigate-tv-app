@@ -1788,6 +1788,8 @@
     <string name="settings_page_camera_diagnostics_desc">摄像头与播放的技术详情</string>
     <string name="settings_page_connection">连接</string>
     <string name="settings_page_connection_desc">管理此设备的连接</string>
+    <string name="settings_page_dev">Dev</string>
+    <string name="settings_page_dev_desc">导航栏模糊的调试控制</string>
     <string name="settings_page_language">语言</string>
     <string name="settings_page_language_desc">选择 Opah 使用的语言</string>
     <string name="settings_page_main">设置</string>
@@ -1806,6 +1808,15 @@
     <string name="settings_page_tv_alerts_desc">在使用其他电视应用时查看重要动态</string>
     <string name="settings_page_update">更新</string>
     <string name="settings_page_update_desc">查看是否有新版本可用</string>
+    <!-- DEV-ONLY DEBUG SECTION — remove before final release (see BlurredScrim.kt). -->
+    <string name="dev_blur_subtitle">调整导航栏后方的模糊快照效果</string>
+    <string name="dev_blur_info">仅供调试——正式版会移除本节。修改在下次打开导航栏时生效。</string>
+    <string name="dev_blur_enabled">模糊遮罩</string>
+    <string name="dev_blur_enabled_desc">在导航栏后方使用模糊快照，而非纯色遮罩</string>
+    <string name="dev_blur_radius">模糊半径</string>
+    <string name="dev_blur_downscale">采样缩小倍数</string>
+    <string name="dev_blur_downscale_desc">采样越小，放大后越模糊</string>
+    <string name="dev_blur_tint">暗色遮罩</string>
     <string name="about_opah_connected">此电视已连接到 Frigate %1$s。 </string>
     <string name="about_opah_independence_notice">Opah 是一个独立社区项目，与 Frigate, Inc. 没有关联，也不受其赞助、认可或支持。</string>
     <string name="about_opah_intro">Opah %1$s 是一款独立社区电视应用，用于查看您所选 Frigate 服务器上的摄像头与动态。 </string>

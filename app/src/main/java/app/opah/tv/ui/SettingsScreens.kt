@@ -62,6 +62,7 @@ import app.opah.tv.data.model.WallpaperMode
 import app.opah.tv.data.model.CustomThemeColors
 import app.opah.tv.data.model.StreamPreference
 import app.opah.tv.data.model.AppSettings
+import app.opah.tv.data.model.BlurredScrimDefaults
 import android.app.Activity
 import app.opah.tv.R
 import app.opah.tv.data.model.LanguagePreference
@@ -99,6 +100,8 @@ internal enum class SettingsPage(
     SYSTEM(R.string.settings_page_system, R.string.settings_page_system_desc),
     ADVANCED(R.string.settings_page_advanced, R.string.settings_page_advanced_desc),
     ABOUT(R.string.settings_page_about, R.string.settings_page_about_desc),
+    // DEV-ONLY DEBUG SECTION — remove before final release.
+    DEV(R.string.settings_page_dev, R.string.settings_page_dev_desc),
 }
 
 internal val SETTINGS_PAGE_ORDER = listOf(
@@ -112,6 +115,9 @@ internal val SETTINGS_PAGE_ORDER = listOf(
     SettingsPage.UPDATE,
     SettingsPage.ADVANCED,
     SettingsPage.ABOUT,
+    // DEV-ONLY DEBUG SECTION — remove before final release. Dev stays
+    // last so it never displaces a shipping category.
+    SettingsPage.DEV,
 )
 
 @Composable
@@ -198,6 +204,8 @@ private fun settingsPageValue(
     SettingsPage.MAIN,
     SettingsPage.PLAYBACK_TEST,
     SettingsPage.CAMERA_DIAGNOSTICS,
+    // DEV-ONLY DEBUG SECTION — remove before final release.
+    SettingsPage.DEV,
     -> null
 }
 
@@ -1932,6 +1940,80 @@ internal fun LanguageSettingsScreen(
         }
     }
 }
+
+@Composable
+// DEV-ONLY DEBUG SECTION — remove before final release, together with
+// the SettingsPage.DEV entry, the SETTINGS_PAGE_ORDER entry, the
+// settingsPageValue branch, and the OpahApp route branch. Mirrors the
+// native Dev page (NativeOpahController.showDevSettings) with the same
+// controls, ranges, and defaults; both write through the same
+// ViewModel updaters, so a value tuned here drives the native blur too.
+internal fun DevSettingsScreen(
+    state: Phase0UiState,
+    onBlurRadius: (Int) -> Unit,
+    onBlurCaptureDownscale: (Int) -> Unit,
+    onBlurTintPercent: (Int) -> Unit,
+    onBlurredScrimEnabled: (Boolean) -> Unit,
+    onBack: () -> Unit,
+    initialFocusRequester: FocusRequester,
+) {
+    val settings = state.settings
+    SettingsDetailColumn(
+        title = stringResource(R.string.settings_page_dev),
+        subtitle = stringResource(R.string.dev_blur_subtitle),
+        onBack = onBack,
+    ) {
+        SettingsSection(stringResource(R.string.dev_blur_enabled)) {
+            Text(
+                stringResource(R.string.dev_blur_info),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            SettingToggle(
+                stringResource(R.string.dev_blur_enabled),
+                settings.devBlurredScrimEnabled,
+                onBlurredScrimEnabled,
+            )
+            AlertTimePartRow(
+                focusKey = "settings:dev:blur-radius",
+                label = stringResource(R.string.dev_blur_radius),
+                value = settings.devBlurRadius.toString(),
+                onPrevious = { onBlurRadius(adjustDevBlurRadius(settings.devBlurRadius, -1)) },
+                onNext = { onBlurRadius(adjustDevBlurRadius(settings.devBlurRadius, 1)) },
+                externalFocusRequester = initialFocusRequester,
+            )
+            AlertTimePartRow(
+                focusKey = "settings:dev:blur-tint",
+                label = stringResource(R.string.dev_blur_tint),
+                value = "${settings.devBlurTintPercent}%",
+                onPrevious = {
+                    onBlurTintPercent(adjustDevBlurTintPercent(settings.devBlurTintPercent, -BlurredScrimDefaults.TINT_PERCENT_STEP))
+                },
+                onNext = {
+                    onBlurTintPercent(adjustDevBlurTintPercent(settings.devBlurTintPercent, BlurredScrimDefaults.TINT_PERCENT_STEP))
+                },
+            )
+        }
+        SettingsSection(
+            stringResource(R.string.dev_blur_downscale),
+            stringResource(R.string.dev_blur_downscale_desc),
+        ) {
+            ChoiceRow(
+                values = BlurredScrimDefaults.CAPTURE_DOWNSCALE_OPTIONS,
+                selected = settings.devBlurCaptureDownscale,
+                label = { downscale -> "×$downscale" },
+                keyPrefix = "settings:dev:blur-downscale",
+                onSelect = onBlurCaptureDownscale,
+            )
+        }
+    }
+}
+
+private fun adjustDevBlurRadius(radius: Int, delta: Int): Int =
+    (radius + delta).coerceIn(BlurredScrimDefaults.MIN_RADIUS, BlurredScrimDefaults.MAX_RADIUS)
+
+private fun adjustDevBlurTintPercent(percent: Int, delta: Int): Int =
+    (percent + delta).coerceIn(BlurredScrimDefaults.MIN_TINT_PERCENT, BlurredScrimDefaults.MAX_TINT_PERCENT)
 
 @Composable
 internal fun PlaybackSettingsScreen(

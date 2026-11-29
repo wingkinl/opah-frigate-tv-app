@@ -1788,6 +1788,8 @@ Used automatically whenever this camera opens</string>
     <string name="settings_page_camera_diagnostics_desc">Technical camera and playback details</string>
     <string name="settings_page_connection">Connection</string>
     <string name="settings_page_connection_desc">Manage this device\'s connection</string>
+    <string name="settings_page_dev">Dev</string>
+    <string name="settings_page_dev_desc">Debug controls for the navigation blur</string>
     <string name="settings_page_language">Language</string>
     <string name="settings_page_language_desc">Choose the language Opah uses</string>
     <string name="settings_page_main">Settings</string>
@@ -1806,6 +1808,15 @@ Used automatically whenever this camera opens</string>
     <string name="settings_page_tv_alerts_desc">See important activity while another TV app is open</string>
     <string name="settings_page_update">Update</string>
     <string name="settings_page_update_desc">See whether a newer version of Opah is ready</string>
+    <!-- DEV-ONLY DEBUG SECTION — remove before final release (see BlurredScrim.kt). -->
+    <string name="dev_blur_subtitle">Tune the blurred snapshot behind the navigation rail</string>
+    <string name="dev_blur_info">Debug only — this section is removed before the final release. Changes apply the next time the navigation rail opens.</string>
+    <string name="dev_blur_enabled">Blurred scrim</string>
+    <string name="dev_blur_enabled_desc">Use a blurred snapshot behind the rail instead of a plain dim</string>
+    <string name="dev_blur_radius">Blur radius</string>
+    <string name="dev_blur_downscale">Capture downscale</string>
+    <string name="dev_blur_downscale_desc">Smaller capture, more blur when enlarged</string>
+    <string name="dev_blur_tint">Dark tint</string>
     <string name="about_opah_connected">This TV is connected to Frigate %1$s. </string>
     <string name="about_opah_independence_notice">Opah is an independent community project and is not affiliated with, sponsored by, endorsed by, or supported by Frigate, Inc.</string>
     <string name="about_opah_intro">Opah %1$s is an independent community TV app for viewing cameras and activity from the Frigate server you choose. </string>

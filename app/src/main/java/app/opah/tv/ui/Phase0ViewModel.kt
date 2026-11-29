@@ -32,6 +32,7 @@ import app.opah.tv.data.model.Camera
 import app.opah.tv.data.model.CameraPtzInfo
 import app.opah.tv.data.model.AppSettings
 import app.opah.tv.data.model.AppearanceMode
+import app.opah.tv.data.model.BlurredScrimDefaults
 import app.opah.tv.data.model.WallpaperMode
 import app.opah.tv.data.model.LanguagePreference
 import app.opah.tv.data.model.BatchExportItem
@@ -3448,6 +3449,35 @@ class Phase0ViewModel private constructor(
     fun updateAppearance(mode: AppearanceMode) = updateSettings { it.copy(appearanceMode = mode) }
 
     fun updateWallpaperMode(mode: WallpaperMode) = updateSettings { it.copy(wallpaperMode = mode) }
+
+    // DEV-ONLY DEBUG SECTION — remove before final release. Blur tuning
+    // for the navigation-rail scrim; values are clamped to their valid
+    // ranges here so DataStore never holds an out-of-range value. The
+    // blur itself reads the persisted values on the next rail open (see
+    // BlurredScrim.applySettings, called from NativeOpahController.render).
+    fun updateDevBlurRadius(radius: Int) = updateSettings {
+        it.copy(devBlurRadius = radius.coerceIn(BlurredScrimDefaults.MIN_RADIUS, BlurredScrimDefaults.MAX_RADIUS))
+    }
+
+    fun updateDevBlurCaptureDownscale(downscale: Int) = updateSettings {
+        it.copy(
+            devBlurCaptureDownscale = downscale.takeIf { it in BlurredScrimDefaults.CAPTURE_DOWNSCALE_OPTIONS }
+                ?: BlurredScrimDefaults.CAPTURE_DOWNSCALE,
+        )
+    }
+
+    fun updateDevBlurTintPercent(percent: Int) = updateSettings {
+        it.copy(
+            devBlurTintPercent = percent.coerceIn(
+                BlurredScrimDefaults.MIN_TINT_PERCENT,
+                BlurredScrimDefaults.MAX_TINT_PERCENT,
+            ),
+        )
+    }
+
+    fun updateDevBlurredScrimEnabled(enabled: Boolean) = updateSettings {
+        it.copy(devBlurredScrimEnabled = enabled)
+    }
 
     fun updateLanguagePreference(preference: LanguagePreference) =
         updateSettings { it.copy(languagePreference = preference) }

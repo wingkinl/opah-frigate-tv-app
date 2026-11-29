@@ -3,9 +3,12 @@ package app.opah.tv.ui.views
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
+import app.opah.tv.data.model.AppSettings
+import app.opah.tv.data.model.BlurredScrimDefaults
 
 /**
- * Blurred-snapshot scrim (build 34) — self-contained unit, easy to undo.
+ * Blurred-snapshot scrim (build 34; tunable from the Dev settings page
+ * since build 35) — self-contained unit, easy to undo.
  *
  * When the nav rail opens, the settings behind it are dimmed but still
  * readable through the rail's translucent glass, which is what makes the
@@ -21,31 +24,59 @@ import android.view.View
  * it is not interactable (the scrim blocks taps) and does not change.
  *
  * No RenderScript (deprecated, overkill) and no RenderEffect (API 31+).
- * A pure-Kotlin separable box blur on the ~320px-wide bitmap runs in a
+ * A pure-Kotlin separable box blur on the ~300px-wide bitmap runs in a
  * few milliseconds on the UI thread, so no background thread is needed.
  *
- * REVERT: flip USE_BLURRED_SCRIM to false in NativeRootLayout.kt (one
- * line), or delete this file plus the native_nav_scrim_blur /
- * native_nav_scrim_tint views in native_opah_root.xml and the
- * show/hideNavigationScrim calls in NativeRootLayout.kt. The plain
- * 45% black scrim (native_nav_scrim) is untouched and remains the
- * fallback whenever capture fails.
+ * TUNING (build 35): the blur radius, capture downscale, tint, and the
+ * on/off switch live on the Dev settings page and are persisted in
+ * AppSettings. NativeOpahController.render() calls applySettings() on
+ * every state update, so a change takes effect on the next rail open
+ * (the snapshot is captured when the rail opens). Defaults are
+ * BlurredScrimDefaults — build-34 behaviour exactly.
+ *
+ * REVERT: turn the blurred scrim off on the Dev page (or flip
+ * BlurredScrimDefaults.ENABLED to false) and the old plain 45% black
+ * scrim is used again. Full removal: delete the Dev section (see the
+ * removal steps in the build-35 report) and restore the build-34
+ * constants here. The plain 45% black scrim (native_nav_scrim) is
+ * untouched and remains the fallback whenever capture fails.
  */
 object BlurredScrim {
 
-    /** Dark tint drawn over the blurred snapshot so rail text reads well.
-     *  Single named constant: tune this one value to change the dim. */
-    const val BLURRED_SCRIM_TINT_ALPHA = 0.30f
-
-    /** Capture width: the content host (~1830px wide at 1080p) is drawn
-     *  into a bitmap about this wide, i.e. roughly 1/6 scale. Upscaling
-     *  the small blurred bitmap back to full size adds extra softness. */
-    private const val TARGET_WIDTH_PX = 320
-
-    /** Aerial-tv scale of work: 3 passes of a radius-7 box blur. One
-     *  pass is a horizontal sweep plus a vertical sweep. */
-    private const val BLUR_RADIUS = 7
+    /** Box-blur passes per capture. Not exposed in Dev: 3 passes of the
+     *  chosen radius is the aerial-tv scale of work. */
     private const val BLUR_PASSES = 3
+
+    /** Live tuning values (build 35). Defaults are BlurredScrimDefaults
+     *  (build-34 behaviour); applySettings() refreshes them from the
+     *  persisted Dev settings, so a change takes effect on the next rail
+     *  open. @Volatile because the controller writes them from the
+     *  state-flow collector while the rail reads them on the UI thread. */
+    @Volatile var blurRadius: Int = BlurredScrimDefaults.RADIUS
+    @Volatile var captureDownscale: Int = BlurredScrimDefaults.CAPTURE_DOWNSCALE
+    @Volatile var tintAlpha: Float = BlurredScrimDefaults.TINT_PERCENT / 100f
+    @Volatile var enabled: Boolean = BlurredScrimDefaults.ENABLED
+
+    /**
+     * Copies the persisted Dev blur settings into the live tuning values.
+     * Out-of-range stored values are clamped (or fall back to the
+     * default downscale) — the blur never sees an invalid value.
+     * Called from NativeOpahController.render() on every state update.
+     */
+    fun applySettings(settings: AppSettings) {
+        blurRadius = settings.devBlurRadius.coerceIn(
+            BlurredScrimDefaults.MIN_RADIUS,
+            BlurredScrimDefaults.MAX_RADIUS,
+        )
+        captureDownscale = settings.devBlurCaptureDownscale
+            .takeIf { it in BlurredScrimDefaults.CAPTURE_DOWNSCALE_OPTIONS }
+            ?: BlurredScrimDefaults.CAPTURE_DOWNSCALE
+        tintAlpha = settings.devBlurTintPercent.coerceIn(
+            BlurredScrimDefaults.MIN_TINT_PERCENT,
+            BlurredScrimDefaults.MAX_TINT_PERCENT,
+        ) / 100f
+        enabled = settings.devBlurredScrimEnabled
+    }
 
     /**
      * Captures the [target] view's on-screen rect out of its [root]
@@ -64,7 +95,14 @@ object BlurredScrim {
             val width = target.width
             val height = target.height
             if (width <= 0 || height <= 0) return null
-            val scale = (TARGET_WIDTH_PX / width.toFloat()).coerceAtMost(1f)
+            // Downscale divisor from the Dev settings (default 6): the
+            // content host (~1830px wide at 1080p) is drawn into a bitmap
+            // about width/downscale wide (~305px at the default). Upscaling
+            // the small blurred bitmap back to full size adds extra
+            // softness; a larger divisor means a smaller capture and more
+            // blur. Build 34 used a fixed 320px target (~5.7x); 6 is the
+            // nearest offered divisor, so the default matches build 34.
+            val scale = (1f / captureDownscale.coerceAtLeast(1)).coerceAtMost(1f)
             val bitmapWidth = (width * scale).toInt().coerceAtLeast(1)
             val bitmapHeight = (height * scale).toInt().coerceAtLeast(1)
             val bitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888)
@@ -82,7 +120,7 @@ object BlurredScrim {
                 (rootPos[1] - targetPos[1]).toFloat(),
             )
             root.draw(canvas)
-            blurInPlace(bitmap, BLUR_RADIUS, BLUR_PASSES)
+            blurInPlace(bitmap, blurRadius, BLUR_PASSES)
             bitmap
         } catch (_: Exception) {
             null

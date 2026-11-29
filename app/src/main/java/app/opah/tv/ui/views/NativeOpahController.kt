@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import app.opah.tv.PictureInPictureRequest
 import app.opah.tv.R
 import app.opah.tv.data.model.AppearanceMode
+import app.opah.tv.data.model.BlurredScrimDefaults
 import app.opah.tv.data.model.Camera
 import app.opah.tv.data.model.CustomThemeColors
 import app.opah.tv.data.model.ThemeColorPolicy
@@ -465,6 +466,10 @@ internal class NativeOpahController(
         }
         currentState = state
         applyWallpaperMode(state.settings.wallpaperMode)
+        // Build 35: push the persisted Dev blur settings into BlurredScrim
+        // on every state update, so a Dev-page change takes effect on the
+        // next rail open (the snapshot is captured when the rail opens).
+        BlurredScrim.applySettings(state.settings)
         scheduleLiveActionMessageClear(state)
         resumeProtectedActionIfReady(state)
         if (!state.tvAlertPrivacyGateOpen) {
@@ -2458,6 +2463,8 @@ internal class NativeOpahController(
             SettingsPage.SYSTEM -> showServer(state)
             SettingsPage.ADVANCED -> showAdvanced(state)
             SettingsPage.ABOUT -> showAbout(state)
+            // DEV-ONLY DEBUG SECTION — remove before final release.
+            SettingsPage.DEV -> showDevSettings(state)
         }
     }
 
@@ -2936,6 +2943,101 @@ internal class NativeOpahController(
             }
         }
         showSettingsList("language", activity.getString(R.string.native_language_title), activity.getString(R.string.native_language_subtitle), rows)
+    }
+
+    // DEV-ONLY DEBUG SECTION — remove before final release (see the
+    // removal steps in the build-35 report). Tunes the blurred-snapshot
+    // nav scrim (BlurredScrim.kt): every control writes through the
+    // ViewModel to DataStore, and the blur reads the persisted values on
+    // the next rail open. The info row is INFORMATION kind, so it is
+    // never focusable (read-only rows must not take focus); the section
+    // header is SECTION kind, also never focusable.
+    private fun showDevSettings(state: Phase0UiState) {
+        val settings = state.settings
+        // Defensive clamp: values are clamped at write time (ViewModel),
+        // but NativeAdjustmentRange requires current in minimum..maximum,
+        // so never trust a stored value blindly here.
+        val radius = settings.devBlurRadius.coerceIn(
+            BlurredScrimDefaults.MIN_RADIUS,
+            BlurredScrimDefaults.MAX_RADIUS,
+        )
+        val tintPercent = settings.devBlurTintPercent.coerceIn(
+            BlurredScrimDefaults.MIN_TINT_PERCENT,
+            BlurredScrimDefaults.MAX_TINT_PERCENT,
+        )
+        val rows = buildList {
+            add(
+                info(
+                    "dev:info",
+                    activity.getString(R.string.settings_page_dev),
+                    activity.getString(R.string.dev_blur_info),
+                ),
+            )
+            add(
+                toggle(
+                    "dev:blur-enabled",
+                    activity.getString(R.string.dev_blur_enabled),
+                    settings.devBlurredScrimEnabled,
+                    description = activity.getString(R.string.dev_blur_enabled_desc),
+                ) {
+                    viewModel.updateDevBlurredScrimEnabled(!settings.devBlurredScrimEnabled)
+                },
+            )
+            add(
+                adjustment(
+                    key = "dev:blur-radius",
+                    title = activity.getString(R.string.dev_blur_radius),
+                    value = radius.toString(),
+                    adjustmentRange = NativeAdjustmentRange(
+                        BlurredScrimDefaults.MIN_RADIUS.toFloat(),
+                        BlurredScrimDefaults.MAX_RADIUS.toFloat(),
+                        radius.toFloat(),
+                    ),
+                    decrease = { viewModel.updateDevBlurRadius(radius - 1) },
+                    increase = { viewModel.updateDevBlurRadius(radius + 1) },
+                ),
+            )
+            add(
+                section(
+                    "dev:downscale",
+                    activity.getString(R.string.dev_blur_downscale),
+                    activity.getString(R.string.dev_blur_downscale_desc),
+                ),
+            )
+            BlurredScrimDefaults.CAPTURE_DOWNSCALE_OPTIONS.forEach { downscale ->
+                add(
+                    choice(
+                        "dev:blur-downscale:$downscale",
+                        "×$downscale",
+                        selected = settings.devBlurCaptureDownscale == downscale,
+                    ) { viewModel.updateDevBlurCaptureDownscale(downscale) },
+                )
+            }
+            add(
+                adjustment(
+                    key = "dev:blur-tint",
+                    title = activity.getString(R.string.dev_blur_tint),
+                    value = "$tintPercent%",
+                    adjustmentRange = NativeAdjustmentRange(
+                        BlurredScrimDefaults.MIN_TINT_PERCENT.toFloat(),
+                        BlurredScrimDefaults.MAX_TINT_PERCENT.toFloat(),
+                        tintPercent.toFloat(),
+                    ),
+                    decrease = {
+                        viewModel.updateDevBlurTintPercent(tintPercent - BlurredScrimDefaults.TINT_PERCENT_STEP)
+                    },
+                    increase = {
+                        viewModel.updateDevBlurTintPercent(tintPercent + BlurredScrimDefaults.TINT_PERCENT_STEP)
+                    },
+                ),
+            )
+        }
+        showSettingsList(
+            "dev",
+            activity.getString(R.string.settings_page_dev),
+            activity.getString(R.string.dev_blur_subtitle),
+            rows,
+        )
     }
 
     private fun showPlaybackTest(state: Phase0UiState) {
@@ -5109,6 +5211,8 @@ internal class NativeOpahController(
         SettingsPage.SYSTEM -> state.snapshot?.frigateVersion.orEmpty()
         SettingsPage.ADVANCED -> state.device?.model.orEmpty()
         SettingsPage.ABOUT -> displayedVersionName()
+        // DEV-ONLY DEBUG SECTION — remove before final release.
+        SettingsPage.DEV -> if (state.settings.devBlurredScrimEnabled) activity.getString(R.string.native_state_on) else activity.getString(R.string.native_state_off)
         SettingsPage.MAIN,
         SettingsPage.PLAYBACK_TEST,
         SettingsPage.CAMERA_DIAGNOSTICS,

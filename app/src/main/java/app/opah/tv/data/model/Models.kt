@@ -448,7 +448,38 @@ data class AppSettings(
     val lastViewedTarget: StartupTarget? = null,
     val autoMarkReviewedAfterPlayback: Boolean = false,
     val recentActivitySearches: List<String> = emptyList(),
+    // DEV-ONLY DEBUG SECTION — remove before final release. Blur tuning
+    // for the navigation-rail scrim (BlurredScrim.kt): the values are
+    // persisted like any other setting and read back on the next rail
+    // open. Defaults reproduce the build-34 behaviour exactly (radius 7,
+    // tint 30%, blurred scrim on; downscale 6 ≈ build 34's fixed 320px
+    // capture target at 1080p, see BlurredScrimDefaults).
+    val devBlurRadius: Int = BlurredScrimDefaults.RADIUS,
+    val devBlurCaptureDownscale: Int = BlurredScrimDefaults.CAPTURE_DOWNSCALE,
+    val devBlurTintPercent: Int = BlurredScrimDefaults.TINT_PERCENT,
+    val devBlurredScrimEnabled: Boolean = BlurredScrimDefaults.ENABLED,
 )
+
+/** Defaults and valid ranges for the DEV-ONLY blur tuning (build-34
+ *  behaviour). Single source of truth: AppSettings defaults, the
+ *  ViewModel updaters, and BlurredScrim all read these — keep them in
+ *  sync by construction, and delete this object together with the Dev
+ *  section when it is removed. Downscale 6 (not 8) is the faithful
+ *  build-34 default: build 34 captured into a fixed 320px-wide bitmap,
+ *  and the content host is ~1830px wide at 1080p, i.e. ~5.7x — 6 is the
+ *  nearest offered divisor; 8 and above are blurrier than build 34. */
+internal object BlurredScrimDefaults {
+    const val RADIUS = 7
+    const val MIN_RADIUS = 1
+    const val MAX_RADIUS = 15
+    const val CAPTURE_DOWNSCALE = 6
+    val CAPTURE_DOWNSCALE_OPTIONS = listOf(4, 6, 8, 12, 16)
+    const val TINT_PERCENT = 30
+    const val MIN_TINT_PERCENT = 0
+    const val MAX_TINT_PERCENT = 60
+    const val TINT_PERCENT_STEP = 5
+    const val ENABLED = true
+}
 
 data class StartupTarget(
     val kind: StartupTargetKind = StartupTargetKind.HOME,

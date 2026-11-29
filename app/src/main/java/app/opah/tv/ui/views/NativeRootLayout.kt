@@ -29,6 +29,12 @@ internal class NativeRootLayout @JvmOverloads constructor(
     private var consumedRootKey: Int? = null
     private var consumedRootDownTime = 0L
     private var contentFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+    // Generation counter for the rail slide animations: every entrance,
+    // exit, and forced end-state bumps it, and a pending exit end-action
+    // only applies if its generation is still current. That is what keeps
+    // a rapid open-close-open from applying a stale close end-state after
+    // the rail has already reopened (see animateRailExit).
+    private var railAnimationGeneration = 0
 
     var navigationOpen: Boolean = false
         private set
@@ -46,14 +52,10 @@ internal class NativeRootLayout @JvmOverloads constructor(
         navigationScrim.setOnClickListener { closeNavigation() }
         navigationScrimBlur = findViewById(R.id.native_nav_scrim_blur)
         navigationScrimTint = findViewById(R.id.native_nav_scrim_tint)
-        // Tint alpha is a single named constant in BlurredScrim; the
-        // colour is set here so there is exactly one place to tune it.
-        navigationScrimTint.setBackgroundColor(
-            Color.argb(
-                (255 * BlurredScrim.BLURRED_SCRIM_TINT_ALPHA).toInt(),
-                0, 0, 0,
-            ),
-        )
+        // The tint colour is painted in showNavigationScrim() from
+        // BlurredScrim.tintAlpha every time the blurred scrim is shown,
+        // so a Dev-page tint change applies on the next rail open. That
+        // is the single place that paints it — nothing is set here.
         // The tint is the topmost blurred-scrim layer, so it takes the
         // tap-to-close; the blur image gets the same listener in case the
         // tint is ever hidden while the image is shown.
@@ -77,6 +79,12 @@ internal class NativeRootLayout @JvmOverloads constructor(
         contentFocusability = contentHost.descendantFocusability
         contentHost.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
         navigationRail.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+        // A close animation may still be sliding the rail out (rapid
+        // open-close-open): snap it to its collapsed end state first, or
+        // the still-wide rail would photograph itself into the blurred
+        // snapshot below — the same hazard build 34 avoided by capturing
+        // before the rail widens.
+        finishRailExit()
         // Capture the blurred snapshot BEFORE the rail widens: the capture
         // crops the content area out of the root, and a 172dp rail would
         // reach into that area and photograph itself into the snapshot.
@@ -91,12 +99,8 @@ internal class NativeRootLayout @JvmOverloads constructor(
     fun closeNavigation(restoreContentFocus: Boolean = true) {
         if (!navigationOpen) return
         navigationOpen = false
-        hideNavigationScrim()
         contentHost.descendantFocusability = contentFocusability
-        navigationRail.animate().cancel()
-        navigationRail.translationX = 0f
         navigationRail.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-        navigationRail.layoutParams = navigationRail.layoutParams.apply { width = context.dp(56) }
         onNavigationStateChanged?.invoke(false)
         if (restoreContentFocus) {
             val remembered = lastContentFocus
@@ -106,19 +110,31 @@ internal class NativeRootLayout @JvmOverloads constructor(
                 contentHost.focusSearch(View.FOCUS_DOWN)?.requestFocus()
             }
         }
+        // The rail itself slides out over ~180ms (animateRailExit, the
+        // mirror of animateRailEntrance); the scrim hides and the rail
+        // narrows when that animation ends. Focus, focusability, and the
+        // state callback above all happen immediately, exactly as before
+        // — only the visual collapse is deferred.
+        animateRailExit()
     }
 
     /**
-     * Blurred-snapshot scrim (build 34). One-line revert: set
-     * USE_BLURRED_SCRIM to false and the old plain 45% black scrim is
-     * used again, exactly as before. The plain-scrim path below is
-     * untouched and is also the fallback whenever the capture fails.
+     * Blurred-snapshot scrim (build 34; tunable from the Dev page since
+     * build 35). The switch is now BlurredScrim.enabled (Dev toggle);
+     * turning it off uses the old plain 45% black scrim again, exactly
+     * as before. The plain-scrim path below is untouched and is also the
+     * fallback whenever the capture fails.
      */
     private fun showNavigationScrim() {
-        if (USE_BLURRED_SCRIM) {
+        if (BlurredScrim.enabled) {
             val bitmap = BlurredScrim.captureBlurred(this, contentHost)
             if (bitmap != null) {
                 blurredScrimBitmap = bitmap
+                // Paint the tint from the live value on every show, so a
+                // Dev-page tint change applies on the next rail open.
+                navigationScrimTint.setBackgroundColor(
+                    Color.argb((255 * BlurredScrim.tintAlpha).toInt(), 0, 0, 0),
+                )
                 navigationScrimBlur.setImageBitmap(bitmap)
                 navigationScrimBlur.visibility = View.VISIBLE
                 navigationScrimTint.visibility = View.VISIBLE
@@ -235,6 +251,10 @@ internal class NativeRootLayout @JvmOverloads constructor(
     }
 
     private fun animateRailEntrance() {
+        // Bump first: if a close animation is cancelled by the call
+        // below, its end-action must see a stale generation and no-op
+        // (it may fire synchronously from cancel()).
+        ++railAnimationGeneration
         navigationRail.animate().cancel()
         if (NativeTheme.reducedMotion) {
             navigationRail.translationX = 0f
@@ -242,6 +262,53 @@ internal class NativeRootLayout @JvmOverloads constructor(
         }
         navigationRail.translationX = -context.dp(6).toFloat()
         navigationRail.animate().translationX(0f).setDuration(180L).start()
+    }
+
+    /**
+     * Close animation (build 35): the exact mirror of
+     * animateRailEntrance — same animated property (translationX), same
+     * duration (180ms), same interpolator (the ViewPropertyAnimator
+     * default), reversed: the rail slides 0 -> -6dp instead of
+     * -6dp -> 0. The rail stays wide while it slides out; the narrow
+     * (56dp) end state and the scrim hide land in finishRailExit() when
+     * the slide ends, so the close reads as the open played backwards.
+     * With reduced motion the end state applies immediately, exactly
+     * like the instant close before build 35.
+     */
+    private fun animateRailExit() {
+        // Bump first, then cancel: a stale end-action from an earlier
+        // close (if any) must no-op, and this close's own end-action
+        // captures the generation below.
+        ++railAnimationGeneration
+        navigationRail.animate().cancel()
+        if (NativeTheme.reducedMotion) {
+            finishRailExit()
+            return
+        }
+        val generation = railAnimationGeneration
+        navigationRail.translationX = 0f
+        navigationRail.animate()
+            .translationX(-context.dp(6).toFloat())
+            .setDuration(180L)
+            .withEndAction {
+                if (generation == railAnimationGeneration) finishRailExit()
+            }
+            .start()
+    }
+
+    /**
+     * Deterministic end state of a rail close: narrow rail, no offset,
+     * scrim hidden (and its bitmap recycled). Idempotent and safe to call
+     * directly — openNavigation() does so to snap a still-closing rail
+     * before capturing the blurred snapshot. Bumps the generation so a
+     * pending exit end-action can never fire after this.
+     */
+    private fun finishRailExit() {
+        ++railAnimationGeneration
+        navigationRail.animate().cancel()
+        navigationRail.translationX = 0f
+        navigationRail.layoutParams = navigationRail.layoutParams.apply { width = context.dp(56) }
+        hideNavigationScrim()
     }
 
     private fun focusNavigationSibling(focused: View, forward: Boolean): Boolean {
@@ -261,10 +328,6 @@ internal class NativeRootLayout @JvmOverloads constructor(
 }
 
 internal fun Context.dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-
-/** Build 34: master switch for the blurred-snapshot nav scrim. Set to
- *  false to go back to the plain 45% black scrim with a one-line change. */
-private const val USE_BLURRED_SCRIM = true
 
 private fun ViewGroup.isAncestorOf(view: View): Boolean {
     var parent = view.parent

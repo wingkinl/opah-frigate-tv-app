@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.opah.tv.data.model.AppSettings
 import app.opah.tv.data.model.AppearanceMode
+import app.opah.tv.data.model.BlurredScrimDefaults
 import app.opah.tv.data.model.WallpaperMode
 import app.opah.tv.data.model.LanguagePreference
 import app.opah.tv.data.model.CustomThemeColors
@@ -63,6 +64,11 @@ class SettingsRepository(
             preferences[RECENT_ACTIVITY_SEARCHES] = json.encodeToString(
                 sanitizeRecentActivitySearches(updated.recentActivitySearches),
             )
+            // DEV-ONLY DEBUG SECTION — remove before final release.
+            preferences[DEV_BLUR_RADIUS] = updated.devBlurRadius
+            preferences[DEV_BLUR_CAPTURE_DOWNSCALE] = updated.devBlurCaptureDownscale
+            preferences[DEV_BLUR_TINT_PERCENT] = updated.devBlurTintPercent
+            preferences[DEV_BLURRED_SCRIM_ENABLED] = updated.devBlurredScrimEnabled
         }
     }
 
@@ -131,6 +137,16 @@ class SettingsRepository(
                 }
                 ?.let(::sanitizeRecentActivitySearches)
                 .orEmpty(),
+            // DEV-ONLY DEBUG SECTION — remove before final release.
+            // Defaults are BlurredScrimDefaults (build-34 behaviour); a
+            // stored value outside its valid range is clamped by
+            // BlurredScrim.applySettings, never here.
+            devBlurRadius = preferences[DEV_BLUR_RADIUS] ?: BlurredScrimDefaults.RADIUS,
+            devBlurCaptureDownscale = preferences[DEV_BLUR_CAPTURE_DOWNSCALE]
+                ?: BlurredScrimDefaults.CAPTURE_DOWNSCALE,
+            devBlurTintPercent = preferences[DEV_BLUR_TINT_PERCENT] ?: BlurredScrimDefaults.TINT_PERCENT,
+            devBlurredScrimEnabled = preferences[DEV_BLURRED_SCRIM_ENABLED]
+                ?: BlurredScrimDefaults.ENABLED,
         )
 
     private fun decodeIdentifierOrder(encoded: String): List<String> =
@@ -212,6 +228,11 @@ class SettingsRepository(
         val AUTO_HIDE_PLAYER_CONTROLS = booleanPreferencesKey("auto_hide_player_controls")
         val WALLPAPER_MODE = stringPreferencesKey("wallpaper_mode")
         val RECENT_ACTIVITY_SEARCHES = stringPreferencesKey("recent_activity_searches")
+        // DEV-ONLY DEBUG SECTION — remove before final release.
+        val DEV_BLUR_RADIUS = intPreferencesKey("dev_blur_radius")
+        val DEV_BLUR_CAPTURE_DOWNSCALE = intPreferencesKey("dev_blur_capture_downscale")
+        val DEV_BLUR_TINT_PERCENT = intPreferencesKey("dev_blur_tint_percent")
+        val DEV_BLURRED_SCRIM_ENABLED = booleanPreferencesKey("dev_blurred_scrim_enabled")
     }
 }
 

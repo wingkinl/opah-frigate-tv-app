@@ -1177,6 +1177,20 @@ fun OpahApp(
                                     },
                                     initialFocusRequester = settingsDetailFocusRequester,
                                 )
+
+                                // DEV-ONLY DEBUG SECTION — remove before final release.
+                                SettingsPage.DEV -> DevSettingsScreen(
+                                    state = state,
+                                    onBlurRadius = viewModel::updateDevBlurRadius,
+                                    onBlurCaptureDownscale = viewModel::updateDevBlurCaptureDownscale,
+                                    onBlurTintPercent = viewModel::updateDevBlurTintPercent,
+                                    onBlurredScrimEnabled = viewModel::updateDevBlurredScrimEnabled,
+                                    onBack = {
+                                        settingsReturnPageName = SettingsPage.DEV.name
+                                        settingsPageName = SettingsPage.MAIN.name
+                                    },
+                                    initialFocusRequester = settingsDetailFocusRequester,
+                                )
                                 }
                             }
                         }
