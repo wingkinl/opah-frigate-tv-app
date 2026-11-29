@@ -138,9 +138,10 @@ class SettingsRepository(
                 ?.let(::sanitizeRecentActivitySearches)
                 .orEmpty(),
             // DEV-ONLY DEBUG SECTION — remove before final release.
-            // Defaults are BlurredScrimDefaults (build-34 behaviour); a
-            // stored value outside its valid range is clamped by
-            // BlurredScrim.applySettings, never here.
+            // Defaults are BlurredScrimDefaults (the user's tuned values:
+            // radius 2, downscale 4, tint 30%); a stored value outside its
+            // valid range is clamped by BlurredScrim.applySettings, never
+            // here.
             devBlurRadius = preferences[DEV_BLUR_RADIUS] ?: BlurredScrimDefaults.RADIUS,
             devBlurCaptureDownscale = preferences[DEV_BLUR_CAPTURE_DOWNSCALE]
                 ?: BlurredScrimDefaults.CAPTURE_DOWNSCALE,

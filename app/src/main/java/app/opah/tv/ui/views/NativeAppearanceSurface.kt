@@ -271,8 +271,8 @@ internal class NativeAppearanceSurface(
  * with near-black text (the focus signal), a selected-but-unfocused choice is
  * a stronger grey fill with a checkmark, and the rest are a quiet grey fill.
  * Build 28: the 3dp orange focus ring is gone — the plate alone marks
- * focus. The plate comes from the palette so the wallpaper-OFF light-grey
- * plate applies on a white canvas.
+ * focus. The plate comes from the palette so the wallpaper-OFF white
+ * plate (build 36) applies on the light-grey canvas.
  */
 private class NativeWallpaperChoiceView(context: Context) : LinearLayout(context) {
     private val thumb = ImageView(context).apply {
@@ -313,12 +313,12 @@ private class NativeWallpaperChoiceView(context: Context) : LinearLayout(context
                 when {
                     focused -> NativeTheme.palette.focusPlate // aerial Focus plate
                     selected -> NativeTheme.palette.selectedFill // aerial FillStrong: 32% grey
-                    else -> 0x2E787880.toInt() // aerial Fill: 18% grey
+                    else -> NativeTheme.palette.glassFill // theme-aware glass Fill
                 },
             )
             cornerRadius = context.dp(12).toFloat()
             // Build 28: no orange ring. The plate's hairline keeps it
-            // distinct on a white wallpaper-OFF canvas.
+            // distinct on a light-grey wallpaper-OFF canvas.
             if (focused) setStroke(context.dp(1), 0x33000000)
             else if (selected) setStroke(context.dp(1), NativeTheme.palette.divider)
         }
@@ -433,12 +433,15 @@ private class NativeThemeSwatchView(context: Context) : LinearLayout(context) {
             setColor(
                 when {
                     focused || selected -> NativeTheme.palette.focusPlate // aerial white plate
-                    else -> 0x2E787880.toInt() // aerial Fill: 18% grey, translucent glass
+                    else -> NativeTheme.palette.glassFill // theme-aware glass Fill, translucent glass
                 },
             )
             cornerRadius = context.dp(12).toFloat()
             // Build 28: no orange ring. The plate's hairline keeps it
-            // distinct on a white wallpaper-OFF canvas.
+            // distinct on a light-grey wallpaper-OFF canvas (build 36:
+            // the hairline is stronger when the plate is pure white —
+            // see nativeFocusPlateBackground; this tile keeps the 20%
+            // hairline, its checkmark + label flip are the second leg).
             if (focused || selected) setStroke(context.dp(1), 0x33000000)
         }
         labelView.setTextColor(if (focused || selected) NativeTheme.palette.onFocus else NativeTheme.palette.glassText)

@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.Bundle
 import android.os.Parcelable
 import android.text.Editable
@@ -27,6 +29,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.net.toUri
 import androidx.core.view.doOnPreDraw
@@ -176,6 +179,10 @@ internal class NativeOpahController(
     private val wallpaperView: ImageView = root.findViewById(R.id.native_wallpaper)
     private val wallpaperDimView: View = root.findViewById(R.id.native_wallpaper_dim)
     private var appliedWallpaperMode: WallpaperMode? = null
+    // Build 36: whether the currently applied wallpaper dim is the dark
+    // (strong) variant — tracked alongside the mode so a theme switch
+    // with the same wallpaper still re-applies the dim.
+    private var appliedWallpaperDimDark: Boolean? = null
     private val navViews = linkedMapOf<NativeDestination, TextView>()
     private val focusMemory = mutableMapOf<String, String>()
     // Detail rows last pushed to the settings pane. A settings update can
@@ -4956,13 +4963,29 @@ internal class NativeOpahController(
      * Drives the wallpaper layer from settings. OFF hides both the image and
      * its dim, so the opaque canvas gradient underneath is the whole
      * background again — exactly the pre-wallpaper look. Any other mode shows
-     * the matching bundled drawable with the dim over it. Idempotent: render()
-     * calls this on every state update, but nothing is touched unless the
-     * mode actually changed.
+     * the matching bundled drawable with the dim over it.
+     *
+     * Build 36: the dim is theme-aware, so Light and Dark look different
+     * over the same wallpaper (previously the dim and every glass fill
+     * were palette-independent, so the theme did nothing with a wallpaper
+     * on). Light keeps the aerial dim from native_wallpaper_dim.xml
+     * (vertical 12% → 4% → 50% black, left edge 20% black). Dark uses a
+     * stronger programmatic dim with the same shape (vertical 25% → 15%
+     * → 70% black, left edge 35% black), so the picture reads darker
+     * behind the dark glass (palette.glassFill / glassFillStrong, also
+     * theme-aware in NativeTheme.snapshot). Idempotent: render() calls
+     * this on every state update, but nothing is touched unless the mode
+     * or the dim variant actually changed — the variant is tracked
+     * separately because a theme switch leaves the mode unchanged.
      */
     private fun applyWallpaperMode(mode: WallpaperMode) {
-        if (appliedWallpaperMode == mode) return
+        // NativeTheme.palette is already updated by render() (NativeTheme
+        // .update runs before styleRoot()/applyWallpaperMode), so the
+        // background luminance reflects the current theme here.
+        val dimDark = ColorUtils.calculateLuminance(NativeTheme.palette.background) < 0.5f
+        if (appliedWallpaperMode == mode && appliedWallpaperDimDark == dimDark) return
         appliedWallpaperMode = mode
+        appliedWallpaperDimDark = dimDark
         if (mode == WallpaperMode.OFF) {
             wallpaperView.visibility = View.GONE
             wallpaperDimView.visibility = View.GONE
@@ -4975,6 +4998,22 @@ internal class NativeOpahController(
                     WallpaperMode.OFF -> R.drawable.app_wallpaper
                 },
             )
+            wallpaperDimView.background = if (!dimDark) {
+                activity.getDrawable(R.drawable.native_wallpaper_dim)
+            } else {
+                LayerDrawable(
+                    arrayOf(
+                        GradientDrawable(
+                            GradientDrawable.Orientation.TOP_BOTTOM,
+                            intArrayOf(0x40000000, 0x26000000, 0xB3000000.toInt()),
+                        ),
+                        GradientDrawable(
+                            GradientDrawable.Orientation.LEFT_RIGHT,
+                            intArrayOf(0x59000000, 0x00000000, 0x00000000),
+                        ),
+                    ),
+                )
+            }
             wallpaperView.visibility = View.VISIBLE
             wallpaperDimView.visibility = View.VISIBLE
         }

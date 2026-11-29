@@ -32,13 +32,15 @@ import app.opah.tv.data.model.BlurredScrimDefaults
  * AppSettings. NativeOpahController.render() calls applySettings() on
  * every state update, so a change takes effect on the next rail open
  * (the snapshot is captured when the rail opens). Defaults are
- * BlurredScrimDefaults — build-34 behaviour exactly.
+ * BlurredScrimDefaults — the user's tuned values from build-35 testing
+ * (radius 2, downscale 4, tint 30%), not the build-34 defaults
+ * (radius 7, downscale 6).
  *
  * REVERT: turn the blurred scrim off on the Dev page (or flip
  * BlurredScrimDefaults.ENABLED to false) and the old plain 45% black
  * scrim is used again. Full removal: delete the Dev section (see the
- * removal steps in the build-35 report) and restore the build-34
- * constants here. The plain 45% black scrim (native_nav_scrim) is
+ * removal steps in the build-35 report) and restore fixed constants
+ * here. The plain 45% black scrim (native_nav_scrim) is
  * untouched and remains the fallback whenever capture fails.
  */
 object BlurredScrim {
@@ -48,7 +50,7 @@ object BlurredScrim {
     private const val BLUR_PASSES = 3
 
     /** Live tuning values (build 35). Defaults are BlurredScrimDefaults
-     *  (build-34 behaviour); applySettings() refreshes them from the
+     *  (the user's tuned values: radius 2, downscale 4, tint 30%);
      *  persisted Dev settings, so a change takes effect on the next rail
      *  open. @Volatile because the controller writes them from the
      *  state-flow collector while the rail reads them on the UI thread. */
@@ -95,13 +97,14 @@ object BlurredScrim {
             val width = target.width
             val height = target.height
             if (width <= 0 || height <= 0) return null
-            // Downscale divisor from the Dev settings (default 6): the
+            // Downscale divisor from the Dev settings (default 4): the
             // content host (~1830px wide at 1080p) is drawn into a bitmap
-            // about width/downscale wide (~305px at the default). Upscaling
+            // about width/downscale wide (~458px at the default). Upscaling
             // the small blurred bitmap back to full size adds extra
             // softness; a larger divisor means a smaller capture and more
-            // blur. Build 34 used a fixed 320px target (~5.7x); 6 is the
-            // nearest offered divisor, so the default matches build 34.
+            // blur. Build 34 used a fixed 320px target (~5.7x); 6 was the
+            // nearest offered divisor to it — the user-tuned default 4 is
+            // less downscaled (sharper capture, lighter blur) than build 34.
             val scale = (1f / captureDownscale.coerceAtLeast(1)).coerceAtMost(1f)
             val bitmapWidth = (width * scale).toInt().coerceAtLeast(1)
             val bitmapHeight = (height * scale).toInt().coerceAtLeast(1)

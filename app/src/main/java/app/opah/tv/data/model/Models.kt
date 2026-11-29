@@ -451,28 +451,33 @@ data class AppSettings(
     // DEV-ONLY DEBUG SECTION — remove before final release. Blur tuning
     // for the navigation-rail scrim (BlurredScrim.kt): the values are
     // persisted like any other setting and read back on the next rail
-    // open. Defaults reproduce the build-34 behaviour exactly (radius 7,
-    // tint 30%, blurred scrim on; downscale 6 ≈ build 34's fixed 320px
-    // capture target at 1080p, see BlurredScrimDefaults).
+    // open. Defaults are the user's tuned values from build-35 testing
+    // (radius 2, tint 30%, blurred scrim on; downscale 4), see
+    // BlurredScrimDefaults — NOT the build-34 defaults (radius 7,
+    // downscale 6). These defaults are what ships when the Dev section
+    // is eventually removed.
     val devBlurRadius: Int = BlurredScrimDefaults.RADIUS,
     val devBlurCaptureDownscale: Int = BlurredScrimDefaults.CAPTURE_DOWNSCALE,
     val devBlurTintPercent: Int = BlurredScrimDefaults.TINT_PERCENT,
     val devBlurredScrimEnabled: Boolean = BlurredScrimDefaults.ENABLED,
 )
 
-/** Defaults and valid ranges for the DEV-ONLY blur tuning (build-34
- *  behaviour). Single source of truth: AppSettings defaults, the
- *  ViewModel updaters, and BlurredScrim all read these — keep them in
- *  sync by construction, and delete this object together with the Dev
- *  section when it is removed. Downscale 6 (not 8) is the faithful
- *  build-34 default: build 34 captured into a fixed 320px-wide bitmap,
- *  and the content host is ~1830px wide at 1080p, i.e. ~5.7x — 6 is the
- *  nearest offered divisor; 8 and above are blurrier than build 34. */
+/** Defaults and valid ranges for the DEV-ONLY blur tuning. Single source
+ *  of truth: AppSettings defaults, the ViewModel updaters, and
+ *  BlurredScrim all read these — keep them in sync by construction, and
+ *  delete this object together with the Dev section when it is removed.
+ *  Defaults are the user's tuned values from build-35 testing (radius 2,
+ *  downscale 4, tint 30%), NOT build 34's (radius 7, downscale 6):
+ *  build 34 captured into a fixed 320px-wide bitmap and the content host
+ *  is ~1830px wide at 1080p, i.e. ~5.7x, so 6 was the faithful build-34
+ *  divisor; the user found radius 2 / downscale 4 looks better, so 4 is
+ *  now the default (a ~458px capture — less downscaled, sharper, lighter
+ *  blur than build 34). */
 internal object BlurredScrimDefaults {
-    const val RADIUS = 7
+    const val RADIUS = 2
     const val MIN_RADIUS = 1
     const val MAX_RADIUS = 15
-    const val CAPTURE_DOWNSCALE = 6
+    const val CAPTURE_DOWNSCALE = 4
     val CAPTURE_DOWNSCALE_OPTIONS = listOf(4, 6, 8, 12, 16)
     const val TINT_PERCENT = 30
     const val MIN_TINT_PERCENT = 0

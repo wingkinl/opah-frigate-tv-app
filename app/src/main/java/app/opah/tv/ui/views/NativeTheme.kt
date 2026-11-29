@@ -46,22 +46,42 @@ internal data class NativePalette(
      * Build 28 aerial focus language. A FOCUSED item is a near-white plate
      * with near-black text — no coloured ring. [focusPlate] is the plate
      * fill; [onFocus] is the text/icon colour on it. Both are resolved in
-     * [NativeTheme.snapshot]: on a white wallpaper-OFF canvas a near-white
-     * plate would blend in, so the plate drops to a light grey
-     * (0xFFE9E9EC) there, with a hairline border and the focus-motion lift
-     * keeping it distinct (see [nativeFocusPlateBackground]).
+     * [NativeTheme.snapshot]: on a light wallpaper-OFF canvas the plate is
+     * pure white (0xFFFFFFFF) — the brightest surface on screen, with a
+     * stronger hairline (see [nativeFocusPlateBackground]) and the
+     * focus-motion lift keeping it distinct from the light-grey canvas
+     * (build 36: the old light-grey plate 0xFFE9E9EC measured only 1.03:1
+     * against the new 0xFFECECF0 canvas, i.e. invisible; a near-white
+     * plate was no better at 1.08:1, so the plate went fully white and
+     * the hairline did the edge work). Dark mode keeps the near-white
+     * plate — it stands out on the dark canvas.
      *
      * A SELECTED-but-unfocused item (e.g. the settings category whose
      * detail pane holds focus) is [selectedFill] (aerial FillStrong, 32%
-     * grey) with [selectedText]. [selectedText] deliberately follows the
-     * same gate as [glassText]: near-white over a wallpaper, palette text
-     * over the white wallpaper-OFF canvas — white text on FillStrong over
-     * white would measure ~1.3:1 and be unreadable.
+     * grey) with [selectedText]. Build 36: on a light wallpaper-OFF
+     * canvas the fill is bumped to 45% grey (0x73787880), whose composite
+     * over the canvas is ~1.68:1 — clearly darker than the canvas, where
+     * the 32% fill's composite was only ~1.43:1. [selectedText]
+     * deliberately follows the same gate as [glassText]: near-white over
+     * a wallpaper, palette text over the light wallpaper-OFF canvas —
+     * white text on FillStrong over white would measure ~1.3:1 and be
+     * unreadable.
+     *
+     * [glassFill] / [glassFillStrong] are the translucent glass fills
+     * (aerial Fill 18% / FillStrong 32% grey) used by the glass panels,
+     * rail and overlays. Build 36: with a wallpaper ON in Dark mode
+     * they resolve to a darker, more opaque fill (0x59141C27 /
+     * 0x73141C27, dark navy at 35%/45%) so dark mode is visibly
+     * different from light mode over the same wallpaper; light mode
+     * keeps the current light frosted glass, and wallpaper-OFF keeps
+     * the light fills in both modes (item 2 owns the OFF look).
      */
     val focusPlate: Int = 0xFFF5F5F7.toInt(),
     val onFocus: Int = 0xFF1D1D1F.toInt(),
     val selectedFill: Int = 0x52787880,
     val selectedText: Int = glassText,
+    val glassFill: Int = 0x2E787880,
+    val glassFillStrong: Int = 0x52787880,
 )
 
 /** Immutable appearance for surfaces that can be shown while the foreground UI is absent. */
@@ -113,24 +133,39 @@ internal object NativeTheme {
             // underneath. Custom palettes are covered the same way: their
             // text is derived from the background luminance.
             val glassOn = settings.wallpaperMode != WallpaperMode.OFF
+            // Build 36: light = background luminance > 0.5 (light canvas
+            // 0xFFECECF0 is 0.84, dark canvas 0xFF0A0E14 is 0.00; a custom
+            // palette resolves the same way from its own background).
+            val lightCanvas = ColorUtils.calculateLuminance(palette.background) > 0.5f
             palette.copy(
                 glassText = if (glassOn) 0xFFF7F8FC.toInt() else palette.text,
                 glassSecondaryText = if (glassOn) 0xB3F7F8FC.toInt() else palette.secondaryText,
-                // Focus plate on a white canvas: a near-white plate on white
-                // blends in, so use a light grey plate there (Dark mode keeps
-                // the near-white plate — it stands out on the dark canvas).
-                // The plate's hairline + focus-motion lift are the second and
-                // third legs of the same guarantee; see
-                // nativeFocusPlateBackground().
+                // Focus plate on a light wallpaper-OFF canvas: pure white
+                // (the brightest surface on screen) with the stronger
+                // hairline + focus-motion lift as the edge guarantee; see
+                // nativeFocusPlateBackground(). Dark mode keeps the
+                // near-white plate — it stands out on the dark canvas.
                 focusPlate = if (
-                    !glassOn && ColorUtils.calculateLuminance(palette.background) > 0.5
-                ) 0xFFE9E9EC.toInt() else 0xFFF5F5F7.toInt(),
+                    !glassOn && lightCanvas
+                ) Color.WHITE else 0xFFF5F5F7.toInt(),
                 onFocus = 0xFF1D1D1F.toInt(),
-                selectedFill = 0x52787880,
+                // Selected fill on a light wallpaper-OFF canvas: 45% grey
+                // instead of 32%, so the composite over the light-grey
+                // canvas (~1.68:1) is clearly darker than the canvas.
+                // Over a wallpaper, and in dark mode, the aerial 32%
+                // FillStrong is unchanged.
+                selectedFill = if (!glassOn && lightCanvas) 0x73787880 else 0x52787880,
                 // Selected text follows the glass gate for the same reason
-                // glass text does: FillStrong over a white canvas is a light
-                // grey, where white text would be unreadable.
+                // glass text does: FillStrong over a light canvas is a
+                // light grey, where white text would be unreadable.
                 selectedText = if (glassOn) 0xFFF7F8FC.toInt() else palette.text,
+                // Glass fills (build 36): with a wallpaper ON in Dark
+                // mode the panels go darker and more opaque, so the theme
+                // is visible over the same wallpaper; Light mode keeps
+                // the current light frosted glass, and wallpaper-OFF
+                // keeps the light fills in both modes.
+                glassFill = if (glassOn && !lightCanvas) 0x59141C27 else 0x2E787880,
+                glassFillStrong = if (glassOn && !lightCanvas) 0x73141C27 else 0x52787880,
             )
         }
         return NativeThemeSnapshot(
@@ -165,12 +200,19 @@ internal object NativeTheme {
     )
 
     private fun lightPalette() = NativePalette(
-        // Build 28: wallpaper OFF is an overall WHITE canvas, not the old
-        // light grey-blue (#E8EDF3). The canvas gradient
-        // (nativeCanvasBackground) blends this with the white panel, so the
-        // OFF background reads as white / near-white. Dark mode keeps its
-        // dark canvas — the white request is about the light look.
-        background = Color.WHITE,
+        // Build 36: wallpaper OFF is a NEUTRAL light-grey canvas
+        // (0xFFECECF0), not white — the user found white too bright with
+        // the wallpaper off, and asked for light grey. Neutral, not the
+        // build-29 blue-grey #E8EDF3 the user rejected (equal R/G/B
+        // channels: EC/EC/F0 is near-neutral, a touch cool only from the
+        // F0 blue channel). The panel stays Color.WHITE: the canvas
+        // gradient (nativeCanvasBackground) blends background with the
+        // panel at 12%, so the canvas reads as one even light-grey
+        // surface (panel-vs-canvas 1.04:1), while opaque panels/dialogs
+        // stay a touch lighter than the canvas and read as surfaces.
+        // Dark mode keeps its dark canvas — the grey request is about
+        // the light look.
+        background = 0xFFECECF0.toInt(),
         panel = Color.WHITE,
         panelSelected = 0xFFD6E0ED.toInt(),
         focus = 0xFFD94B25.toInt(),
@@ -266,10 +308,13 @@ internal fun Context.nativeFocusPlateBackground(): GradientDrawable = GradientDr
     shape = GradientDrawable.RECTANGLE
     setColor(NativeTheme.palette.focusPlate)
     cornerRadius = dp(if (NativeTheme.subtleRoundedCorners) 24 else 20).toFloat()
-    // Hairline so the plate stays distinct on a white canvas, where the
-    // near-white plate alone would blend in; the focus-motion lift
-    // (applyNativeFocusMotion) adds a shadow as well.
-    setStroke(dp(1), 0x33000000)
+    // Hairline so the plate stays distinct on a light canvas, where the
+    // white plate alone measures only ~1.18:1 against the light-grey
+    // canvas (build 36: the plate went fully white on OFF+Light, so the
+    // hairline is doubled to 40% black there); the focus-motion lift
+    // (applyNativeFocusMotion) adds a shadow as well. On a dark canvas
+    // the near-white plate already stands out, so the hairline stays 20%.
+    setStroke(dp(1), if (NativeTheme.palette.focusPlate == Color.WHITE) 0x66000000 else 0x33000000)
 }
 
 /**
@@ -390,12 +435,13 @@ internal fun Context.nativeGlassPanelBackground(theme: NativeThemeSnapshot, stro
             setStroke(dp(1), ColorUtils.setAlphaComponent(palette.text, if (theme.highContrast) 160 else 42))
         }
     }
-    // Translucent (non-strong): aerial Fill top/mid, FillStrong bottom, with a
-    // 10%-white hairline — palette-independent, so the panel is the same light
-    // frosted glass in every appearance mode. Text on it uses palette.glassText.
+    // Translucent (non-strong): theme-aware glass fills — the light
+    // frosted glass in Light mode / wallpaper-OFF, a darker, more opaque
+    // navy glass in Dark mode with a wallpaper ON (build 36) — with a
+    // 10%-white hairline. Text on it uses palette.glassText.
     return GradientDrawable(
         GradientDrawable.Orientation.TL_BR,
-        intArrayOf(0x2E787880, 0x2E787880, 0x52787880),
+        intArrayOf(palette.glassFill, palette.glassFill, palette.glassFillStrong),
     ).apply {
         cornerRadius = dp(if (theme.subtleRoundedCorners) 24 else 20).toFloat()
         setStroke(dp(1), 0x1AFFFFFF)
@@ -405,8 +451,8 @@ internal fun Context.nativeGlassPanelBackground(theme: NativeThemeSnapshot, stro
 internal fun Context.nativeGlassOverlayBackground(): Drawable = GradientDrawable(
     GradientDrawable.Orientation.TOP_BOTTOM,
     intArrayOf(
-        if (NativeTheme.reducedTransparency || NativeTheme.highContrast) 0xFF202733.toInt() else 0x2E787880,
-        if (NativeTheme.reducedTransparency || NativeTheme.highContrast) 0xFF141C27.toInt() else 0x52787880,
+        if (NativeTheme.reducedTransparency || NativeTheme.highContrast) 0xFF202733.toInt() else NativeTheme.palette.glassFill,
+        if (NativeTheme.reducedTransparency || NativeTheme.highContrast) 0xFF141C27.toInt() else NativeTheme.palette.glassFillStrong,
     ),
 ).apply {
     cornerRadius = dp(16).toFloat()
@@ -421,13 +467,16 @@ internal fun Context.nativeGlassOverlayBackground(): Drawable = GradientDrawable
  * comes from translucency + border, not real blur.
  *
  * Aerial/Apple direction (verified in aerial-tv): panels stay LIGHT and very
- * transparent — Fill 18% grey top/mid, FillStrong 32% grey at the bottom —
- * and readability comes from DIMMING THE WALLPAPER underneath (see
- * native_wallpaper_dim.xml), not from darkening the panels. Build 26 used a
+ * transparent in Light mode — Fill 18% grey top/mid, FillStrong 32% grey at
+ * the bottom — and readability comes from DIMMING THE WALLPAPER underneath
+ * (see native_wallpaper_dim.xml), not from darkening the panels. Build 26 used a
  * ~55%/65% dark fill; the user rejected the overall-dark UI, and dark palette
  * text on dark glass measured ~1:1. Text on this glass uses
- * palette.glassText (near-white while a wallpaper is shown). Reduced
- * transparency / high contrast make it fully opaque, like
+ * palette.glassText (near-white while a wallpaper is shown). Build 36: in
+ * Dark mode with a wallpaper ON the fills resolve darker and more opaque
+ * (palette.glassFill / glassFillStrong — dark navy 35%/45%), so the theme
+ * is visible over the same wallpaper; Light mode keeps the light frosted
+ * glass above. Reduced transparency / high contrast make it fully opaque, like
  * nativeGlassPanelBackground — build 24 ignored those flags here.
  */
 internal fun Context.nativeLiquidGlassBackground(): Drawable {
@@ -443,9 +492,9 @@ internal fun Context.nativeLiquidGlassBackground(): Drawable {
     return GradientDrawable(
         GradientDrawable.Orientation.TOP_BOTTOM,
         intArrayOf(
-            0x2E787880, // top: aerial Fill, 18% grey
-            0x2E787880, // mid: aerial Fill, 18% grey
-            0x52787880, // bottom: aerial FillStrong, 32% grey
+            NativeTheme.palette.glassFill, // top: theme-aware glass Fill
+            NativeTheme.palette.glassFill, // mid: theme-aware glass Fill
+            NativeTheme.palette.glassFillStrong, // bottom: theme-aware FillStrong
         ),
     ).apply {
         cornerRadius = dp(24).toFloat()
@@ -454,14 +503,15 @@ internal fun Context.nativeLiquidGlassBackground(): Drawable {
 }
 
 /**
- * The nav rail's background: palette-independent light frosted glass, the
- * same as the panels (aerial Fill top/mid, FillStrong bottom, 10%-white
- * hairline). It must NOT follow the palette: in the light palette panel is
- * Color.WHITE, so nativeGlassPanelBackground() made the whole left bar white
- * whenever Appearance was Light (or System resolving to light) — the white
- * left bar the user reported in build 24. The rail's icons and labels use
- * palette.glassText to match (near-white over a wallpaper, palette text when
- * the wallpaper is Off — see NativeTheme.snapshot).
+ * The nav rail's background: theme-aware frosted glass (build 36) — the
+ * light frosted glass in Light mode, a darker, more opaque navy glass in
+ * Dark mode with a wallpaper ON. It must NOT follow the palette panel:
+ * in the light palette panel is Color.WHITE, so nativeGlassPanelBackground()
+ * made the whole left bar white whenever Appearance was Light (or System
+ * resolving to light) — the white left bar the user reported in build 24.
+ * The rail's icons and labels use palette.glassText to match (near-white
+ * over a wallpaper, palette text when the wallpaper is Off — see
+ * NativeTheme.snapshot).
  *
  * The function name is historical (build 24's rail was ~90% dark glass); the
  * fill is now the light frosted glass. Kept so the single caller
@@ -469,7 +519,7 @@ internal fun Context.nativeLiquidGlassBackground(): Drawable {
  */
 internal fun Context.nativeDarkRailBackground(): Drawable = GradientDrawable(
     GradientDrawable.Orientation.TL_BR,
-    intArrayOf(0x2E787880, 0x2E787880, 0x52787880),
+    intArrayOf(NativeTheme.palette.glassFill, NativeTheme.palette.glassFill, NativeTheme.palette.glassFillStrong),
 ).apply {
     cornerRadius = dp(if (NativeTheme.subtleRoundedCorners) 24 else 20).toFloat()
     setStroke(dp(1), 0x1AFFFFFF)
@@ -659,7 +709,7 @@ internal fun Context.nativeFlatOverlayFocusableBackground(): StateListDrawable =
             intArrayOf(android.R.attr.state_selected),
             nativeUiShape(NativeTheme.palette.selectedFill),
         )
-        addState(intArrayOf(), nativeUiShape(if (NativeTheme.reducedTransparency) 0xFF202733.toInt() else 0x2E787880))
+        addState(intArrayOf(), nativeUiShape(if (NativeTheme.reducedTransparency) 0xFF202733.toInt() else NativeTheme.palette.glassFill))
     }
 
 internal fun Context.nativeMotionRegionBackground(): StateListDrawable = StateListDrawable().apply {
@@ -673,7 +723,7 @@ internal fun Context.nativeMotionRegionBackground(): StateListDrawable = StateLi
     )
     addState(
         intArrayOf(),
-        nativeUiShape(0x2E787880).also { it.setStroke(dp(1), 0x66FFFFFF) },
+        nativeUiShape(NativeTheme.palette.glassFill).also { it.setStroke(dp(1), 0x66FFFFFF) },
     )
 }
 
