@@ -46,6 +46,17 @@ internal class NativeSettingsSurface(
     private val onActivate: (String) -> Unit,
     private val onFocused: (String, View) -> Unit,
     private val onAdjust: (String, Int) -> Unit,
+    // Build 43: Back on a category row opens the nav rail directly.
+    // The surface cannot return false for Back the way it does for
+    // Left — the root layout's Back branch has no left-edge
+    // FocusFinder check, it calls the controller's handleBack when
+    // content does not consume the event, and handleBack walks the
+    // navigation history (which holds one entry per section visited,
+    // since render() visits every settings-page switch). So Back
+    // stepped back through the sections one at a time instead of
+    // opening the rail. The controller wires this to
+    // root.openNavigation().
+    private val onRequestOpenNavigation: () -> Unit,
     initialPosition: NativeSettingsPosition? = null,
     sectionTitle: String? = null,
 ) : LinearLayout(activity) {
@@ -421,6 +432,20 @@ internal class NativeSettingsSurface(
             when {
                 focused != null && categoryList.isAncestorOf(focused) -> {
                     when (event.keyCode) {
+                        KeyEvent.KEYCODE_BACK -> {
+                            // Build 43: Back on a category row opens the
+                            // nav rail directly, from ANY row — not only
+                            // the first. Without this case Back falls
+                            // through to the root layout, which calls the
+                            // controller's handleBack, and the navigation
+                            // history holds one entry per section visited
+                            // (render() visits every settings-page
+                            // switch), so Back stepped back through the
+                            // sections one at a time (5th -> 4th -> 3rd
+                            // ...) instead of opening the rail.
+                            onRequestOpenNavigation()
+                            return true
+                        }
                         KeyEvent.KEYCODE_DPAD_LEFT -> {
                             // Build 31: do NOT let the event fall through to
                             // the RecyclerView — it treats directional keys

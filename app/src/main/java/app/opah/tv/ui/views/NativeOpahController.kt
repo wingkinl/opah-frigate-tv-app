@@ -3862,6 +3862,7 @@ internal class NativeOpahController(
         val surface = NativeSettingsSurface(activity, paneState,
             onActivate = { handlers[it]?.invoke() }, onAdjust = { _, _ -> },
             onFocused = { key, view -> focusMemory[route.focusMemoryKey] = key; root.rememberContentFocus(view) },
+            onRequestOpenNavigation = { root.openNavigation() },
             initialPosition = connectionsPosition, sectionTitle = activity.getString(R.string.native_connections))
         activeConnections = surface
         contentHost.removeAllViews()
@@ -4800,6 +4801,7 @@ internal class NativeOpahController(
                 focusMemory[route.focusMemoryKey] = key
                 root.rememberContentFocus(view)
             },
+            onRequestOpenNavigation = { root.openNavigation() },
             initialPosition = settingsPosition,
         )
         activeSettings = surface
