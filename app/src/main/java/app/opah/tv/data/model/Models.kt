@@ -486,8 +486,11 @@ data class AppSettings(
  *  white top/mid fading to ~95% at the bottom, OPAQUE_GLASS rises from
  *  ~70% to 90% white; SOLID and DARK are already opaque and unchanged.
  *  See NativeTheme.nativeRailBackground and
- *  NativeOpahController.boostRailOpacity. */
-internal enum class DevRailStyle {
+ *  NativeOpahController.boostRailOpacity. Public (not internal): the
+ *  AppSettings field and the ViewModel updater are public, and Kotlin
+ *  forbids a public function from exposing an internal parameter type
+ *  (run #37 compile failure). */
+enum class DevRailStyle {
     CURRENT,
     SOLID,
     DARK,
