@@ -166,6 +166,7 @@ internal fun aboutOpahText(context: Context, versionName: String, connectedServe
     }
     append(context.getString(R.string.about_opah_source_link))
     append(context.getString(R.string.about_opah_license))
+    append(context.getString(R.string.about_opah_aerial_wallpapers))
     append(context.getString(R.string.about_opah_copyright))
 }
 

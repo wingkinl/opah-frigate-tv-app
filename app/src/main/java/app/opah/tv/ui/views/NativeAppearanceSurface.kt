@@ -101,9 +101,16 @@ internal class NativeAppearanceSurface(
             }
         }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = activity.dp(5) })
         content.addView(label(activity.getString(R.string.native_wallpaper), 16f, bold = true))
-        content.addView(LinearLayout(activity).apply {
-            orientation = HORIZONTAL
-            WallpaperMode.entries.forEach { mode ->
+        // Build 52: 18 choices (Off + 3 bundled + 14 aerial) no longer fit
+        // one horizontal row — each would be ~5% wide — so they lay out in
+        // a 4-column grid; the Appearance page scrolls, so the extra rows
+        // are fine. Left/Right moves to the adjacent cell in the grid (see
+        // focusHorizontalAppearanceChoice in NativeSettingsSurface, which
+        // walks the parent's flat child list); Up/Down uses the framework's
+        // geometric search, which finds the cell above/below in a GridLayout.
+        content.addView(GridLayout(activity).apply {
+            columnCount = 4
+            WallpaperMode.entries.forEachIndexed { index, mode ->
                 val choice = NativeWallpaperChoiceView(activity).apply {
                     tag = "appearance:wallpaper:" + mode.name
                     isFocusable = true
@@ -116,7 +123,14 @@ internal class NativeAppearanceSurface(
                     }
                 }
                 wallpaperChoices[mode] = choice
-                addView(choice, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = activity.dp(5) })
+                addView(choice, GridLayout.LayoutParams(
+                    GridLayout.spec(index / 4),
+                    GridLayout.spec(index % 4, 1f),
+                ).apply {
+                    width = 0
+                    height = LayoutParams.WRAP_CONTENT
+                    setMargins(0, 0, activity.dp(5), activity.dp(6))
+                })
             }
         }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = activity.dp(5) })
         content.addView(label(activity.getString(R.string.native_appearance_comfort_clarity), 16f, bold = true))
@@ -235,6 +249,20 @@ internal class NativeAppearanceSurface(
         WallpaperMode.CINEMATIC -> activity.getString(R.string.native_wallpaper_cinematic)
         WallpaperMode.MOONLIT -> activity.getString(R.string.native_wallpaper_moonlit)
         WallpaperMode.DUSK -> activity.getString(R.string.native_wallpaper_dusk)
+        WallpaperMode.AERIAL_HILLS_DAWN -> activity.getString(R.string.native_wallpaper_aerial_hills_dawn)
+        WallpaperMode.AERIAL_HILLS_DUSK -> activity.getString(R.string.native_wallpaper_aerial_hills_dusk)
+        WallpaperMode.AERIAL_HILLS_MIST -> activity.getString(R.string.native_wallpaper_aerial_hills_mist)
+        WallpaperMode.AERIAL_HILLS_NIGHT -> activity.getString(R.string.native_wallpaper_aerial_hills_night)
+        WallpaperMode.AERIAL_DUNES_GOLD -> activity.getString(R.string.native_wallpaper_aerial_dunes_gold)
+        WallpaperMode.AERIAL_DUNES_MOON -> activity.getString(R.string.native_wallpaper_aerial_dunes_moon)
+        WallpaperMode.AERIAL_SEA_SUNSET -> activity.getString(R.string.native_wallpaper_aerial_sea_sunset)
+        WallpaperMode.AERIAL_SEA_CLEAR -> activity.getString(R.string.native_wallpaper_aerial_sea_clear)
+        WallpaperMode.AERIAL_WAVES_BLUE -> activity.getString(R.string.native_wallpaper_aerial_waves_blue)
+        WallpaperMode.AERIAL_WAVES_CORAL -> activity.getString(R.string.native_wallpaper_aerial_waves_coral)
+        WallpaperMode.AERIAL_WAVES_VIOLET -> activity.getString(R.string.native_wallpaper_aerial_waves_violet)
+        WallpaperMode.AERIAL_GLOW_PINK -> activity.getString(R.string.native_wallpaper_aerial_glow_pink)
+        WallpaperMode.AERIAL_AURORA -> activity.getString(R.string.native_wallpaper_aerial_aurora)
+        WallpaperMode.AERIAL_GLOW_LIME -> activity.getString(R.string.native_wallpaper_aerial_glow_lime)
     }
 
     /** Bundled wallpaper thumbnails; OFF has no picture, so it shows a plain
@@ -244,6 +272,20 @@ internal class NativeAppearanceSurface(
         WallpaperMode.CINEMATIC -> R.drawable.app_wallpaper
         WallpaperMode.MOONLIT -> R.drawable.app_wallpaper_moonlit
         WallpaperMode.DUSK -> R.drawable.app_wallpaper_dusk
+        WallpaperMode.AERIAL_HILLS_DAWN -> R.drawable.app_wallpaper_aerial_hills_dawn
+        WallpaperMode.AERIAL_HILLS_DUSK -> R.drawable.app_wallpaper_aerial_hills_dusk
+        WallpaperMode.AERIAL_HILLS_MIST -> R.drawable.app_wallpaper_aerial_hills_mist
+        WallpaperMode.AERIAL_HILLS_NIGHT -> R.drawable.app_wallpaper_aerial_hills_night
+        WallpaperMode.AERIAL_DUNES_GOLD -> R.drawable.app_wallpaper_aerial_dunes_gold
+        WallpaperMode.AERIAL_DUNES_MOON -> R.drawable.app_wallpaper_aerial_dunes_moon
+        WallpaperMode.AERIAL_SEA_SUNSET -> R.drawable.app_wallpaper_aerial_sea_sunset
+        WallpaperMode.AERIAL_SEA_CLEAR -> R.drawable.app_wallpaper_aerial_sea_clear
+        WallpaperMode.AERIAL_WAVES_BLUE -> R.drawable.app_wallpaper_aerial_waves_blue
+        WallpaperMode.AERIAL_WAVES_CORAL -> R.drawable.app_wallpaper_aerial_waves_coral
+        WallpaperMode.AERIAL_WAVES_VIOLET -> R.drawable.app_wallpaper_aerial_waves_violet
+        WallpaperMode.AERIAL_GLOW_PINK -> R.drawable.app_wallpaper_aerial_glow_pink
+        WallpaperMode.AERIAL_AURORA -> R.drawable.app_wallpaper_aerial_aurora
+        WallpaperMode.AERIAL_GLOW_LIME -> R.drawable.app_wallpaper_aerial_glow_lime
     }
 
     /** No orange anywhere: the theme options are miniature preview tiles

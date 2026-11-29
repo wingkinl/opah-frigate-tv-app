@@ -1905,6 +1905,20 @@ internal fun AppearanceSettingsScreen(
         val wallpaperCinematicLabel = stringResource(R.string.native_wallpaper_cinematic)
         val wallpaperMoonlitLabel = stringResource(R.string.native_wallpaper_moonlit)
         val wallpaperDuskLabel = stringResource(R.string.native_wallpaper_dusk)
+        val wallpaperAerialHillsDawnLabel = stringResource(R.string.native_wallpaper_aerial_hills_dawn)
+        val wallpaperAerialHillsDuskLabel = stringResource(R.string.native_wallpaper_aerial_hills_dusk)
+        val wallpaperAerialHillsMistLabel = stringResource(R.string.native_wallpaper_aerial_hills_mist)
+        val wallpaperAerialHillsNightLabel = stringResource(R.string.native_wallpaper_aerial_hills_night)
+        val wallpaperAerialDunesGoldLabel = stringResource(R.string.native_wallpaper_aerial_dunes_gold)
+        val wallpaperAerialDunesMoonLabel = stringResource(R.string.native_wallpaper_aerial_dunes_moon)
+        val wallpaperAerialSeaSunsetLabel = stringResource(R.string.native_wallpaper_aerial_sea_sunset)
+        val wallpaperAerialSeaClearLabel = stringResource(R.string.native_wallpaper_aerial_sea_clear)
+        val wallpaperAerialWavesBlueLabel = stringResource(R.string.native_wallpaper_aerial_waves_blue)
+        val wallpaperAerialWavesCoralLabel = stringResource(R.string.native_wallpaper_aerial_waves_coral)
+        val wallpaperAerialWavesVioletLabel = stringResource(R.string.native_wallpaper_aerial_waves_violet)
+        val wallpaperAerialGlowPinkLabel = stringResource(R.string.native_wallpaper_aerial_glow_pink)
+        val wallpaperAerialAuroraLabel = stringResource(R.string.native_wallpaper_aerial_aurora)
+        val wallpaperAerialGlowLimeLabel = stringResource(R.string.native_wallpaper_aerial_glow_lime)
         SettingsSection(stringResource(R.string.native_wallpaper)) {
             ChoiceRow(
                 values = WallpaperMode.entries,
@@ -1915,6 +1929,20 @@ internal fun AppearanceSettingsScreen(
                         WallpaperMode.CINEMATIC -> wallpaperCinematicLabel
                         WallpaperMode.MOONLIT -> wallpaperMoonlitLabel
                         WallpaperMode.DUSK -> wallpaperDuskLabel
+                        WallpaperMode.AERIAL_HILLS_DAWN -> wallpaperAerialHillsDawnLabel
+                        WallpaperMode.AERIAL_HILLS_DUSK -> wallpaperAerialHillsDuskLabel
+                        WallpaperMode.AERIAL_HILLS_MIST -> wallpaperAerialHillsMistLabel
+                        WallpaperMode.AERIAL_HILLS_NIGHT -> wallpaperAerialHillsNightLabel
+                        WallpaperMode.AERIAL_DUNES_GOLD -> wallpaperAerialDunesGoldLabel
+                        WallpaperMode.AERIAL_DUNES_MOON -> wallpaperAerialDunesMoonLabel
+                        WallpaperMode.AERIAL_SEA_SUNSET -> wallpaperAerialSeaSunsetLabel
+                        WallpaperMode.AERIAL_SEA_CLEAR -> wallpaperAerialSeaClearLabel
+                        WallpaperMode.AERIAL_WAVES_BLUE -> wallpaperAerialWavesBlueLabel
+                        WallpaperMode.AERIAL_WAVES_CORAL -> wallpaperAerialWavesCoralLabel
+                        WallpaperMode.AERIAL_WAVES_VIOLET -> wallpaperAerialWavesVioletLabel
+                        WallpaperMode.AERIAL_GLOW_PINK -> wallpaperAerialGlowPinkLabel
+                        WallpaperMode.AERIAL_AURORA -> wallpaperAerialAuroraLabel
+                        WallpaperMode.AERIAL_GLOW_LIME -> wallpaperAerialGlowLimeLabel
                     }
                 },
                 keyPrefix = "settings:wallpaper",

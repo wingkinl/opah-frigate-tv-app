@@ -5208,6 +5208,20 @@ internal class NativeOpahController(
                     WallpaperMode.CINEMATIC -> R.drawable.app_wallpaper
                     WallpaperMode.MOONLIT -> R.drawable.app_wallpaper_moonlit
                     WallpaperMode.DUSK -> R.drawable.app_wallpaper_dusk
+                    WallpaperMode.AERIAL_HILLS_DAWN -> R.drawable.app_wallpaper_aerial_hills_dawn
+                    WallpaperMode.AERIAL_HILLS_DUSK -> R.drawable.app_wallpaper_aerial_hills_dusk
+                    WallpaperMode.AERIAL_HILLS_MIST -> R.drawable.app_wallpaper_aerial_hills_mist
+                    WallpaperMode.AERIAL_HILLS_NIGHT -> R.drawable.app_wallpaper_aerial_hills_night
+                    WallpaperMode.AERIAL_DUNES_GOLD -> R.drawable.app_wallpaper_aerial_dunes_gold
+                    WallpaperMode.AERIAL_DUNES_MOON -> R.drawable.app_wallpaper_aerial_dunes_moon
+                    WallpaperMode.AERIAL_SEA_SUNSET -> R.drawable.app_wallpaper_aerial_sea_sunset
+                    WallpaperMode.AERIAL_SEA_CLEAR -> R.drawable.app_wallpaper_aerial_sea_clear
+                    WallpaperMode.AERIAL_WAVES_BLUE -> R.drawable.app_wallpaper_aerial_waves_blue
+                    WallpaperMode.AERIAL_WAVES_CORAL -> R.drawable.app_wallpaper_aerial_waves_coral
+                    WallpaperMode.AERIAL_WAVES_VIOLET -> R.drawable.app_wallpaper_aerial_waves_violet
+                    WallpaperMode.AERIAL_GLOW_PINK -> R.drawable.app_wallpaper_aerial_glow_pink
+                    WallpaperMode.AERIAL_AURORA -> R.drawable.app_wallpaper_aerial_aurora
+                    WallpaperMode.AERIAL_GLOW_LIME -> R.drawable.app_wallpaper_aerial_glow_lime
                     WallpaperMode.OFF -> R.drawable.app_wallpaper
                 },
             )

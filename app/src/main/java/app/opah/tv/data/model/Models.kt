@@ -516,12 +516,34 @@ enum class AppearanceMode {
 
 /** Which wallpaper shows behind the app, if any. Default CINEMATIC keeps the
  * build-24 behaviour (the bundled cinematic wallpaper on); OFF restores the
- * pre-wallpaper dark canvas exactly. */
+ * pre-wallpaper dark canvas exactly.
+ *
+ * Build 52: the AERIAL_* entries are aerial-tv's 14 built-in gradient
+ * wallpapers (hills/dunes/sea/waves/glow families), rendered from its
+ * procedural presets into bundled JPGs (see wallpaper/render_aerial.py).
+ * Aerial is MIT-licensed, Copyright (c) 2026 pengchujin; the attribution
+ * lives in the About page (about_opah_aerial_wallpapers). The pictures
+ * themselves are Opah's own renderings of the preset parameters — no
+ * aerial-tv files are shipped. */
 enum class WallpaperMode {
     OFF,
     CINEMATIC,
     MOONLIT,
     DUSK,
+    AERIAL_HILLS_DAWN,
+    AERIAL_HILLS_DUSK,
+    AERIAL_HILLS_MIST,
+    AERIAL_HILLS_NIGHT,
+    AERIAL_DUNES_GOLD,
+    AERIAL_DUNES_MOON,
+    AERIAL_SEA_SUNSET,
+    AERIAL_SEA_CLEAR,
+    AERIAL_WAVES_BLUE,
+    AERIAL_WAVES_CORAL,
+    AERIAL_WAVES_VIOLET,
+    AERIAL_GLOW_PINK,
+    AERIAL_AURORA,
+    AERIAL_GLOW_LIME,
 }
 
 enum class LanguagePreference {
