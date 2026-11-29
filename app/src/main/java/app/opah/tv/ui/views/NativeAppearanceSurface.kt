@@ -266,26 +266,32 @@ internal class NativeAppearanceSurface(
     }
 
     /** Bundled wallpaper thumbnails; OFF has no picture, so it shows a plain
-     * dark tile instead. */
+     * dark tile instead.
+     * Build 53: these are the 320x180 downscales (app_wallpaper_*_thumb.jpg),
+     * NOT the full 2048x1152 background JPGs. The grid's thumbs are ~320px
+     * wide on screen, but build 52 pointed them at the full drawables, so
+     * opening this page decoded 17 full JPGs on the UI thread (~9.4 MB
+     * decoded each, ~160 MB total) and the page went slow. The full JPGs
+     * are still what applyWallpaperMode() uses for the actual background. */
     private fun wallpaperThumbRes(mode: WallpaperMode): Int? = when (mode) {
         WallpaperMode.OFF -> null
-        WallpaperMode.CINEMATIC -> R.drawable.app_wallpaper
-        WallpaperMode.MOONLIT -> R.drawable.app_wallpaper_moonlit
-        WallpaperMode.DUSK -> R.drawable.app_wallpaper_dusk
-        WallpaperMode.AERIAL_HILLS_DAWN -> R.drawable.app_wallpaper_aerial_hills_dawn
-        WallpaperMode.AERIAL_HILLS_DUSK -> R.drawable.app_wallpaper_aerial_hills_dusk
-        WallpaperMode.AERIAL_HILLS_MIST -> R.drawable.app_wallpaper_aerial_hills_mist
-        WallpaperMode.AERIAL_HILLS_NIGHT -> R.drawable.app_wallpaper_aerial_hills_night
-        WallpaperMode.AERIAL_DUNES_GOLD -> R.drawable.app_wallpaper_aerial_dunes_gold
-        WallpaperMode.AERIAL_DUNES_MOON -> R.drawable.app_wallpaper_aerial_dunes_moon
-        WallpaperMode.AERIAL_SEA_SUNSET -> R.drawable.app_wallpaper_aerial_sea_sunset
-        WallpaperMode.AERIAL_SEA_CLEAR -> R.drawable.app_wallpaper_aerial_sea_clear
-        WallpaperMode.AERIAL_WAVES_BLUE -> R.drawable.app_wallpaper_aerial_waves_blue
-        WallpaperMode.AERIAL_WAVES_CORAL -> R.drawable.app_wallpaper_aerial_waves_coral
-        WallpaperMode.AERIAL_WAVES_VIOLET -> R.drawable.app_wallpaper_aerial_waves_violet
-        WallpaperMode.AERIAL_GLOW_PINK -> R.drawable.app_wallpaper_aerial_glow_pink
-        WallpaperMode.AERIAL_AURORA -> R.drawable.app_wallpaper_aerial_aurora
-        WallpaperMode.AERIAL_GLOW_LIME -> R.drawable.app_wallpaper_aerial_glow_lime
+        WallpaperMode.CINEMATIC -> R.drawable.app_wallpaper_thumb
+        WallpaperMode.MOONLIT -> R.drawable.app_wallpaper_moonlit_thumb
+        WallpaperMode.DUSK -> R.drawable.app_wallpaper_dusk_thumb
+        WallpaperMode.AERIAL_HILLS_DAWN -> R.drawable.app_wallpaper_aerial_hills_dawn_thumb
+        WallpaperMode.AERIAL_HILLS_DUSK -> R.drawable.app_wallpaper_aerial_hills_dusk_thumb
+        WallpaperMode.AERIAL_HILLS_MIST -> R.drawable.app_wallpaper_aerial_hills_mist_thumb
+        WallpaperMode.AERIAL_HILLS_NIGHT -> R.drawable.app_wallpaper_aerial_hills_night_thumb
+        WallpaperMode.AERIAL_DUNES_GOLD -> R.drawable.app_wallpaper_aerial_dunes_gold_thumb
+        WallpaperMode.AERIAL_DUNES_MOON -> R.drawable.app_wallpaper_aerial_dunes_moon_thumb
+        WallpaperMode.AERIAL_SEA_SUNSET -> R.drawable.app_wallpaper_aerial_sea_sunset_thumb
+        WallpaperMode.AERIAL_SEA_CLEAR -> R.drawable.app_wallpaper_aerial_sea_clear_thumb
+        WallpaperMode.AERIAL_WAVES_BLUE -> R.drawable.app_wallpaper_aerial_waves_blue_thumb
+        WallpaperMode.AERIAL_WAVES_CORAL -> R.drawable.app_wallpaper_aerial_waves_coral_thumb
+        WallpaperMode.AERIAL_WAVES_VIOLET -> R.drawable.app_wallpaper_aerial_waves_violet_thumb
+        WallpaperMode.AERIAL_GLOW_PINK -> R.drawable.app_wallpaper_aerial_glow_pink_thumb
+        WallpaperMode.AERIAL_AURORA -> R.drawable.app_wallpaper_aerial_aurora_thumb
+        WallpaperMode.AERIAL_GLOW_LIME -> R.drawable.app_wallpaper_aerial_glow_lime_thumb
     }
 
     /** No orange anywhere: the theme options are miniature preview tiles
