@@ -396,7 +396,12 @@ internal class NativeGuidedSetup(
         body.addView(child, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     }
     private fun label(value: String, size: Float) = TextView(activity).apply {
-        text = value; textSize = size; setTextColor(NativeTheme.palette.text)
+        // Build 33: glass tokens, not palette.text — this page sits on the
+        // translucent liquid-glass detail panel, where dark palette text
+        // reads as black labels (e.g. the "设置与检查连接" heading and the
+        // check rows underneath it). The glass tokens fall back to palette
+        // text when the wallpaper is Off, so this stays readable there too.
+        text = value; textSize = size; setTextColor(NativeTheme.palette.glassText)
         setPadding(activity.dp(4), activity.dp(4), activity.dp(4), activity.dp(4))
     }
     private fun button(value: String, key: String, clicked: () -> Unit) = Button(activity).apply {
@@ -405,8 +410,11 @@ internal class NativeGuidedSetup(
         // Build 28: a focused button is a white plate, so its label must
         // turn dark with it — the focused entry comes first so it wins
         // over the default (a focused button is never disabled).
+        // Build 33: the resting/disabled entries use the glass tokens for
+        // the same reason as label() above — palette.text read as black
+        // on the translucent panel.
         setTextColor(ColorStateList(arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
-            intArrayOf(NativeTheme.palette.onFocus, ColorUtils.setAlphaComponent(NativeTheme.palette.text, 100), NativeTheme.palette.text)))
+            intArrayOf(NativeTheme.palette.onFocus, ColorUtils.setAlphaComponent(NativeTheme.palette.glassSecondaryText, 100), NativeTheme.palette.glassText)))
         setPadding(activity.dp(6), activity.dp(5), activity.dp(6), activity.dp(5))
         setOnClickListener { if (!closed && actions.status().canManage) clicked() }
     }

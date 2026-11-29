@@ -645,9 +645,18 @@ internal class NativeListAdapter(
          * (meter) rows take focus through this branch. Panes with no
          * focusable rows at all fall back to focusing the detail list
          * itself, which stays scrollable (see NativeSettingsSurface).
+         *
+         * Build 33: VISUAL rows are read-only meter displays too — the
+         * 录制存储 block (Storage tab) and CPU占用 (Performance tab) on
+         * the Server page are VISUAL rows, and both took focus with a
+         * black frame. They are removed here, so no read-only row takes
+         * focus anywhere: VISUAL is the only meter kind, and it is only
+         * ever built by visual() for the Server page. DASHBOARD/SECTION
+         * stay listed but are built enabled=false, so they never take
+         * focus through this branch either.
          */
         val FOCUSABLE_READING_ROW_KINDS = setOf(
-            NativeRowKind.VISUAL, NativeRowKind.DASHBOARD, NativeRowKind.SECTION,
+            NativeRowKind.DASHBOARD, NativeRowKind.SECTION,
         )
     }
 }

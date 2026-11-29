@@ -840,6 +840,7 @@ Check that Android System WebView is enabled in TV settings</string>
     <string name="native_download">Download</string>
     <string name="native_download_in_progress">Download in progress</string>
     <string name="native_download_update">Download update</string>
+    <string name="native_download_and_install_update">Download and install</string>
     <string name="native_downloading_update">Downloading…</string>
     <string name="native_earlier">Earlier</string>
     <string name="native_earlier_dates">Earlier dates</string>

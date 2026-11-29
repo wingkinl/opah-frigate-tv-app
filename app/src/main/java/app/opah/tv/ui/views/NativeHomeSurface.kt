@@ -125,10 +125,18 @@ internal class NativeHomeSurface(
     // Stage 1 hero: one large tile for the most recent alert camera, with a
     // LIVE badge and a big title over a scrim. Height is a share of the
     // viewport so hero + rail + header always fit without scrolling.
+    // Build 33: these are only the pre-layout fallbacks. The surface lives
+    // inside the content host, which insets it 28dp top + 28dp bottom, so
+    // a hero sized against the full display height overflows the space it
+    // actually has by that padding — the bottom of the camera area (and a
+    // focused tile's white outline) ran past the bottom edge of the
+    // screen. The fallbacks below already subtract the host padding and
+    // a bottom clearance; once laid out, fitHeroHeightDp() re-fits the
+    // hero against the measured surface and header heights instead.
     private val heroHeightDp: Int = run {
         val metrics = activity.resources.displayMetrics
         val viewportDp = (metrics.heightPixels / metrics.density).toInt()
-        (viewportDp - HEADER_HEIGHT_DP - RAIL_HEIGHT_DP - 24).coerceIn(180, 420)
+        (viewportDp - HEADER_HEIGHT_DP - RAIL_HEIGHT_DP - 24 - HOST_VERTICAL_PADDING_DP - BOTTOM_CLEARANCE_DP).coerceIn(140, 420)
     }
     // Single-camera hero: nearly the whole viewport below the header, so a
     // lone camera's live thumbnail fills the page instead of leaving the
@@ -136,7 +144,7 @@ internal class NativeHomeSurface(
     private val singleCameraHeroHeightDp: Int = run {
         val metrics = activity.resources.displayMetrics
         val viewportDp = (metrics.heightPixels / metrics.density).toInt()
-        (viewportDp - HEADER_HEIGHT_DP - 32).coerceIn(180, 1200)
+        (viewportDp - HEADER_HEIGHT_DP - 32 - HOST_VERTICAL_PADDING_DP - BOTTOM_CLEARANCE_DP).coerceIn(140, 1200)
     }
     private val heroImage = ImageView(activity).apply {
         layoutParams = FrameLayout.LayoutParams(
@@ -287,6 +295,9 @@ internal class NativeHomeSurface(
     }
     private var state = initialState
     private var filterKey = "all"
+    /** Last single-camera decision, so the post-layout hero re-fit in init
+     * can repeat it (see updateHeroHeight / fitHeroHeightDp). */
+    private var lastSingleCamera = false
     private var selectedTile: NativeHomeTile? = null
     private val tilePreviews = mutableMapOf<ImageView, TilePreviewBinding>()
     private var firstSubmission = true
@@ -343,10 +354,10 @@ internal class NativeHomeSurface(
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT),
         )
         addView(heroContainer, LayoutParams(LayoutParams.MATCH_PARENT, activity.dp(heroHeightDp)).apply {
-            topMargin = activity.dp(16)
+            topMargin = activity.dp(HERO_TOP_MARGIN_DP)
         })
         addView(railView, LayoutParams(LayoutParams.MATCH_PARENT, activity.dp(RAIL_HEIGHT_DP)).apply {
-            topMargin = activity.dp(8)
+            topMargin = activity.dp(RAIL_TOP_MARGIN_DP)
         })
         tilesView.adapter = tileAdapter
         addView(FrameLayout(activity).apply {
@@ -360,6 +371,11 @@ internal class NativeHomeSurface(
         }, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         updateDate()
         update(initialState)
+        // Build 33: re-fit the hero once laid out — the first submitTiles
+        // above ran before layout, so it used the displayMetrics fallback;
+        // the measured fit (surface height minus the real header height)
+        // is what keeps the camera area inside the viewport.
+        doOnLayout { updateHeroHeight(lastSingleCamera) }
     }
 
     private fun updateDate() {
@@ -514,12 +530,53 @@ internal class NativeHomeSurface(
     /** Stretch the hero to nearly the full viewport for a lone camera (no
      *  rail, no saved views); otherwise the capped multi-camera height. */
     private fun updateHeroHeight(singleCamera: Boolean) {
-        val targetDp = if (singleCamera) singleCameraHeroHeightDp else heroHeightDp
+        lastSingleCamera = singleCamera
+        val targetDp = fitHeroHeightDp(singleCamera)
+            ?: if (singleCamera) singleCameraHeroHeightDp else heroHeightDp
         val params = heroContainer.layoutParams as? LayoutParams ?: return
         if (params.height != activity.dp(targetDp)) {
             params.height = activity.dp(targetDp)
             heroContainer.layoutParams = params
         }
+    }
+
+    /**
+     * Build 33: the hero height that actually fits, from measured sizes —
+     * the surface's own height (already inside the content host's 28dp
+     * top + 28dp bottom padding) minus the real header height, the hero
+     * and rail margins, the rail, and a bottom clearance. Returns null
+     * before the first layout, when nothing is measured yet (the caller
+     * then uses the displayMetrics fallback). The header is the surface's
+     * first child.
+     *
+     * Trace, 1080p Shield (540dp viewport, density 2.0): the surface is
+     * 540 − 56 = 484dp tall; the header measures ~54–60dp. Single camera:
+     * 484 − 54 − 16 − 16 = 398dp, so the hero bottom sits 28 (host
+     * padding) + 16 (clearance) = 44dp above the screen edge. Several
+     * cameras: 484 − 54 − 16 − 8 − 208 − 16 = 182dp, rail bottom likewise
+     * 44dp above the edge — and a focused rail tile scaling 1.06x (~6dp
+     * past the rail) still clears it. Before this fix the hero was sized
+     * against the full 540dp display height while the surface is 56dp
+     * shorter, so the fixed stack had almost no slack: with a ~58dp
+     * header the multi-camera rail bottom sat only ~10dp above the
+     * screen edge, and a focused rail tile's 1.06x white outline reached
+     * to within ~4dp of it — any slightly taller header (larger font
+     * scale) clipped the outline at the bottom edge; the single-camera
+     * hero likewise had only ~0–4dp of slack against the surface.
+     */
+    private fun fitHeroHeightDp(singleCamera: Boolean): Int? {
+        val density = activity.resources.displayMetrics.density
+        if (density <= 0f) return null
+        val availableDp = (height / density).toInt()
+        val headerHeightPx = getChildAt(0)?.height ?: 0
+        if (availableDp <= 0 || headerHeightPx <= 0) return null
+        val headerDp = (headerHeightPx / density).toInt()
+        val target = if (singleCamera) {
+            availableDp - headerDp - HERO_TOP_MARGIN_DP - BOTTOM_CLEARANCE_DP
+        } else {
+            availableDp - headerDp - HERO_TOP_MARGIN_DP - RAIL_TOP_MARGIN_DP - RAIL_HEIGHT_DP - BOTTOM_CLEARANCE_DP
+        }
+        return target.coerceIn(96, 1200)
     }
 
     /**
@@ -964,6 +1021,22 @@ internal class NativeHomeSurface(
         const val PREVIEW_REFRESH_MILLIS = 10_000L
         /** Header (title + filter chips + quick icons + clock) height, for the hero fit. */
         const val HEADER_HEIGHT_DP = 96
+        /** Content-host vertical padding: 28dp top + 28dp bottom (see
+         * native_opah_root.xml / setContentInsets in
+         * NativeOpahController). The Home surface is that much shorter
+         * than the screen, so hero heights must be sized against the
+         * viewport minus this padding, not the full display height. */
+        const val HOST_VERTICAL_PADDING_DP = 56
+        /** Clearance kept below the hero (single camera) or the rail
+         * (several cameras) so the bottom of the camera area — and a
+         * focused tile's white outline, which scales 1.06x past the tile
+         * bounds — never sits flush with, or past, the screen's bottom
+         * edge. */
+        const val BOTTOM_CLEARANCE_DP = 16
+        /** Top margin of the hero below the header. */
+        const val HERO_TOP_MARGIN_DP = 16
+        /** Top margin of the camera rail below the hero. */
+        const val RAIL_TOP_MARGIN_DP = 8
         /** Horizontal camera rail height (320dp tiles are 184dp tall in XML). */
         const val RAIL_HEIGHT_DP = 208
         /** Fixed width of each camera tile in the horizontal rail. */

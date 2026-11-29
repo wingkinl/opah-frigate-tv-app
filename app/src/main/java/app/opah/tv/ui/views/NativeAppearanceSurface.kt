@@ -90,7 +90,11 @@ internal class NativeAppearanceSurface(
                     isClickable = true
                     contentDescription = activity.getString(R.string.native_appearance_mode_theme, modeLabel(mode))
                     setOnClickListener { onMode(mode) }
-                    onFocusChangeListener = focusListener(tag as String)
+                    onFocusChangeListener = OnFocusChangeListener { view, focused ->
+                        (view as NativeThemeSwatchView).refresh()
+                        view.invalidate()
+                        if (focused) onFocused(tag as String, view)
+                    }
                 }
                 modeChoices[mode] = choice
                 addView(choice, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = activity.dp(5) })
@@ -138,8 +142,7 @@ internal class NativeAppearanceSurface(
         // selected or crashing.
         val effectiveMode = if (state.mode == AppearanceMode.CUSTOM) AppearanceMode.SYSTEM else state.mode
         modeChoices.forEach { (mode, view) ->
-            val sample = modeSample(mode)
-            view.show(modeLabel(mode), sample.backgroundArgb, sample.accentArgb, effectiveMode == mode)
+            view.show(modeLabel(mode), mode, effectiveMode == mode)
         }
         wallpaperChoices.forEach { (mode, view) ->
             view.show(wallpaperLabel(mode), wallpaperThumbRes(mode), state.wallpaperMode == mode)
@@ -162,7 +165,7 @@ internal class NativeAppearanceSurface(
             it.background = toggleBackground()
             it.contentDescription = it.text.toString().replace("   ", ", ")
         }
-        modeChoices.values.forEach { it.refreshTheme() }
+        modeChoices.values.forEach { it.refresh() }
         wallpaperChoices.values.forEach { it.refreshChoice() }
     }
 
@@ -243,16 +246,8 @@ internal class NativeAppearanceSurface(
         WallpaperMode.DUSK -> R.drawable.app_wallpaper_dusk
     }
 
-    /** Swatch samples for the three offered modes. CUSTOM is no longer
-     * offered, so it has no branch: it falls through to the System sample
-     * (which is also what update() shows as selected for a saved CUSTOM). */
-    private fun modeSample(mode: AppearanceMode): CustomThemeColors = when (mode) {
-        AppearanceMode.DARK -> CustomThemeColors(0xFFFF7048.toInt(), 0xFF101319.toInt())
-        AppearanceMode.LIGHT -> CustomThemeColors(0xFFD94B25.toInt(), 0xFFF2F4F7.toInt())
-        else -> if (
-            resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        ) CustomThemeColors(0xFFFF7048.toInt(), 0xFF101319.toInt()) else CustomThemeColors(0xFFD94B25.toInt(), 0xFFF2F4F7.toInt())
-    }
+    /** No orange anywhere: the theme options are miniature preview tiles
+     * (see NativeThemeSwatchView), not accent-colour bars. */
 
     /**
      * Build 31: toggle background with NO selected state. The old
@@ -339,42 +334,114 @@ private class NativeWallpaperChoiceView(context: Context) : LinearLayout(context
     }
 }
 
+/**
+ * Build 33: a miniature theme preview tile — a small card showing what
+ * that theme looks like, replacing the old orange accent bars (orange is
+ * no longer used anywhere in the UI).
+ *
+ * - System: the card is split half light / half dark (vertical split),
+ *   each half with tiny dark/light text lines — "follows the system".
+ * - Light: a light card with dark text lines.
+ * - Dark: a dark card with white text lines.
+ *
+ * Selected option: the white-plate treatment (white solid background +
+ * dark text + a checkmark), the same aerial language as the wallpaper
+ * choice. Unselected options sit on translucent glass. Focused also
+ * shows the white plate, so focus is always visible. No orange anywhere.
+ */
 private class NativeThemeSwatchView(context: Context) : LinearLayout(context) {
-    private val sample = View(context)
+    private val preview = FrameLayout(context).apply {
+        clipToOutline = true
+        // Rounded outline for clipToOutline: the split halves are square,
+        // the outline keeps the card's corners round.
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(0xFFF2F4F7.toInt())
+            cornerRadius = context.dp(8).toFloat()
+        }
+    }
     private val labelView = TextView(context).apply {
         textSize = 14f
         setTypeface(typeface, Typeface.BOLD)
         maxLines = 2
         gravity = Gravity.CENTER
-        // Build 28: the swatch is a white plate when focused, so its label
-        // must turn dark with it (stateful colours follow the swatch's
-        // focus via duplicateParentState).
-        isDuplicateParentStateEnabled = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
     init {
         orientation = VERTICAL
         setPadding(context.dp(7), context.dp(7), context.dp(7), context.dp(7))
-        minimumHeight = context.dp(64)
-        addView(sample, LayoutParams(LayoutParams.MATCH_PARENT, context.dp(17)).apply { bottomMargin = context.dp(5) })
+        addView(preview, LayoutParams(LayoutParams.MATCH_PARENT, context.dp(64)).apply { bottomMargin = context.dp(5) })
         addView(labelView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
     }
 
-    fun show(label: String, background: Int, accent: Int, selected: Boolean) {
-        labelView.text = label
+    fun show(label: String, mode: AppearanceMode, selected: Boolean) {
         isSelected = selected
-        sample.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(background, background, accent)).apply {
-            cornerRadius = context.dp(5).toFloat()
-            setStroke(context.dp(1), NativeTheme.palette.divider)
+        labelView.text = if (selected) "✓ $label" else label
+        preview.removeAllViews()
+        when (mode) {
+            AppearanceMode.LIGHT -> preview.addView(
+                previewHalf(LIGHT_CARD, DARK_LINE),
+                FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
+            )
+            AppearanceMode.DARK -> preview.addView(
+                previewHalf(DARK_CARD, LIGHT_LINE),
+                FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
+            )
+            else -> preview.addView(
+                LinearLayout(context).apply {
+                    orientation = HORIZONTAL
+                    addView(previewHalf(LIGHT_CARD, DARK_LINE), LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+                    addView(previewHalf(DARK_CARD, LIGHT_LINE), LayoutParams(0, LayoutParams.MATCH_PARENT, 1f))
+                },
+                FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
+            )
         }
         contentDescription = if (selected) context.getString(R.string.home_camera_selected, label) else context.getString(R.string.home_camera_not_selected, label)
-        refreshTheme()
+        refresh()
     }
 
-    fun refreshTheme() {
-        background = context.nativeFlatFocusableBackground()
-        labelView.setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
+    /** One half of a preview card: a solid card colour with three tiny
+     * text lines, like lines of text on a miniature page. */
+    private fun previewHalf(cardColor: Int, lineColor: Int): LinearLayout = LinearLayout(context).apply {
+        orientation = VERTICAL
+        gravity = Gravity.CENTER_VERTICAL
+        setBackgroundColor(cardColor)
+        // Varied line lengths read as text; the end margin sets each
+        // line's length so the lines scale with the card width.
+        listOf(16, 30, 22).forEach { endMarginDp ->
+            addView(View(context).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    setColor(lineColor)
+                    cornerRadius = context.dp(2).toFloat()
+                }
+            }, LayoutParams(LayoutParams.MATCH_PARENT, context.dp(3)).apply {
+                marginStart = context.dp(8)
+                marginEnd = context.dp(endMarginDp)
+                topMargin = context.dp(3)
+                bottomMargin = context.dp(3)
+            })
+        }
+    }
+
+    fun refresh() {
+        val selected = isSelected
+        val focused = isFocused
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(
+                when {
+                    focused || selected -> NativeTheme.palette.focusPlate // aerial white plate
+                    else -> 0x2E787880.toInt() // aerial Fill: 18% grey, translucent glass
+                },
+            )
+            cornerRadius = context.dp(12).toFloat()
+            // Build 28: no orange ring. The plate's hairline keeps it
+            // distinct on a white wallpaper-OFF canvas.
+            if (focused || selected) setStroke(context.dp(1), 0x33000000)
+        }
+        labelView.setTextColor(if (focused || selected) NativeTheme.palette.onFocus else NativeTheme.palette.glassText)
     }
 
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
@@ -383,5 +450,14 @@ private class NativeThemeSwatchView(context: Context) : LinearLayout(context) {
         info.isCheckable = true
         @Suppress("DEPRECATION")
         info.isChecked = isSelected
+    }
+
+    private companion object {
+        // Plain vals, not const: these literals exceed Int.MAX_VALUE, so
+        // .toInt() is needed and const initialisers cannot call it.
+        val LIGHT_CARD = 0xFFF2F4F7.toInt()
+        val DARK_CARD = 0xFF101319.toInt()
+        val LIGHT_LINE = 0xFFF7F8FC.toInt()
+        val DARK_LINE = 0xFF17202A.toInt()
     }
 }

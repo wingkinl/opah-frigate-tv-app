@@ -733,6 +733,16 @@ internal class NativeSettingsSurface(
                         background = activity.nativeFlatFocusableBackground()
                         setPadding(activity.dp(11), activity.dp(5), activity.dp(11), activity.dp(5))
                         setOnClickListener { onActivate(tab.key) }
+                        // Build 33: focus-driven scrolling — when focus
+                        // returns to a tab (e.g. Up from 刷新服务器数据 on
+                        // the Server page), scroll the detail list back to
+                        // the top so the stats at the top are visible. The
+                        // list otherwise keeps the scrolled-down position
+                        // it had while the bottom action was focused, and
+                        // the top stats sit clipped above the viewport.
+                        onFocusChangeListener = View.OnFocusChangeListener { _, focused ->
+                            if (focused) detailList.post { detailList.scrollToPosition(0) }
+                        }
                     },
                     LayoutParams(LayoutParams.WRAP_CONTENT, activity.dp(36)).apply { marginEnd = activity.dp(3) },
                 )

@@ -285,8 +285,18 @@ internal class NativeHomeAssistantSetup(
     private fun applyEmbeddedGlassTextColors(view: View) {
         when (view) {
             is EditText -> {
-                view.setTextColor(NativeTheme.palette.glassText)
-                view.setHintTextColor(NativeTheme.palette.glassSecondaryText)
+                // Build 33: do NOT use the glass tokens here. The field
+                // background (nativeFlatFieldBackground) is palette-derived
+                // — opaque white in Light mode — so near-white glass text
+                // on it is invisible (light grey text on a white field,
+                // the build-32 report). Palette text is derived from the
+                // same palette as the field fill, so it reads on the field
+                // in both modes: dark on the white Light field, near-white
+                // on the dark Dark field. Labels (plain TextViews below)
+                // sit directly on the translucent detail panel, where the
+                // glass tokens are the right colours.
+                view.setTextColor(NativeTheme.palette.text)
+                view.setHintTextColor(NativeTheme.palette.secondaryText)
             }
             is Button -> view.setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
             is TextView -> view.setTextColor(NativeTheme.palette.glassText)

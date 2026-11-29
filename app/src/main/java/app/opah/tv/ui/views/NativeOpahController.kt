@@ -239,6 +239,14 @@ internal class NativeOpahController(
     private var serverPage = initialInformationTabName
         ?.let { name -> runCatching { NativeServerPage.valueOf(name) }.getOrNull() }
         ?: NativeServerPage.PERFORMANCE
+    /**
+     * Build 33: the APK path whose installer was already opened
+     * automatically after its download finished. Guards the auto-install
+     * trigger in showUpdateSettings() so the installer opens once per
+     * download instead of on every render. Cleared while a download runs,
+     * so a fresh download auto-installs again.
+     */
+    private var autoInstallAttemptedApkPath: String? = null
     private var activitySearchDraftFilters: ActivitySearchFilters? = null
     private var pendingBrowseSelections: NativeBrowseSelections? = null
     private var configuredStartupApplied = initialDestinationName != null
@@ -2539,6 +2547,20 @@ internal class NativeOpahController(
 
     private fun showUpdateSettings(state: Phase0UiState) {
         val update = state.appUpdate
+        // Build 33: one tap downloads AND installs. When a download
+        // finishes, open the system installer automatically — no second
+        // tap in the app. Android still shows the system installer, which
+        // asks the user to tap Install once (no silent install); the
+        // change is only that the app opens it on its own. The guard makes
+        // this fire once per downloaded APK; the "Install update" row
+        // below stays as a manual fallback (e.g. the installer was
+        // dismissed, or opening it failed).
+        if (update.downloading) autoInstallAttemptedApkPath = null
+        val preparedPath = update.preparedApkPath
+        if (preparedPath != null && preparedPath != autoInstallAttemptedApkPath) {
+            autoInstallAttemptedApkPath = preparedPath
+            actions.onInstallUpdate(preparedPath)
+        }
         val rows = buildList {
             add(
                 info(
@@ -2597,7 +2619,7 @@ internal class NativeOpahController(
                             // on this row, so a repeat tap is ignored instead.
                         },
                     )
-                    else -> add(action("update:download", activity.getString(R.string.native_download_update), value = activity.getString(R.string.native_download)) {
+                    else -> add(action("update:download", activity.getString(R.string.native_download_and_install_update)) {
                         viewModel.downloadUpdate()
                     })
                 }

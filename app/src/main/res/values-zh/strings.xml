@@ -840,6 +840,7 @@
     <string name="native_download">下载</string>
     <string name="native_download_in_progress">正在下载</string>
     <string name="native_download_update">下载更新</string>
+    <string name="native_download_and_install_update">下载并安装</string>
     <string name="native_downloading_update">正在下载…</string>
     <string name="native_earlier">更早</string>
     <string name="native_earlier_dates">更早的日期</string>
