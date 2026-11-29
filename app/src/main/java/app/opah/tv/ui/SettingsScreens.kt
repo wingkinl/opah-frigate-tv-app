@@ -163,7 +163,7 @@ private fun settingsPageValue(
     SettingsPage.UPDATE -> when {
         update.updateAvailable -> stringResource(R.string.settings_ready)
         update.checking -> stringResource(R.string.settings_checking)
-        update.errorMessage != null -> stringResource(R.string.settings_check_failed)
+        update.errorKind != null -> stringResource(R.string.settings_check_failed)
         update.checkedOnce -> stringResource(R.string.native_current)
         settings.automaticUpdateChecksEnabled -> stringResource(R.string.settings_will_check)
         else -> stringResource(R.string.settings_manual)
@@ -1651,8 +1651,8 @@ internal fun UpdateSettingsScreen(
         ) {
             ReadOnlyValue(stringResource(R.string.settings_installed), installedAppVersionDetail())
             update.latestVersion?.let { ReadOnlyValue(stringResource(R.string.native_available_3), it) }
-            update.statusMessage?.let { ScreenMessage(it, isError = false) }
-            update.errorMessage?.let { ScreenMessage(it, isError = true) }
+            appUpdateStatusMessage(update)?.let { ScreenMessage(it, isError = false) }
+            update.errorKind?.let { ScreenMessage(stringResource(it.stringRes), isError = true) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (update.preparedApkPath != null) {
                     PrimaryAction(
@@ -1842,9 +1842,33 @@ internal fun installedAppVersionDetail(versionName: String = BuildConfig.VERSION
 internal fun appUpdateStatusTitle(update: AppUpdateUiState): String = when {
     update.updateAvailable -> stringResource(R.string.settings_update_available)
     update.checking -> stringResource(R.string.settings_checking_for_an_update)
-    update.errorMessage != null -> stringResource(R.string.settings_couldn_t_check_for_an_update)
+    update.errorKind != null -> stringResource(R.string.settings_couldn_t_check_for_an_update)
     update.checkedOnce -> stringResource(R.string.settings_opah_is_up_to_date)
     else -> stringResource(R.string.settings_check_for_an_update)
+}
+
+/**
+ * Build 43: the update status text, resolved here in the current language
+ * from the state — not a resolved string stored in the ViewModel (a stored
+ * string keeps the language it was resolved in across activity.recreate()
+ * on a language change). Null when no status row should show: never
+ * checked, or the last check failed (then the error row shows instead).
+ * A download/install failure keeps the last successful check's status
+ * visible, matching the previous behaviour.
+ */
+@Composable
+internal fun appUpdateStatusMessage(update: AppUpdateUiState): String? = when {
+    update.checking -> stringResource(R.string.native_update_checking_for_update)
+    update.checkedOnce && update.errorKind != AppUpdateErrorKind.CHECK_FAILED ->
+        if (update.updateAvailable) {
+            stringResource(
+                R.string.native_update_check_complete_available,
+                update.latestVersion.orEmpty(),
+            )
+        } else {
+            stringResource(R.string.native_update_check_complete_up_to_date)
+        }
+    else -> null
 }
 
 @Composable

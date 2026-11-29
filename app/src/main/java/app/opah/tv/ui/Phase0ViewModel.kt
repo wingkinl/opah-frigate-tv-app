@@ -1,15 +1,14 @@
 package app.opah.tv.ui
 
 import android.app.Application
-import android.content.Context
 import android.graphics.Bitmap
 import android.os.SystemClock
+import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ensureActive
-import app.opah.tv.LocaleHelper
 import app.opah.tv.OpahApplication
 import app.opah.tv.R
 import app.opah.tv.BuildConfig
@@ -193,9 +192,29 @@ data class AppUpdateUiState(
     // percentage points) and shown on the Update page's download row.
     val downloadProgress: Float? = null,
     val preparedApkPath: String? = null,
-    val statusMessage: String? = null,
-    val errorMessage: String? = null,
+    // Build 43: the update status/error text is no longer a resolved
+    // String stored here. A resolved string keeps the language it was
+    // resolved in, and this ViewModel survives activity.recreate() on a
+    // language change — so after switching language the Update page kept
+    // showing the old language's status. The state now carries only the
+    // error KIND; both renderers resolve the text at display time from
+    // the Activity/Compose context, in the current language. The success
+    // status needs no field: it derives from checking / updateAvailable /
+    // latestVersion, which are already in this state.
+    val errorKind: AppUpdateErrorKind? = null,
 )
+
+/**
+ * Which localized update error to show on the Update page. Resolved to
+ * text at render time (see [AppUpdateUiState.errorKind]) so it follows
+ * the current language.
+ */
+internal enum class AppUpdateErrorKind(@StringRes val stringRes: Int) {
+    CHECK_FAILED(R.string.native_update_check_failed),
+    DOWNLOAD_FAILED(R.string.native_update_download_failed),
+    VERIFY_FAILED(R.string.native_update_verify_failed),
+    INSTALL_FAILED(R.string.native_update_install_failed),
+}
 
 data class PtzUiState(
     val cameraName: String? = null,
@@ -381,7 +400,6 @@ internal fun decoderCapacityMayBeInsufficient(
 
 internal fun AppUpdateUiState.afterSuccessfulCheck(
     result: AppUpdateCheckResult,
-    context: Context,
 ): AppUpdateUiState =
     AppUpdateUiState(
         checking = false,
@@ -399,20 +417,16 @@ internal fun AppUpdateUiState.afterSuccessfulCheck(
                 // latest release; otherwise it is dropped and re-downloaded.
                 availableRelease?.buildNumber == result.latestRelease.buildNumber
         },
-        statusMessage = when (result.availability) {
-            AppUpdateAvailability.UPDATE_AVAILABLE -> context.getString(
-                R.string.native_update_check_complete_available,
-                result.latestRelease.version.canonical,
-            )
-            AppUpdateAvailability.UP_TO_DATE -> context.getString(R.string.native_update_check_complete_up_to_date)
-        },
+        // Build 43: no resolved status string here — the renderers derive
+        // it from updateAvailable / latestVersion at display time, in the
+        // current language.
+        errorKind = null,
     )
 
-internal fun AppUpdateUiState.afterFailedCheck(message: String): AppUpdateUiState = copy(
+internal fun AppUpdateUiState.afterFailedCheck(): AppUpdateUiState = copy(
     checking = false,
     checkedOnce = true,
-    statusMessage = null,
-    errorMessage = message,
+    errorKind = AppUpdateErrorKind.CHECK_FAILED,
 )
 
 internal fun shouldScheduleAutomaticUpdateCheck(
@@ -833,8 +847,9 @@ class Phase0ViewModel private constructor(
             it.copy(
                 appUpdate = it.appUpdate.copy(
                     checking = true,
-                    statusMessage = localizedAppContext().getString(R.string.native_update_checking_for_update),
-                    errorMessage = null,
+                    // Build 43: the "Checking…" text is derived at render
+                    // time from checking, so no resolved string is stored.
+                    errorKind = null,
                 ),
             )
         }
@@ -842,40 +857,29 @@ class Phase0ViewModel private constructor(
             try {
                 val result = appUpdateRepository.check(forceRefresh)
                 _state.update { current ->
-                    current.copy(appUpdate = current.appUpdate.afterSuccessfulCheck(result, localizedAppContext()))
+                    current.copy(appUpdate = current.appUpdate.afterSuccessfulCheck(result))
                 }
             } catch (error: Throwable) {
                 if (error is CancellationException) throw error
                 logger.warning("App update check failed", error)
                 _state.update { current ->
-                    current.copy(
-                        appUpdate = current.appUpdate.afterFailedCheck(
-                            localizedAppContext().getString(R.string.native_update_check_failed),
-                        ),
-                    )
+                    current.copy(appUpdate = current.appUpdate.afterFailedCheck())
                 }
             }
         }
     }
 
-    /**
-     * Build 31: strings resolved through the raw Application context come
-     * out in the SYSTEM locale, not the user's in-app language — so "Check
-     * complete • Opah is up to date" stayed English while every
-     * Activity-resolved string was Chinese. Root cause: the Application's
-     * base context is wrapped in OpahApplication.attachBaseContext, where
-     * the saved language preference is read from DataStore before the
-     * Application is fully attached, so that read falls back to SYSTEM;
-     * MainActivity's later wrap succeeds, which is why only
-     * ViewModel-built strings (via getApplication()) were affected.
-     * Re-wrapping here re-reads the saved preference now that the app is
-     * running, so these strings resolve in the user's chosen language.
-     * (The same latent issue affects the other getApplication().getString
-     * uses in this file — review/clip messages — but those are out of
-     * scope for this fix; they should be moved to this helper next.)
-     */
-    private fun localizedAppContext(): Context =
-        LocaleHelper.wrapContextWithSavedPreference(getApplication())
+    // Build 43: the update status/error strings used to be resolved here
+    // via a localizedAppContext() helper and stored in AppUpdateUiState —
+    // but a resolved string keeps the language it was resolved in, and
+    // this ViewModel survives activity.recreate() on a language change,
+    // so the Update page kept showing the old language after a switch.
+    // The state now carries only AppUpdateErrorKind and the renderers
+    // resolve the text at display time. (The remaining
+    // getApplication().getString() uses in this file — review/clip
+    // messages — still resolve in the system locale rather than the
+    // in-app language; that is the build-32 follow-up, out of scope
+    // here.)
 
     private fun scheduleAutomaticUpdateCheckIfNeeded(settings: AppSettings) {
         val update = _state.value.appUpdate
@@ -911,7 +915,7 @@ class Phase0ViewModel private constructor(
                     // the download client as the APK streams in.
                     downloadProgress = 0f,
                     preparedApkPath = null,
-                    errorMessage = null,
+                    errorKind = null,
                 ),
             )
         }
@@ -947,14 +951,13 @@ class Phase0ViewModel private constructor(
                     logger.warning("App update download or verification failed", error)
                     // Build 31: never surface AppUpdateException.message —
                     // it is a hardcoded English string built in the update
-                    // client with no Context. Map the error code to a
-                    // localized string resolved in the user's language (see
-                    // localizedAppContext()).
-                    val appContext = localizedAppContext()
-                    val failureMessage = when ((error as? AppUpdateException)?.code) {
+                    // client with no Context. Build 43: store only the
+                    // error kind; the renderers resolve the localized
+                    // text at display time.
+                    val failureKind = when ((error as? AppUpdateException)?.code) {
                         AppUpdateErrorCode.DOWNLOAD_FAILED, AppUpdateErrorCode.CONNECTION ->
-                            appContext.getString(R.string.native_update_download_failed)
-                        else -> appContext.getString(R.string.native_update_verify_failed)
+                            AppUpdateErrorKind.DOWNLOAD_FAILED
+                        else -> AppUpdateErrorKind.VERIFY_FAILED
                     }
                     _state.update {
                         it.copy(
@@ -962,7 +965,7 @@ class Phase0ViewModel private constructor(
                                 downloading = false,
                                 downloadProgress = null,
                                 preparedApkPath = null,
-                                errorMessage = failureMessage,
+                                errorKind = failureKind,
                             ),
                         )
                     }
@@ -974,7 +977,7 @@ class Phase0ViewModel private constructor(
         _state.update {
             it.copy(
                 appUpdate = it.appUpdate.copy(
-                    errorMessage = "Android couldn't open the update installer",
+                    errorKind = AppUpdateErrorKind.INSTALL_FAILED,
                 ),
             )
         }

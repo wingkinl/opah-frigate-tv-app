@@ -72,6 +72,7 @@ import app.opah.tv.awareness.AwarenessReviewSeverity
 import app.opah.tv.privacy.PinScope
 import app.opah.tv.ui.Phase0UiState
 import app.opah.tv.ui.Phase0ViewModel
+import app.opah.tv.ui.AppUpdateErrorKind
 import app.opah.tv.ui.ConnectionFormSubmission
 import app.opah.tv.ui.PlaybackCompatibilityTestMode
 import app.opah.tv.ui.ActivitySearchFilters
@@ -2639,7 +2640,25 @@ internal class NativeOpahController(
                     if (!update.checking) viewModel.checkForUpdates(forceRefresh = true)
                 },
             )
-            update.statusMessage?.let { message ->
+            // Build 43: the status text is derived here from the state
+            // (checking / updateAvailable / latestVersion) in the current
+            // language, instead of a resolved string stored in the
+            // ViewModel — a stored string keeps the language it was
+            // resolved in across activity.recreate() on a language change.
+            val statusText = when {
+                update.checking -> activity.getString(R.string.native_update_checking_for_update)
+                update.checkedOnce && update.errorKind != AppUpdateErrorKind.CHECK_FAILED ->
+                    if (update.updateAvailable) {
+                        activity.getString(
+                            R.string.native_update_check_complete_available,
+                            update.latestVersion.orEmpty(),
+                        )
+                    } else {
+                        activity.getString(R.string.native_update_check_complete_up_to_date)
+                    }
+                else -> null
+            }
+            statusText?.let { message ->
                 add(
                     info(
                         "update:status",
@@ -2651,7 +2670,15 @@ internal class NativeOpahController(
             add(toggle("update:auto", activity.getString(R.string.native_check_automatically), state.settings.automaticUpdateChecksEnabled) {
                 viewModel.updateAutomaticUpdateChecks(!state.settings.automaticUpdateChecksEnabled)
             })
-            update.errorMessage?.let { add(info("update:error", activity.getString(R.string.native_update_check), it)) }
+            update.errorKind?.let { kind ->
+                add(
+                    info(
+                        "update:error",
+                        activity.getString(R.string.native_update_check),
+                        activity.getString(kind.stringRes),
+                    ),
+                )
+            }
             if (update.updateAvailable) {
                 add(info("update:available", activity.getString(R.string.native_version, update.latestVersion ?: activity.getString(R.string.native_available_2)), update.releaseNotes))
                 when {

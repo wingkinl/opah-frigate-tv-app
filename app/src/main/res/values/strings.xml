@@ -1318,6 +1318,7 @@ Check that Android System WebView is enabled in TV settings</string>
     <string name="native_update_check_finished">Update check finished</string>
     <string name="native_update_checking_for_update">Checking for an update…</string>
     <string name="native_update_download_failed">Opah couldn\'t download the update. Try again later.</string>
+    <string name="native_update_install_failed">Android couldn\'t open the update installer</string>
     <string name="native_update_installed_detail">%1$s • Released %2$s</string>
     <string name="native_update_installed_detail_build">%1$s (build %2$d) • Released %3$s</string>
     <string name="native_update_ready">Update ready</string>
