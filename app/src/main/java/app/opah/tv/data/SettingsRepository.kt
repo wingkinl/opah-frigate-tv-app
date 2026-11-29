@@ -10,6 +10,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import app.opah.tv.data.model.AppSettings
 import app.opah.tv.data.model.AppearanceMode
 import app.opah.tv.data.model.BlurredScrimDefaults
+import app.opah.tv.data.model.DevRailStyle
 import app.opah.tv.data.model.WallpaperMode
 import app.opah.tv.data.model.LanguagePreference
 import app.opah.tv.data.model.CustomThemeColors
@@ -69,6 +70,7 @@ class SettingsRepository(
             preferences[DEV_BLUR_CAPTURE_DOWNSCALE] = updated.devBlurCaptureDownscale
             preferences[DEV_BLUR_TINT_PERCENT] = updated.devBlurTintPercent
             preferences[DEV_BLURRED_SCRIM_ENABLED] = updated.devBlurredScrimEnabled
+            preferences[DEV_RAIL_STYLE] = updated.devRailStyle.name
         }
     }
 
@@ -148,6 +150,9 @@ class SettingsRepository(
             devBlurTintPercent = preferences[DEV_BLUR_TINT_PERCENT] ?: BlurredScrimDefaults.TINT_PERCENT,
             devBlurredScrimEnabled = preferences[DEV_BLURRED_SCRIM_ENABLED]
                 ?: BlurredScrimDefaults.ENABLED,
+            devRailStyle = preferences[DEV_RAIL_STYLE]
+                ?.let { runCatching { DevRailStyle.valueOf(it) }.getOrNull() }
+                ?: DevRailStyle.OPAQUE_GLASS,
         )
 
     private fun decodeIdentifierOrder(encoded: String): List<String> =
@@ -234,6 +239,7 @@ class SettingsRepository(
         val DEV_BLUR_CAPTURE_DOWNSCALE = intPreferencesKey("dev_blur_capture_downscale")
         val DEV_BLUR_TINT_PERCENT = intPreferencesKey("dev_blur_tint_percent")
         val DEV_BLURRED_SCRIM_ENABLED = booleanPreferencesKey("dev_blurred_scrim_enabled")
+        val DEV_RAIL_STYLE = stringPreferencesKey("dev_rail_style")
     }
 }
 

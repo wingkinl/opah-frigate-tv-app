@@ -33,6 +33,7 @@ import app.opah.tv.data.model.CameraPtzInfo
 import app.opah.tv.data.model.AppSettings
 import app.opah.tv.data.model.AppearanceMode
 import app.opah.tv.data.model.BlurredScrimDefaults
+import app.opah.tv.data.model.DevRailStyle
 import app.opah.tv.data.model.WallpaperMode
 import app.opah.tv.data.model.LanguagePreference
 import app.opah.tv.data.model.BatchExportItem
@@ -3477,6 +3478,15 @@ class Phase0ViewModel private constructor(
 
     fun updateDevBlurredScrimEnabled(enabled: Boolean) = updateSettings {
         it.copy(devBlurredScrimEnabled = enabled)
+    }
+
+    // DEV-ONLY DEBUG SECTION — remove before final release. Rail style
+    // (build 37): no clamping needed, the enum is the valid range.
+    // The rail reads the persisted value on the next render (see
+    // NativeOpahController.render); the scrim tint override for
+    // DARKER_TINT reads it in BlurredScrim.applySettings.
+    fun updateDevRailStyle(style: DevRailStyle) = updateSettings {
+        it.copy(devRailStyle = style)
     }
 
     fun updateLanguagePreference(preference: LanguagePreference) =

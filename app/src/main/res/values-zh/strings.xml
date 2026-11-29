@@ -1817,6 +1817,13 @@
     <string name="dev_blur_downscale">采样缩小倍数</string>
     <string name="dev_blur_downscale_desc">采样越小，放大后越模糊</string>
     <string name="dev_blur_tint">暗色遮罩</string>
+    <string name="dev_rail_style">导航栏样式</string>
+    <string name="dev_rail_style_desc">试用四种导航栏样式——“当前”为现有磨砂玻璃</string>
+    <string name="dev_rail_style_current">当前</string>
+    <string name="dev_rail_style_solid">纯色</string>
+    <string name="dev_rail_style_dark">深色</string>
+    <string name="dev_rail_style_opaque_glass">磨砂玻璃</string>
+    <string name="dev_rail_style_darker_tint">更深遮罩</string>
     <string name="about_opah_connected">此电视已连接到 Frigate %1$s。 </string>
     <string name="about_opah_independence_notice">Opah 是一个独立社区项目，与 Frigate, Inc. 没有关联，也不受其赞助、认可或支持。</string>
     <string name="about_opah_intro">Opah %1$s 是一款独立社区电视应用，用于查看您所选 Frigate 服务器上的摄像头与动态。 </string>

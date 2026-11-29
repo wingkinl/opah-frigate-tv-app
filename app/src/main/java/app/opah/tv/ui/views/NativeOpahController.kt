@@ -48,6 +48,7 @@ import app.opah.tv.PictureInPictureRequest
 import app.opah.tv.R
 import app.opah.tv.data.model.AppearanceMode
 import app.opah.tv.data.model.BlurredScrimDefaults
+import app.opah.tv.data.model.DevRailStyle
 import app.opah.tv.data.model.Camera
 import app.opah.tv.data.model.CustomThemeColors
 import app.opah.tv.data.model.ThemeColorPolicy
@@ -201,6 +202,10 @@ internal class NativeOpahController(
     private val listScrollMemory = mutableMapOf<String, Parcelable>()
     private val destinationLocations = mutableMapOf<NativeDestination, NativeLocation>()
     private var navigationAppearanceKey: String? = null
+    // DEV-ONLY (build 37): the Dev rail style last applied to the rail
+    // by styleRoot(). Starts null so the first render always applies
+    // the persisted style, even when it is the default.
+    private var appliedRailStyle: DevRailStyle? = null
     private var openDialogCount = 0
     private val activeDialogs = mutableSetOf<Dialog>()
     private var suppressDialogFocusRestore = false
@@ -267,7 +272,7 @@ internal class NativeOpahController(
         else navigationHistory.reset(currentLocation())
         viewModel.attachNativeBrowseSelections(pendingBrowseSelections)
         buildNavigation()
-        styleRoot()
+        styleRoot(boostRailOpacity(currentState.settings.wallpaperMode, NativeTheme.palette.background))
         root.onBackFromContent = ::handleBack
         root.onNavigationStateChanged = { open -> updateNavigationAppearance(open) }
         root.onRestoreContentFocus = {
@@ -469,7 +474,7 @@ internal class NativeOpahController(
                 activeConnections?.refreshTheme()
                 activeAppearance?.refreshTheme()
             }
-            styleRoot()
+            styleRoot(boostRailOpacity(state.settings.wallpaperMode, NativeTheme.palette.background))
         }
         currentState = state
         applyWallpaperMode(state.settings.wallpaperMode)
@@ -477,6 +482,17 @@ internal class NativeOpahController(
         // on every state update, so a Dev-page change takes effect on the
         // next rail open (the snapshot is captured when the rail opens).
         BlurredScrim.applySettings(state.settings)
+        // Build 37 (DEV-ONLY): re-apply the rail look when the Dev rail
+        // style changes. styleRoot() re-sets the rail background, the
+        // rail item backgrounds, and the rail label colours, and nulls
+        // navigationAppearanceKey so updateNavigationAppearance re-tints
+        // the icons on this same pass (it runs in showConnected / the
+        // settings branch below). The rail background itself takes effect
+        // immediately; the scrim tint is captured when the rail next opens.
+        if (appliedRailStyle != state.settings.devRailStyle) {
+            appliedRailStyle = state.settings.devRailStyle
+            styleRoot(boostRailOpacity(state.settings.wallpaperMode, NativeTheme.palette.background))
+        }
         scheduleLiveActionMessageClear(state)
         resumeProtectedActionIfReady(state)
         if (!state.tvAlertPrivacyGateOpen) {
@@ -2954,7 +2970,8 @@ internal class NativeOpahController(
 
     // DEV-ONLY DEBUG SECTION — remove before final release (see the
     // removal steps in the build-35 report). Tunes the blurred-snapshot
-    // nav scrim (BlurredScrim.kt): every control writes through the
+    // nav scrim (BlurredScrim.kt) and, since build 37, the nav-rail
+    // style (DevRailStyle): every control writes through the
     // ViewModel to DataStore, and the blur reads the persisted values on
     // the next rail open. The info row is INFORMATION kind, so it is
     // never focusable (read-only rows must not take focus); the section
@@ -3038,6 +3055,33 @@ internal class NativeOpahController(
                     },
                 ),
             )
+            // Build 37 (DEV-ONLY): the rail style picker — the five
+            // choices from the rail mockups, in list order. The style
+            // takes effect on the next render (see render()); the scrim
+            // tint for DARKER_TINT is captured on the next rail open.
+            add(
+                section(
+                    "dev:rail-style",
+                    activity.getString(R.string.dev_rail_style),
+                    activity.getString(R.string.dev_rail_style_desc),
+                ),
+            )
+            DevRailStyle.entries.forEach { style ->
+                val label = when (style) {
+                    DevRailStyle.CURRENT -> activity.getString(R.string.dev_rail_style_current)
+                    DevRailStyle.SOLID -> activity.getString(R.string.dev_rail_style_solid)
+                    DevRailStyle.DARK -> activity.getString(R.string.dev_rail_style_dark)
+                    DevRailStyle.OPAQUE_GLASS -> activity.getString(R.string.dev_rail_style_opaque_glass)
+                    DevRailStyle.DARKER_TINT -> activity.getString(R.string.dev_rail_style_darker_tint)
+                }
+                add(
+                    choice(
+                        "dev:rail-style:${style.name}",
+                        label,
+                        selected = settings.devRailStyle == style,
+                    ) { viewModel.updateDevRailStyle(style) },
+                )
+            }
         }
         showSettingsList(
             "dev",
@@ -4874,13 +4918,13 @@ internal class NativeOpahController(
                 // tint is re-applied focus-aware in
                 // updateNavigationAppearance; this listener forces that
                 // refresh whenever focus moves.
-                setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
+                setTextColor(nativeFocusAwareTextColors(railTextColor()))
                 background = activity.nativeFlatFocusableBackground()
                 isFocusable = true
                 isClickable = true
                 contentDescription = activity.getString(destination.labelRes)
                 setCompoundDrawablesRelativeWithIntrinsicBounds(destination.iconRes, 0, 0, 0)
-                compoundDrawableTintList = nativeFocusAwareTintList(NativeTheme.palette.glassText)
+                compoundDrawableTintList = nativeFocusAwareTintList(railTextColor())
                 compoundDrawablePadding = activity.dp(14)
                 setPadding(activity.dp(11), activity.dp(8), activity.dp(11), activity.dp(8))
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, activity.dp(50)).apply {
@@ -4906,13 +4950,13 @@ internal class NativeOpahController(
             id = View.generateViewId()
             gravity = Gravity.CENTER
             textSize = 16f
-            setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
+            setTextColor(nativeFocusAwareTextColors(railTextColor()))
             background = activity.nativeFlatFocusableBackground()
             isFocusable = true
             isClickable = true
             contentDescription = activity.getString(R.string.native_exit_opah)
             setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_chevron_left, 0, 0, 0)
-            compoundDrawableTintList = nativeFocusAwareTintList(NativeTheme.palette.glassText)
+            compoundDrawableTintList = nativeFocusAwareTintList(railTextColor())
             compoundDrawablePadding = activity.dp(14)
             setPadding(activity.dp(11), activity.dp(8), activity.dp(11), activity.dp(8))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, activity.dp(50)).apply {
@@ -4935,27 +4979,65 @@ internal class NativeOpahController(
         updateNavigationAppearance(false)
     }
 
-    private fun styleRoot() {
+    // DEV-ONLY (build 37): the rail label/icon colour for the active Dev
+    // rail style. DARK forces near-white (0xFFF7F8FC) — palette.glassText
+    // would be dark palette.text with the wallpaper OFF, which is
+    // unreadable on the dark rail. Every other style keeps the current
+    // glassText behaviour (near-white over a wallpaper, palette text
+    // when the wallpaper is Off). Focused text is unaffected: the
+    // stateful lists still flip to palette.onFocus (dark) on the white
+    // focus plate, which is correct on every rail style including Dark.
+    private fun railTextColor(): Int =
+        if (currentState.settings.devRailStyle == DevRailStyle.DARK) 0xFFF7F8FC.toInt()
+        else NativeTheme.palette.glassText
+
+    // DEV-ONLY (build 37 refinement): whether the glass rail styles
+    // get their opacity boost — Light mode with the wallpaper OFF, the
+    // case where the rail is hardest to read over the light-grey canvas.
+    // The luminance gate is the same one NativeTheme.snapshot() uses for
+    // lightCanvas (> 0.5; the light canvas 0xFFECECF0 is 0.84, the dark
+    // canvas 0xFF0A0E14 is 0.00; a custom palette resolves the same way
+    // from its own background). Takes the wallpaper mode and background
+    // as arguments because styleRoot can run while currentState still
+    // holds the previous settings — callers pass the fresh values.
+    private fun boostRailOpacity(wallpaperMode: WallpaperMode, background: Int): Boolean =
+        wallpaperMode == WallpaperMode.OFF &&
+            ColorUtils.calculateLuminance(background) > 0.5f
+
+    private fun styleRoot(boostOpacity: Boolean) {
         root.background = activity.nativeCanvasBackground()
         // The rail is palette-independent frosted glass in every appearance
         // mode: the light palette's white panel made the whole left bar white
-        // in build 24. Its labels and icons use palette.glassText — near-white
-        // over a wallpaper, palette text when the wallpaper is Off (the glass
-        // tokens are resolved in NativeTheme.snapshot).
-        navigationRail.background = activity.nativeDarkRailBackground()
+        // in build 24. Its labels and icons use railTextColor() — glassText
+        // (near-white over a wallpaper, palette text when the wallpaper is
+        // Off), except the DARK Dev rail style, which forces near-white
+        // (the glass tokens are resolved in NativeTheme.snapshot).
+        // Build 37 (DEV-ONLY): the rail background follows the Dev rail
+        // style (nativeRailBackground); OPAQUE_GLASS also lifts the rail
+        // 8dp so its milky glass casts the soft drop shadow from mockup C.
+        // In Light mode with the wallpaper OFF the glass styles get the
+        // opacity boost (near-opaque white) — see boostRailOpacity.
+        val railStyle = currentState.settings.devRailStyle
+        navigationRail.background = activity.nativeRailBackground(railStyle, boostOpacity)
+        navigationRail.elevation =
+            if (railStyle == DevRailStyle.OPAQUE_GLASS) activity.dp(8).toFloat() else 0f
         navigationAppearanceKey = null
         applyWallpaperMode(currentState.settings.wallpaperMode)
         navViews.values.forEach { view ->
             // Stateful colours: the label flips to dark on the white focus
             // plate and back on the frosted rail.
-            view.setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
-            // The overlay focusable fills are aerial Fill / FillStrong now,
-            // so glass text reads on them in every appearance mode.
-            view.background = activity.nativeFlatOverlayFocusableBackground()
+            view.setTextColor(nativeFocusAwareTextColors(railTextColor()))
+            // Build 37 (DEV-ONLY): the item background follows the rail
+            // style — transparent at rest on the opaque styles, so no
+            // glass pill shows on every row over the solid/milky rail;
+            // transparent for every style while the Light + wallpaper-OFF
+            // opacity boost is active (the glassFill rest would pill on
+            // the near-white boosted rail).
+            view.background = activity.nativeRailItemFocusableBackground(railStyle, boostOpacity)
         }
         navigationItems.findViewWithTag<TextView>("native:exit")?.let { exit ->
-            exit.setTextColor(nativeFocusAwareTextColors(NativeTheme.palette.glassText))
-            exit.background = activity.nativeFlatOverlayFocusableBackground()
+            exit.setTextColor(nativeFocusAwareTextColors(railTextColor()))
+            exit.background = activity.nativeRailItemFocusableBackground(railStyle, boostOpacity)
         }
     }
 
@@ -5112,7 +5194,7 @@ internal class NativeOpahController(
             // foreground, so both are re-tinted here from hasFocus(); the
             // label flips via its stateful colours, and the focus listener
             // in buildNavigation forces this refresh on focus change.
-            val iconTint = if (view.hasFocus()) NativeTheme.palette.onFocus else NativeTheme.palette.glassText
+            val iconTint = if (view.hasFocus()) NativeTheme.palette.onFocus else railTextColor()
             // Build 30: set the label colour directly too, like the icon
             // tint — the stateful colours alone proved unreliable on the
             // settings rows (build-29 caveat), and a white label on the
@@ -5155,7 +5237,7 @@ internal class NativeOpahController(
             exit.gravity = if (open) Gravity.CENTER_VERTICAL or Gravity.START else Gravity.CENTER
             // Same focus-aware icon tint as the rail items above, and the
             // same direct label colour (build 30).
-            val exitIconTint = if (exit.hasFocus()) NativeTheme.palette.onFocus else NativeTheme.palette.glassText
+            val exitIconTint = if (exit.hasFocus()) NativeTheme.palette.onFocus else railTextColor()
             exit.setTextColor(exitIconTint)
             if (open) {
                 exit.foreground = null
